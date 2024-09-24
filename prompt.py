@@ -1,0 +1,2 @@
+#En base a eso haz un calculo simple, calcula el promedio entre todas las propiedades que tengan numero excepto la id, luego en las intersecciones dependiendo de las interfaces(factores) que interfieran, vuelve a calcular el promedio. Si ese promedio es mayor a 15 pinta de gris fuerte esa interseccion, sino pintala de gris suave.
+#Pero antes de ello la carga de datos de las interfaces estara dada por una función que cree antes:
