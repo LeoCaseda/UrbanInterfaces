@@ -1,3 +1,4 @@
+# Now I will modify the code to include the intersections storage with reference to the shapes that generate them.
 import tkinter as tk
 from PIL import Image, ImageTk
 from shapely.geometry import Polygon, Point
@@ -14,6 +15,7 @@ class ShapeApp:
         self.start_x, self.start_y = None, None
         self.current_shape = None
         self.shapes = []  # Lista para almacenar las formas dibujadas (coordenadas y polígonos)
+        self.intersections = []  # Lista para almacenar las intersecciones y las shapes que las generan
 
         # Menú para elegir formas
         self.create_menu()
@@ -40,7 +42,7 @@ class ShapeApp:
         draw_menu.add_command(label="Lápiz", command=self.set_pencil_mode)
         draw_menu.add_command(label="Rectángulo", command=self.set_rectangle_mode)
         draw_menu.add_command(label="Círculo", command=self.set_circle_mode)
-        draw_menu.add_command(label="Polilínea", command=self.set_polyline_mode)  # Añadir polilínea al menú
+        draw_menu.add_command(label="Polilínea", command=self.set_polyline_mode)
 
     def set_pencil_mode(self):
         self.current_mode = "pencil"
@@ -52,7 +54,7 @@ class ShapeApp:
         self.current_mode = "circle"
     
     def set_polyline_mode(self):
-        self.current_mode = "polyline"  # Nuevo modo para polilínea
+        self.current_mode = "polyline"
 
     def start_drawing(self, event):
         self.start_x, self.start_y = event.x, event.y
@@ -84,7 +86,6 @@ class ShapeApp:
 
     def end_drawing(self, event):
         if self.current_mode == "pencil":
-            # Verificar si la figura no está cerrada y agregar el primer punto al final
             if len(self.current_shape) >= 4:
                 x_first, y_first = self.current_shape[0], self.current_shape[1]
                 x_last, y_last = self.current_shape[-2], self.current_shape[-1]
@@ -100,7 +101,6 @@ class ShapeApp:
                 self.shapes.append(("polygon", self.current_shape, polygon))
             self.current_shape = None
         elif self.current_mode == "polyline":
-            # Cerrar la polilínea al terminar
             if len(self.current_shape) >= 4:
                 x_first, y_first = self.current_shape[0], self.current_shape[1]
                 x_last, y_last = self.current_shape[-2], self.current_shape[-1]
@@ -132,44 +132,41 @@ class ShapeApp:
 
         self.current_shape = None
 
-
-
-
-
     def check_intersections(self):
-        # Eliminar todas las intersecciones previas del lienzo
         self.canvas.delete("intersection")
-        
-        # Comparar cada par de formas para verificar intersecciones
-        for i, (_, _, shape1) in enumerate(self.shapes):
-            for j, (_, _, shape2) in enumerate(self.shapes):
+        self.intersections.clear()
+
+        for i, (shape_type1, coords1, shape1) in enumerate(self.shapes):
+            for j, (shape_type2, coords2, shape2) in enumerate(self.shapes):
                 if i != j and shape1.is_valid and shape2.is_valid and shape1.intersects(shape2):
                     intersection = shape1.intersection(shape2)
-                    
-                    # Verificar si la intersección es válida
+
                     if intersection.is_empty:
-                        continue  # No hay intersección
+                        continue
                     elif isinstance(intersection, Polygon) or isinstance(intersection, Point):
-                        self.draw_intersection(intersection)
+                        self.store_intersection(intersection, [i, j])
                     else:
-                        # Manejar geometrías complejas como colecciones de polígonos/puntos
                         if hasattr(intersection, 'geoms'):
                             for geom in intersection.geoms:
                                 if isinstance(geom, Polygon) or isinstance(geom, Point):
-                                    self.draw_intersection(geom)
+                                    self.store_intersection(geom, [i, j])
+
+    def store_intersection(self, intersection, shape_indices):
+        intersection_coords = list(intersection.exterior.coords) if isinstance(intersection, Polygon) else [(intersection.x, intersection.y)]
+        self.intersections.append({"coords": intersection_coords, "shapes": shape_indices})
+        self.draw_intersection(intersection)
+        print(f"Coordenadas del area: {intersection.exterior.coords}")
+        print(f"Shapes involucradas: {shape_indices}")
 
     def draw_intersection(self, intersection):
         if isinstance(intersection, Polygon):
-            # Si la intersección es un polígono, extraemos los puntos y los dibujamos
             coords = list(intersection.exterior.coords)
             if len(coords) >= 3:
                 flat_coords = [coord for point in coords for coord in point]
                 self.canvas.create_polygon(flat_coords, fill="red", tags="intersection", outline="red")
         elif isinstance(intersection, Point):
-            # Si la intersección es un punto, dibujarlo como un pequeño círculo
             x, y = intersection.x, intersection.y
             self.canvas.create_oval(x - 2, y - 2, x + 2, y + 2, fill="red", tags="intersection", outline="red")
-
 
     def rotate_image(self, angle):
         self.rotation_angle += angle
@@ -182,9 +179,9 @@ class ShapeApp:
         
     def undo_last_shape(self):
         if self.shapes:
-            self.shapes.pop()  # Elimina la última figura de la lista
-            self.canvas.delete("all")  # Limpia el lienzo
-            self.redraw_shapes()  # Redibuja todas las figuras restantes
+            self.shapes.pop()
+            self.canvas.delete("all")
+            self.redraw_shapes()
 
     def redraw_shapes(self):
         for shape_type, shape_data, polygon in self.shapes:
@@ -202,3 +199,5 @@ if __name__ == "__main__":
     root = tk.Tk()
     app = ShapeApp(root)
     root.mainloop()
+
+
