@@ -8,7 +8,7 @@ from math import sin, cos, radians
 class ShapeApp:
     def __init__(self, root):
         self.root = root
-        self.canvas = tk.Canvas(root, width=800, height=600, bg="yellow")
+        self.canvas = tk.Canvas(root, width=900, height=900, bg="yellow")
         self.canvas.pack()
 
         # Modos de dibujo
@@ -50,6 +50,10 @@ class ShapeApp:
         # Botón para cambiar color a negro
         self.blue_button = tk.Button(self.canvas, text="Borde Negro", command=lambda: self.change_border_color("black"))
         self.blue_button.place(x=300, y=0)
+        
+        # Botón para cargar la imagen
+        self.red_button = tk.Button(self.canvas, text="Cargar imagen", command=lambda: self.change_border_color("red"))
+        self.red_button.place(x=200, y=0)
 
         # Rotación
         self.rotation_angle = 0
