@@ -21,9 +21,9 @@ class ShapeApp:
         self.create_menu()
 
         # Enlazar eventos
-        self.canvas.bind("<Button-1>", self.start_drawing)
-        self.canvas.bind("<B1-Motion>", self.drawing)
-        self.canvas.bind("<ButtonRelease-1>", self.end_drawing)
+        self.canvas.bind("<Button-1>", self.start_drawing) # Se llama a este metodo cuando presiono click
+        self.canvas.bind("<B1-Motion>", self.drawing) # Este evento ocurre mientras tengo presionado el click
+        self.canvas.bind("<ButtonRelease-1>", self.end_drawing) # Este evento ocurre cuando dejo de tocar click
 
         # Botón de seleccionar
         self.select_button = tk.Button(self.canvas, text="Seleccionar", command=self.set_select_mode)
@@ -44,12 +44,16 @@ class ShapeApp:
         menu.add_cascade(label="Dibujar", menu=draw_menu)
         draw_menu.add_command(label="Lápiz", command=self.set_pencil_mode)
         draw_menu.add_command(label="Rectángulo", command=self.set_rectangle_mode)
+        draw_menu.add_command(label="Círculo", command=self.set_circle_mode)
 
     def set_pencil_mode(self):
         self.current_mode = "pencil"
 
     def set_rectangle_mode(self):
         self.current_mode = "rectangle"
+        
+    def set_circle_mode(self):
+        self.current_mode = "circle"
 
     def set_select_mode(self):
         self.current_mode = "select"
@@ -78,6 +82,16 @@ class ShapeApp:
                     edge = LineString([coords[i], coords[i+1]])
                     if edge.intersects(selection_area):
                         self.selected_segments.append((coords[i], coords[i+1]))
+        elif self.current_mode == "rectangle":
+            if self.current_shape:
+                self.canvas.delete(self.current_shape)
+            self.current_shape = self.canvas.create_rectangle(self.start_x, self.start_y, event.x, event.y, outline="black")
+        elif self.current_mode == "circle":
+            if self.current_shape:
+                self.canvas.delete(self.current_shape)
+            radius = ((event.x - self.start_x)**2 + (event.y - self.start_y)**2) ** 0.5
+            self.current_shape = self.canvas.create_oval(self.start_x - radius, self.start_y - radius,
+                                                         self.start_x + radius, self.start_y + radius, outline="black")
 
     def end_drawing(self, event):
         if self.current_mode == "pencil":

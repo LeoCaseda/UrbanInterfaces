@@ -8,16 +8,16 @@ from math import sin, cos, radians
 class ShapeApp:
     def __init__(self, root):
         self.root = root
-        self.canvas = tk.Canvas(root, width=800, height=600, bg="white")
+        self.canvas = tk.Canvas(root, width=800, height=600, bg="yellow")
         self.canvas.pack()
 
         # Modos de dibujo
         self.current_mode = "pencil"  # Default: Dibujar formas irregulares
         self.start_x, self.start_y = None, None
-        self.current_shape = []
+        self.current_shape = [] # Almacena temporalmente las coordenadas de las figuras que se estan dibujando actualmente.
         self.shapes = []  # Lista para almacenar las formas dibujadas (coordenadas, polígonos y propiedades)
         self.intersections = []  # Lista para almacenar las intersecciones y las shapes que las generan
-        self.selected_segments = []  # Lista para almacenar los segmentos seleccionados
+        self.selected_segments = []  # Lista para almacenar los segmentos seleccionados (para cambiar el color del borde)
         self.selected_shape = None  # Forma seleccionada
 
         # Colores de borde
@@ -27,9 +27,9 @@ class ShapeApp:
         self.create_menu()
 
         # Enlazar eventos
-        self.canvas.bind("<Button-1>", self.start_drawing)
-        self.canvas.bind("<B1-Motion>", self.drawing)
-        self.canvas.bind("<ButtonRelease-1>", self.end_drawing)
+        self.canvas.bind("<Button-1>", self.start_drawing) # Cuando se toca click derecho inicialmente llama a la función start_drawing
+        self.canvas.bind("<B1-Motion>", self.drawing) # Mientras se mantiene presionado el mouse llama a la función drawing
+        self.canvas.bind("<ButtonRelease-1>", self.end_drawing) # Cuando se deja de presionar el click derecho llama a la función end_drawing
         
         # Botón de retroceder
         self.undo_button = tk.Button(self.canvas, text="Retroceder", command=self.undo_last_shape)
@@ -46,6 +46,10 @@ class ShapeApp:
         # Botón para cambiar color a azul
         self.blue_button = tk.Button(self.canvas, text="Borde Azul", command=lambda: self.change_border_color("blue"))
         self.blue_button.place(x=400, y=0)
+        
+        # Botón para cambiar color a negro
+        self.blue_button = tk.Button(self.canvas, text="Borde Negro", command=lambda: self.change_border_color("black"))
+        self.blue_button.place(x=300, y=0)
 
         # Rotación
         self.rotation_angle = 0
@@ -88,38 +92,64 @@ class ShapeApp:
         if self.current_mode == "pencil":
             # Agregar los puntos a la lista y dibujar una línea entre el último y el nuevo punto
             self.current_shape.append((event.x, event.y))
-            self.canvas.create_line(self.current_shape[-2], self.current_shape[-1], fill="black", width=2)
+            self.canvas.create_line(self.current_shape[-2], self.current_shape[-1], fill="blue", width=2)
         elif self.current_mode == "select":
             self.canvas.delete("selection")
             selection_polygon = Polygon([
-                (self.start_x, self.start_y), 
-                (event.x, self.start_y), 
-                (event.x, event.y), 
+                (self.start_x, self.start_y),
+                (event.x, self.start_y),
+                (event.x, event.y),
                 (self.start_x, event.y)
             ])
             self.canvas.create_rectangle(self.start_x, self.start_y, event.x, event.y, outline="blue", dash=(4, 2), tags="selection")
-            
             for shape in self.shapes:
                 coords = shape["coords"]
                 for i in range(len(coords) - 1):
                     edge = LineString([coords[i], coords[i+1]])
                     if edge.intersects(selection_polygon):
                         self.selected_segments.append((coords[i], coords[i+1]))
+        elif self.current_mode == "rectangle":
+            self.canvas.delete("rectangulo")
+            self.current_shape = self.canvas.create_rectangle(self.start_x, self.start_y, event.x, event.y, outline="black", tags="rectangulo")
+            #self.canvas_create_rectangle(self.start_x, self.start_y, event.x, event.y, outline="black", tags="rectangulo_canvas")
+        elif self.current_mode == "circle":
+            self.canvas.delete("circulo")
+            radius = ((event.x - self.start_x)**2 + (event.y - self.start_y)**2) ** 0.5
+            self.current_shape = self.canvas.create_oval(self.start_x - radius, self.start_y - radius,
+                                                        self.start_x + radius, self.start_y + radius, outline="black", tags="circulo")
+        elif self.current_mode == "polyline":
+            pass
+                        
+        
 
     def end_drawing(self, event):
-        if self.current_mode == "pencil":
-            if len(self.current_shape) > 2:
-                # Cerrar la forma si es de tipo "pencil"
-                self.current_shape.append(self.current_shape[0])
-                self.canvas.create_polygon(self.current_shape, outline="black", width=2)
-
+        if self.current_mode in ["rectangle", "circle"]:
+            self.canvas.dtag("current_shape", "current_shape")
+            shape_coords = self.canvas.coords(self.current_shape)
+            shape_polygon = Polygon([(shape_coords[i], shape_coords[i+1]) for i in range(0, len(shape_coords), 2)])
             shape_properties = {
                 "diversidad": random.randint(1, 10),
                 "masa_critica": random.randint(1, 10),
                 "orden": random.randint(1, 10),
             }
             shape_avg = (shape_properties["diversidad"] + shape_properties["masa_critica"] + shape_properties["orden"]) / 3
-            
+            self.shapes.append({
+                "coords": shape_coords,
+                "polygon": shape_polygon,
+                "avg": shape_avg,
+                "properties": shape_properties
+            })
+            self.check_intersections()
+        elif self.current_mode == "pencil":
+            if len(self.current_shape) > 2:
+                self.current_shape.append(self.current_shape[0])
+                self.canvas.create_polygon(self.current_shape, outline="black", width=2)
+            shape_properties = {
+                "diversidad": random.randint(1, 10),
+                "masa_critica": random.randint(1, 10),
+                "orden": random.randint(1, 10),
+            }
+            shape_avg = (shape_properties["diversidad"] + shape_properties["masa_critica"] + shape_properties["orden"]) / 3
             shape_polygon = Polygon(self.current_shape)
             self.shapes.append({
                 "coords": self.current_shape,
@@ -131,12 +161,13 @@ class ShapeApp:
         elif self.current_mode == "select":
             self.canvas.delete("selection")
             self.apply_border_color_to_selected_segments()
+        
 
     def apply_border_color_to_selected_segments(self):
         for segment in self.selected_segments:
             self.canvas.create_line(segment[0][0], segment[0][1], segment[1][0], segment[1][1], fill=self.border_color, width=2)
 
-    def get_current_shape(self, x, y):
+    """def get_current_shape(self, x, y):
         if self.current_mode == "rectangle":
             return [
                 (self.start_x, self.start_y),
@@ -154,7 +185,7 @@ class ShapeApp:
             ]
         elif self.current_mode == "polyline":
             pass  # Polilínea aún no implementada
-        return None
+        return None"""
 
     def check_intersections(self):
         self.intersections.clear()
@@ -205,10 +236,11 @@ class ShapeApp:
             self.shapes.pop()
             self.canvas.delete("all")
             self.redraw_shapes()
+            self.check_intersections()
 
     def redraw_shapes(self):
         for shape in self.shapes:
-            self.canvas.create_polygon(shape["coords"], outline="black", width=2)
+            self.canvas.create_polygon(shape["coords"], outline="blue", width=2)
 
 
 if __name__ == "__main__":
