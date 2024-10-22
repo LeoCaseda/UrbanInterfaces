@@ -36,9 +36,6 @@ class ShapeApp:
         self.create_menu()
         self.load_image()
 
-        #Forzar el canvas
-        self.canvas.focus_force()
-
         # Enlazar eventos
         self.canvas.bind("<Return>", self.on_enter)
         self.canvas.bind("<Motion>", self.on_motion)
@@ -196,10 +193,40 @@ class ShapeApp:
                   
     
     def end_drawing(self, event):
-        if self.current_mode in ["rectangle", "circle"]:
-            self.canvas.dtag("current_shape", "current_shape")
-            shape_coords = self.canvas.coords(self.current_shape)
-            shape_polygon = Polygon([(shape_coords[i], shape_coords[i+1]) for i in range(0, len(shape_coords), 2)])
+        if self.current_mode == "rectangle":
+            # Obtén las coordenadas del rectángulo y crea un polígono Shapely
+            shape_coords = self.canvas.coords(self.rect_id)
+            rect_polygon = Polygon([
+                (shape_coords[0], shape_coords[1]),
+                (shape_coords[2], shape_coords[1]),
+                (shape_coords[2], shape_coords[3]),
+                (shape_coords[0], shape_coords[3])
+            ])
+            
+            # Guarda las propiedades del polígono
+            shape_properties = {
+                "diversidad": random.randint(1, 10),
+                "masa_critica": random.randint(1, 10),
+                "orden": random.randint(1, 10),
+            }
+            shape_avg = (shape_properties["diversidad"] + shape_properties["masa_critica"] + shape_properties["orden"]) / 3
+            self.shapes.append({
+                "coords": shape_coords,
+                "polygon": rect_polygon,
+                "avg": shape_avg,
+                "properties": shape_properties
+            })
+            self.check_intersections()
+
+        elif self.current_mode == "circle":
+            # Obtén las coordenadas y crea un círculo aproximado como un polígono
+            shape_coords = self.canvas.coords(self.oval_id)
+            center_x = (shape_coords[0] + shape_coords[2]) / 2
+            center_y = (shape_coords[1] + shape_coords[3]) / 2
+            radius = abs(shape_coords[2] - shape_coords[0]) / 2
+
+            # Aproximación del círculo con un buffer alrededor del punto central
+            circle_polygon = Point(center_x, center_y).buffer(radius)
 
             shape_properties = {
                 "diversidad": random.randint(1, 10),
@@ -209,21 +236,21 @@ class ShapeApp:
             shape_avg = (shape_properties["diversidad"] + shape_properties["masa_critica"] + shape_properties["orden"]) / 3
             self.shapes.append({
                 "coords": shape_coords,
-                "polygon": shape_polygon,
+                "polygon": circle_polygon,
                 "avg": shape_avg,
                 "properties": shape_properties
             })
             self.check_intersections()
             
         elif self.current_mode == "pencil":
+            # Código que ya tienes para crear un polígono con puntos del lápiz
             if len(self.current_shape) > 2:
                 shape_polygon = Polygon(self.current_shape)
                 
-                # Cierra el polígono
-                self.current_shape.append(self.current_shape[0])  # Cierra el polígono
+                # Cerrar el polígono y dibujarlo
+                self.current_shape.append(self.current_shape[0])
                 self.canvas.create_polygon(self.current_shape, outline="black", width=2)
-        
-                
+
                 shape_properties = {
                     "diversidad": random.randint(1, 10),
                     "masa_critica": random.randint(1, 10),
@@ -240,10 +267,9 @@ class ShapeApp:
                 
                 if not shape_polygon.is_valid:
                     messagebox.showwarning("Polígono Inválido", "El polígono dibujado es inválido. Por favor, dibuje nuevamente.")
-                    self.canvas.delete("current_shape")  # Asegúrate de eliminar cualquier forma anterior
+                    self.canvas.delete("current_shape")
                     self.undo_last_shape()
-                  
-
+                    
         elif self.current_mode == "select":
             self.canvas.delete("selection")
             self.apply_border_color_to_selected_segments()
