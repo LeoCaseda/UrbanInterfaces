@@ -167,11 +167,11 @@ class ShapeApp:
             # Actualizar las coordenadas del rectángulo
             self.canvas.coords(self.rect_id, self.start_x, self.start_y, event.x, event.y)
         elif self.current_mode == "circle":
-            # Calcular el radio para asegurar que sea un círculo y no una elipse
-            radius = ((event.x - self.start_x) ** 2 + (event.y - self.start_y) ** 2) ** 0.5
-        
-            # Actualizar las coordenadas del círculo manteniendo el relleno
-            self.canvas.coords(self.oval_id, self.start_x - radius, self.start_y - radius, self.start_x + radius, self.start_y + radius)
+            if self.current_mode == "circle":
+                # Calcular el radio para asegurar que sea un círculo y no una elipse
+                radius = ((event.x - self.start_x) ** 2 + (event.y - self.start_y) ** 2) ** 0.5
+                # Actualizar las coordenadas del círculo manteniendo el relleno
+                self.canvas.coords(self.oval_id, self.start_x - radius, self.start_y - radius, self.start_x + radius, self.start_y + radius)
     
                         
     def on_motion(self, event):
@@ -255,7 +255,6 @@ class ShapeApp:
 
             # Aproximación del círculo con un buffer alrededor del punto central
             circle_polygon = Point(center_x, center_y).buffer(radius)
-            self.oval_id = self.canvas.create_oval(self.start_x, self.start_y, event.x, event.y, outline="green", fill="green")
 
             shape_properties = {
                 "diversidad": random.randint(1, 10),
