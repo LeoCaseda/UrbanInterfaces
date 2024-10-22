@@ -129,15 +129,15 @@ class ShapeApp:
 
             # Dibujar una línea desde el último punto hasta el punto actual
             if len(self.current_shape) > 1:
-                self.canvas.create_line(self.current_shape[-2], self.current_shape[-1], fill="black", width=2)
+                self.canvas.create_line(self.current_shape[-2], self.current_shape[-1],fill=self.border_color, width=6)
         elif self.current_mode == "rectangle":
             # Inicializar las coordenadas para el rectángulo
             self.current_shape = [(self.start_x, self.start_y, event.x, event.y)]
-            self.rect_id = self.canvas.create_rectangle(self.start_x, self.start_y, event.x, event.y, outline="red")
+            self.rect_id = self.canvas.create_rectangle(self.start_x, self.start_y, event.x, event.y, outline=self.border_color, width=6)
         elif self.current_mode == "circle":
              # Inicializar las coordenadas para el círculo
             self.current_shape = [(self.start_x, self.start_y, event.x, event.y)]
-            self.oval_id = self.canvas.create_oval(self.start_x, self.start_y, event.x, event.y, outline="green", fill="green")
+            self.oval_id = self.canvas.create_oval(self.start_x, self.start_y, event.x, event.y, outline=self.border_color, width=6)
           
             
             
@@ -147,7 +147,7 @@ class ShapeApp:
         if self.current_mode == "pencil":
             # Agregar los puntos a la lista y dibujar una línea entre el último y el nuevo punto
             self.current_shape.append((event.x, event.y))
-            self.canvas.create_line(self.current_shape[-2], self.current_shape[-1], fill="blue", width=2)
+            self.canvas.create_line(self.current_shape[-2], self.current_shape[-1],fill = self.border_color, width=6)
         elif self.current_mode == "select":
             self.canvas.delete("selection")
             selection_polygon = Polygon([
@@ -182,17 +182,17 @@ class ShapeApp:
                 self.canvas.delete(self.temp_line)
             
             # Dibujar una línea punteada desde el último punto hasta el punto actual
-            self.temp_line = self.canvas.create_line(self.current_shape[-1], (event.x, event.y), fill="black", dash=(4, 2))  
+            self.temp_line = self.canvas.create_line(self.current_shape[-1], (event.x, event.y), dash=(4, 2))  
             
               
     def on_enter(self, event):
         if self.current_mode == "polyline" and len(self.current_shape) > 2:
             # Cerrar la polilínea al presionar Enter
-            self.canvas.create_line(self.current_shape[-1], self.current_shape[0], fill="black", width=2)
+            self.canvas.create_line(self.current_shape[-1], self.current_shape[0], fill=self.border_color, width=6)
             
             # Crear el polígono cerrando la polilínea
             polyline_polygon = Polygon(self.current_shape)  # Cerrar la polilínea convirtiéndola en un polígono
-            self.canvas.create_polygon(self.current_shape, outline="black", width=2)
+            #self.canvas.create_polygon(self.current_shape, outline="black", width=6)
             
             # Propiedades del polígono
             shape_properties = {
@@ -229,7 +229,6 @@ class ShapeApp:
                 (shape_coords[2], shape_coords[3]),
                 (shape_coords[0], shape_coords[3])
             ])
-            self.rect_id = self.canvas.create_rectangle(self.start_x, self.start_y, event.x, event.y, outline="red", fill="red")
             
             # Guarda las propiedades del polígono
             shape_properties = {
@@ -277,7 +276,7 @@ class ShapeApp:
                 
                 # Cerrar el polígono y dibujarlo
                 self.current_shape.append(self.current_shape[0])
-                self.canvas.create_polygon(self.current_shape, outline="black", width=2)
+                self.canvas.create_polygon(self.current_shape, outline=self.border_color, fill = "", width=6)
 
                 shape_properties = {
                     "diversidad": random.randint(1, 10),
@@ -308,7 +307,7 @@ class ShapeApp:
 
     def apply_border_color_to_selected_segments(self):
         for segment in self.selected_segments:
-            self.canvas.create_line(segment[0][0], segment[0][1], segment[1][0], segment[1][1], fill=self.border_color, width=2)
+            self.canvas.create_line(segment[0][0], segment[0][1], segment[1][0], segment[1][1], fill=self.border_color, width=6)
             
     def change_border_color(self, color):
         self.border_color = color
@@ -362,10 +361,10 @@ class ShapeApp:
             coords = list(intersection.exterior.coords)
             if len(coords) >= 3:
                 flat_coords = [coord for point in coords for coord in point]
-                self.canvas.create_polygon(flat_coords, fill=color, tags="intersection", outline=color)
+                self.canvas.create_polygon(flat_coords, fill=color, tags="intersection", outline=self.border_color, width = 6)
         elif isinstance(intersection, Point):
             x, y = intersection.x, intersection.y
-            self.canvas.create_oval(x - 2, y - 2, x + 2, y + 2, fill=color, tags="intersection", outline=color)
+            self.canvas.create_oval(x - 2, y - 2, x + 2, y + 2, fill=color, tags="intersection", outline=self.border_color, width = 6)
 
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #///////////////////////////////////////////////////////   ROTACION   ////////////////////////////////////////////////////////////////////////////////
