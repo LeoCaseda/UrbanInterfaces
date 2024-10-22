@@ -32,6 +32,7 @@ class ShapeApp:
         self.rotation_angle = 0
         self.root.bind("<Left>", self.rotate_left)
         self.root.bind("<Right>", self.rotate_right)
+        
 
     def create_menu(self):
         menu = tk.Menu(self.root)
@@ -54,6 +55,8 @@ class ShapeApp:
     
     def set_polyline_mode(self):
         self.current_mode = "polyline"
+        self.polyline_points = []  # Reiniciar puntos de la polilínea
+        self.is_drawing_polyline = True  # Activar el modo de dibujo de polilínea   
 
     def start_drawing(self, event):
         self.start_x, self.start_y = event.x, event.y
