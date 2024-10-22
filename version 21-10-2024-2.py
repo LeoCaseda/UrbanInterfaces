@@ -402,7 +402,7 @@ class ShapeApp:
 
     def redraw_shapes(self):
         for shape in self.shapes:
-            self.canvas.create_polygon(shape["coords"], outline="blue", width=2)
+            self.canvas.create_polygon(shape["coords"], outline="blue", fill="", width=2)
       
     #Por si se necesita mas adelante esto recarga todo el lienzo      
     def recargar_imagen(self):
