@@ -1,4 +1,5 @@
 import tkinter as tk
+import tkinter.messagebox as messagebox
 from PIL import Image, ImageDraw, ImageGrab, ImageTk
 from shapely.geometry import Polygon, Point, LineString
 from shapely.validation import explain_validity
@@ -177,6 +178,7 @@ class ShapeApp:
             self.canvas.dtag("current_shape", "current_shape")
             shape_coords = self.canvas.coords(self.current_shape)
             shape_polygon = Polygon([(shape_coords[i], shape_coords[i+1]) for i in range(0, len(shape_coords), 2)])
+
             shape_properties = {
                 "diversidad": random.randint(1, 10),
                 "masa_critica": random.randint(1, 10),
@@ -190,24 +192,35 @@ class ShapeApp:
                 "properties": shape_properties
             })
             self.check_intersections()
+            
         elif self.current_mode == "pencil":
             if len(self.current_shape) > 2:
-                self.current_shape.append(self.current_shape[0])
+                shape_polygon = Polygon(self.current_shape)
+                
+                # Cierra el polígono
+                self.current_shape.append(self.current_shape[0])  # Cierra el polígono
                 self.canvas.create_polygon(self.current_shape, outline="black", width=2)
-            shape_properties = {
-                "diversidad": random.randint(1, 10),
-                "masa_critica": random.randint(1, 10),
-                "orden": random.randint(1, 10),
-            }
-            shape_avg = (shape_properties["diversidad"] + shape_properties["masa_critica"] + shape_properties["orden"]) / 3
-            shape_polygon = Polygon(self.current_shape)
-            self.shapes.append({
-                "coords": self.current_shape,
-                "polygon": shape_polygon,
-                "avg": shape_avg,
-                "properties": shape_properties
-            })
-            self.check_intersections()
+        
+                
+                shape_properties = {
+                    "diversidad": random.randint(1, 10),
+                    "masa_critica": random.randint(1, 10),
+                    "orden": random.randint(1, 10),
+                }
+                shape_avg = (shape_properties["diversidad"] + shape_properties["masa_critica"] + shape_properties["orden"]) / 3
+                self.shapes.append({
+                    "coords": self.current_shape,
+                    "polygon": shape_polygon,
+                    "avg": shape_avg,
+                    "properties": shape_properties
+                })
+                self.check_intersections()
+                
+                if not shape_polygon.is_valid:
+                    messagebox.showwarning("Polígono Inválido", "El polígono dibujado es inválido. Por favor, dibuje nuevamente.")
+                    self.canvas.delete("current_shape")  # Asegúrate de eliminar cualquier forma anterior
+                    self.undo_last_shape()
+
         elif self.current_mode == "select":
             self.canvas.delete("selection")
             self.apply_border_color_to_selected_segments()
