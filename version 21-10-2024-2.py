@@ -137,7 +137,7 @@ class ShapeApp:
         elif self.current_mode == "circle":
              # Inicializar las coordenadas para el círculo
             self.current_shape = [(self.start_x, self.start_y, event.x, event.y)]
-            self.oval_id = self.canvas.create_oval(self.start_x, self.start_y, event.x, event.y, outline="green")
+            self.oval_id = self.canvas.create_oval(self.start_x, self.start_y, event.x, event.y, outline="green", fill="green")
           
             
             
@@ -167,8 +167,11 @@ class ShapeApp:
             # Actualizar las coordenadas del rectángulo
             self.canvas.coords(self.rect_id, self.start_x, self.start_y, event.x, event.y)
         elif self.current_mode == "circle":
-             # Actualizar las coordenadas del círculo (oval)
-            self.canvas.coords(self.oval_id, self.start_x, self.start_y, event.x, event.y)
+            # Calcular el radio para asegurar que sea un círculo y no una elipse
+            radius = ((event.x - self.start_x) ** 2 + (event.y - self.start_y) ** 2) ** 0.5
+        
+            # Actualizar las coordenadas del círculo manteniendo el relleno
+            self.canvas.coords(self.oval_id, self.start_x - radius, self.start_y - radius, self.start_x + radius, self.start_y + radius)
     
                         
     def on_motion(self, event):
@@ -183,16 +186,39 @@ class ShapeApp:
             
               
     def on_enter(self, event):
-        self.canvas.focus_set() 
         if self.current_mode == "polyline" and len(self.current_shape) > 2:
             # Cerrar la polilínea al presionar Enter
             self.canvas.create_line(self.current_shape[-1], self.current_shape[0], fill="black", width=2)
-            self.shapes.append({"coords": self.current_shape})  # Guardar la forma
+            
+            # Crear el polígono cerrando la polilínea
+            polyline_polygon = Polygon(self.current_shape)  # Cerrar la polilínea convirtiéndola en un polígono
+            self.canvas.create_polygon(self.current_shape, outline="black", width=2)
+            
+            # Propiedades del polígono
+            shape_properties = {
+                "diversidad": random.randint(1, 10),
+                "masa_critica": random.randint(1, 10),
+                "orden": random.randint(1, 10),
+            }
+            shape_avg = (shape_properties["diversidad"] + shape_properties["masa_critica"] + shape_properties["orden"]) / 3
+            
+            # Guardar el polígono con sus propiedades
+            self.shapes.append({
+                "coords": self.current_shape,
+                "polygon": polyline_polygon,
+                "avg": shape_avg,
+                "properties": shape_properties
+            })
+            
+            self.check_intersections()
+
+            # Limpiar la forma actual después de crear el polígono
             self.current_shape = []
             if self.temp_line:
                 self.canvas.delete(self.temp_line)  # Eliminar la línea punteada
-                  
-    
+        
+
+
     def end_drawing(self, event):
         if self.current_mode == "rectangle":
             # Obtén las coordenadas del rectángulo y crea un polígono Shapely
@@ -203,6 +229,7 @@ class ShapeApp:
                 (shape_coords[2], shape_coords[3]),
                 (shape_coords[0], shape_coords[3])
             ])
+            self.rect_id = self.canvas.create_rectangle(self.start_x, self.start_y, event.x, event.y, outline="red", fill="red")
             
             # Guarda las propiedades del polígono
             shape_properties = {
@@ -228,6 +255,7 @@ class ShapeApp:
 
             # Aproximación del círculo con un buffer alrededor del punto central
             circle_polygon = Point(center_x, center_y).buffer(radius)
+            self.oval_id = self.canvas.create_oval(self.start_x, self.start_y, event.x, event.y, outline="green", fill="green")
 
             shape_properties = {
                 "diversidad": random.randint(1, 10),
