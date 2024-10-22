@@ -28,7 +28,6 @@ class ShapeApp:
         self.selected_shape = None  # Forma seleccionada
         self.temp_line = None # Linea temporal
         self.file_path = None #
-        self.comprobar_delete_image = False #
 
         # Colores de borde
         self.border_color = "black"  # Color de borde por defecto
@@ -36,6 +35,9 @@ class ShapeApp:
         # Menú para elegir formas
         self.create_menu()
         self.load_image()
+
+        #Forzar el canvas
+        self.canvas.focus_force()
 
         # Enlazar eventos
         self.canvas.bind("<Return>", self.on_enter)
@@ -76,6 +78,7 @@ class ShapeApp:
         self.rotation_angle = 0
         self.root.bind("<Left>", self.rotate_left)
         self.root.bind("<Right>", self.rotate_right)
+         
         
 
 
@@ -96,7 +99,7 @@ class ShapeApp:
     def set_polyline_mode(self):
         self.current_shape = []
         self.current_mode = "polyline"
-
+    
     def set_pencil_mode(self):
         self.current_mode = "pencil"
 
@@ -137,7 +140,6 @@ class ShapeApp:
              # Inicializar las coordenadas para el círculo
             self.current_shape = [(self.start_x, self.start_y, event.x, event.y)]
             self.oval_id = self.canvas.create_oval(self.start_x, self.start_y, event.x, event.y, outline="green")
-        self.canvas.focus_force()  # Asegurar que el lienzo tiene el enfoque
           
             
             
@@ -239,15 +241,12 @@ class ShapeApp:
                 if not shape_polygon.is_valid:
                     messagebox.showwarning("Polígono Inválido", "El polígono dibujado es inválido. Por favor, dibuje nuevamente.")
                     self.canvas.delete("current_shape")  # Asegúrate de eliminar cualquier forma anterior
-                    if not self.comprobar_delete_image:
-                        self.undo_last_shape()
-                    else:
-                        self.delete_image()
+                    self.undo_last_shape()
+                  
 
         elif self.current_mode == "select":
             self.canvas.delete("selection")
             self.apply_border_color_to_selected_segments()
-        self.canvas.focus_force()
 
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #///////////////////////////////////////////////////////   BORDES DE COLOR   /////////////////////////////////////////////////////////////////////////
@@ -334,10 +333,17 @@ class ShapeApp:
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
         
     def undo_last_shape(self):
+        
         if self.shapes:
             self.shapes.pop()
             self.canvas.delete("all")
-            self.load_image()
+            if self.file_path != None:     
+                self.image = Image.open(self.file_path)
+                self.canvas.config(width=self.image.width, height=self.image.height)
+                self.root.geometry(f"{self.image.width}x{self.image.height}")  # Adjust window size
+                self.canvas_image = ImageTk.PhotoImage(self.image)
+                self.canvas_image_id = self.canvas.create_image(0, 0, anchor=tk.NW, image=self.canvas_image)
+                self.draw = ImageDraw.Draw(self.image)  
             self.redraw_shapes()
             self.check_intersections()
 
@@ -346,10 +352,10 @@ class ShapeApp:
             self.canvas.create_polygon(shape["coords"], outline="blue", width=2)
       
     #Por si se necesita mas adelante esto recarga todo el lienzo      
-    def recargar(self):
+    def recargar_imagen(self):
         if self.shapes:
-            self.canvas.delete("all")
-            self.load_image()
+            #self.canvas.delete("all")
+            #self.load_image()
             self.redraw_shapes()
             self.check_intersections()
  
@@ -361,22 +367,32 @@ class ShapeApp:
     def load_image(self):
         if self.file_path == None:
             self.file_path = filedialog.askopenfilename()
-        self.image = Image.open(self.file_path)
-        self.canvas.config(width=self.image.width, height=self.image.height)
-        self.root.geometry(f"{self.image.width}x{self.image.height}")  # Adjust window size
-        self.canvas_image = ImageTk.PhotoImage(self.image)
-        self.canvas_image_id = self.canvas.create_image(0, 0, anchor=tk.NW, image=self.canvas_image)
-        self.draw = ImageDraw.Draw(self.image)    
-        # Dar el enfoque al lienzo   
-        self.canvas.focus_force() 
+            self.image = Image.open(self.file_path)
+            self.canvas.config(width=self.image.width, height=self.image.height)
+            self.root.geometry(f"{self.image.width}x{self.image.height}")  # Adjust window size
+            self.canvas_image = ImageTk.PhotoImage(self.image)
+            self.canvas_image_id = self.canvas.create_image(0, 0, anchor=tk.NW, image=self.canvas_image)
+            self.draw = ImageDraw.Draw(self.image)   
+            # Dar el enfoque al lienzo   
+        elif self.file_path == None:
+            return
+        elif self.file_path != None:
+            self.image = Image.open(self.file_path)
+            self.canvas.config(width=self.image.width, height=self.image.height)
+            self.root.geometry(f"{self.image.width}x{self.image.height}")  # Adjust window size
+            self.canvas_image = ImageTk.PhotoImage(self.image)
+            self.canvas_image_id = self.canvas.create_image(0, 0, anchor=tk.NW, image=self.canvas_image)
+            self.draw = ImageDraw.Draw(self.image)   
+        self.recargar_imagen()
  
         
     def delete_image(self):
+        self.file_path = None
         if self.shapes:
             self.canvas.delete("all")
             self.redraw_shapes()
             self.check_intersections()   
-            self.comprobar_delete_image = True # 
+            #self.comprobar_delete_image = True # 
 
 
 
