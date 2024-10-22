@@ -36,9 +36,6 @@ class ShapeApp:
         self.create_menu()
         self.load_image()
 
-        #Forzar el canvas
-        self.canvas.focus_force()
-
         # Enlazar eventos
         self.canvas.bind("<Return>", self.on_enter)
         self.canvas.bind("<Motion>", self.on_motion)
