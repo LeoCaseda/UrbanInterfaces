@@ -85,6 +85,7 @@ class ShapeApp:
         draw_menu.add_command(label="Rectángulo", command=self.set_rectangle_mode)
         draw_menu.add_command(label="Círculo", command=self.set_circle_mode)
         draw_menu.add_command(label="Polilínea", command=self.set_polyline_mode)
+        self.load_image()
 
     def set_polyline_mode(self):
         self.current_shape = []
@@ -118,10 +119,20 @@ class ShapeApp:
             if not self.current_shape:
                 self.start_x, self.start_y = event.x, event.y
             self.current_shape.append((event.x, event.y))
-
             # Dibujar una línea desde el último punto hasta el punto actual
             if len(self.current_shape) > 1:
                 self.canvas.create_line(self.current_shape[-2], self.current_shape[-1], fill="black", width=2)
+        elif self.current_mode == "rectangle":
+            # Inicializar las coordenadas para el rectángulo
+            self.current_shape = [(self.start_x, self.start_y, event.x, event.y)]
+            self.rect_id = self.canvas.create_rectangle(self.start_x, self.start_y, event.x, event.y, outline="red")
+        elif self.current_mode == "circle":
+             # Inicializar las coordenadas para el círculo
+            self.current_shape = [(self.start_x, self.start_y, event.x, event.y)]
+            self.oval_id = self.canvas.create_oval(self.start_x, self.start_y, event.x, event.y, outline="green")
+          
+            
+            
                 
     def drawing(self, event):
         if self.current_mode == "pencil":
@@ -144,14 +155,12 @@ class ShapeApp:
                     if edge.intersects(selection_polygon):
                         self.selected_segments.append((coords[i], coords[i+1]))
         elif self.current_mode == "rectangle":
-            self.canvas.delete("rectangulo")
-            self.current_shape = self.canvas.create_rectangle(self.start_x, self.start_y, event.x, event.y, outline="black", tags="rectangulo")
-            #self.canvas_create_rectangle(self.start_x, self.start_y, event.x, event.y, outline="black", tags="rectangulo_canvas")
+            # Actualizar las coordenadas del rectángulo
+            self.canvas.coords(self.rect_id, self.start_x, self.start_y, event.x, event.y)
         elif self.current_mode == "circle":
-            self.canvas.delete("circulo")
-            radius = ((event.x - self.start_x)**2 + (event.y - self.start_y)**2) ** 0.5
-            self.current_shape = self.canvas.create_oval(self.start_x - radius, self.start_y - radius,
-                                                        self.start_x + radius, self.start_y + radius, outline="black", tags="circulo")
+             # Actualizar las coordenadas del círculo (oval)
+            self.canvas.coords(self.oval_id, self.start_x, self.start_y, event.x, event.y)
+    
                         
     def on_motion(self, event):
         if self.current_mode == "polyline" and self.current_shape:
@@ -276,8 +285,8 @@ class ShapeApp:
             "shapes": shape_indices,
             "avg": avg_shapes
         })
-        self.draw_intersection(intersection, avg_shapes)    
-
+        self.draw_intersection(intersection, avg_shapes)
+    
     def draw_intersection(self, intersection, avg_shapes):
         color = "dark gray" if avg_shapes > 5 else "light gray"
 
@@ -335,6 +344,7 @@ class ShapeApp:
         self.canvas_image = ImageTk.PhotoImage(self.image)
         self.canvas_image_id = self.canvas.create_image(0, 0, anchor=tk.NW, image=self.canvas_image)
         self.draw = ImageDraw.Draw(self.image)        
+
 
 
 if __name__ == "__main__":
