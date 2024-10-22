@@ -28,15 +28,17 @@ class ShapeApp:
         self.selected_shape = None  # Forma seleccionada
         self.temp_line = None # Linea temporal
         self.file_path = None #
+        self.comprobar_delete_image = False #
 
         # Colores de borde
         self.border_color = "black"  # Color de borde por defecto
 
         # Menú para elegir formas
         self.create_menu()
+        self.load_image()
 
         # Enlazar eventos
-        self.root.bind("<Return>", self.on_enter)
+        self.canvas.bind("<Return>", self.on_enter)
         self.canvas.bind("<Motion>", self.on_motion)
         self.canvas.bind("<Button-1>", self.start_drawing) # Cuando se toca click derecho inicialmente llama a la función start_drawing
         self.canvas.bind("<B1-Motion>", self.drawing) # Mientras se mantiene presionado el mouse llama a la función drawing
@@ -65,11 +67,16 @@ class ShapeApp:
         # Botón para cargar la imagen
         self.red_button = tk.Button(self.canvas, text="Cargar imagen", command=lambda: self.load_image())
         self.red_button.place(x=200, y=0)
+        
+        # Botón para eliminar la imagen
+        self.red_button = tk.Button(self.canvas, text="Eliminar imagen", command=lambda: self.delete_image())
+        self.red_button.place(x=100, y=0)
 
         # Rotación
         self.rotation_angle = 0
         self.root.bind("<Left>", self.rotate_left)
         self.root.bind("<Right>", self.rotate_right)
+        
 
 
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -85,7 +92,6 @@ class ShapeApp:
         draw_menu.add_command(label="Rectángulo", command=self.set_rectangle_mode)
         draw_menu.add_command(label="Círculo", command=self.set_circle_mode)
         draw_menu.add_command(label="Polilínea", command=self.set_polyline_mode)
-        self.load_image()
 
     def set_polyline_mode(self):
         self.current_shape = []
@@ -119,6 +125,7 @@ class ShapeApp:
             if not self.current_shape:
                 self.start_x, self.start_y = event.x, event.y
             self.current_shape.append((event.x, event.y))
+
             # Dibujar una línea desde el último punto hasta el punto actual
             if len(self.current_shape) > 1:
                 self.canvas.create_line(self.current_shape[-2], self.current_shape[-1], fill="black", width=2)
@@ -130,11 +137,13 @@ class ShapeApp:
              # Inicializar las coordenadas para el círculo
             self.current_shape = [(self.start_x, self.start_y, event.x, event.y)]
             self.oval_id = self.canvas.create_oval(self.start_x, self.start_y, event.x, event.y, outline="green")
+        self.canvas.focus_force()  # Asegurar que el lienzo tiene el enfoque
           
             
             
                 
     def drawing(self, event):
+        self.canvas.focus_set() 
         if self.current_mode == "pencil":
             # Agregar los puntos a la lista y dibujar una línea entre el último y el nuevo punto
             self.current_shape.append((event.x, event.y))
@@ -163,6 +172,7 @@ class ShapeApp:
     
                         
     def on_motion(self, event):
+        self.canvas.focus_set() 
         if self.current_mode == "polyline" and self.current_shape:
             # Eliminar la línea punteada temporal anterior
             if self.temp_line:
@@ -173,6 +183,7 @@ class ShapeApp:
             
               
     def on_enter(self, event):
+        self.canvas.focus_set() 
         if self.current_mode == "polyline" and len(self.current_shape) > 2:
             # Cerrar la polilínea al presionar Enter
             self.canvas.create_line(self.current_shape[-1], self.current_shape[0], fill="black", width=2)
@@ -228,11 +239,15 @@ class ShapeApp:
                 if not shape_polygon.is_valid:
                     messagebox.showwarning("Polígono Inválido", "El polígono dibujado es inválido. Por favor, dibuje nuevamente.")
                     self.canvas.delete("current_shape")  # Asegúrate de eliminar cualquier forma anterior
-                    self.undo_last_shape()
+                    if not self.comprobar_delete_image:
+                        self.undo_last_shape()
+                    else:
+                        self.delete_image()
 
         elif self.current_mode == "select":
             self.canvas.delete("selection")
             self.apply_border_color_to_selected_segments()
+        self.canvas.focus_force()
 
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #///////////////////////////////////////////////////////   BORDES DE COLOR   /////////////////////////////////////////////////////////////////////////
@@ -329,6 +344,14 @@ class ShapeApp:
     def redraw_shapes(self):
         for shape in self.shapes:
             self.canvas.create_polygon(shape["coords"], outline="blue", width=2)
+      
+    #Por si se necesita mas adelante esto recarga todo el lienzo      
+    def recargar(self):
+        if self.shapes:
+            self.canvas.delete("all")
+            self.load_image()
+            self.redraw_shapes()
+            self.check_intersections()
  
 
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -343,7 +366,17 @@ class ShapeApp:
         self.root.geometry(f"{self.image.width}x{self.image.height}")  # Adjust window size
         self.canvas_image = ImageTk.PhotoImage(self.image)
         self.canvas_image_id = self.canvas.create_image(0, 0, anchor=tk.NW, image=self.canvas_image)
-        self.draw = ImageDraw.Draw(self.image)        
+        self.draw = ImageDraw.Draw(self.image)    
+        # Dar el enfoque al lienzo   
+        self.canvas.focus_force() 
+ 
+        
+    def delete_image(self):
+        if self.shapes:
+            self.canvas.delete("all")
+            self.redraw_shapes()
+            self.check_intersections()   
+            self.comprobar_delete_image = True # 
 
 
 
