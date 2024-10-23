@@ -159,7 +159,7 @@ class ShapeApp:
                 (event.x, event.y),
                 (self.start_x, event.y)
             ])
-            self.canvas.create_rectangle(self.start_x, self.start_y, event.x, event.y, outline="blue", dash=(4, 2), tags="selection")
+            self.canvas.create_rectangle(self.start_x, self.start_y, event.x, event.y, outline="black", dash=(4, 2), tags="selection")
             for shape in self.shapes:
                 coords = shape["coords"]
                 for i in range(len(coords) - 1):
@@ -417,16 +417,16 @@ class ShapeApp:
             if shape_type == "rectangle":
                 # Dibuja un rectángulo
                 coords = shape["coords"]
-                self.canvas.create_rectangle(coords[0], coords[1], coords[2], coords[3], outline="blue", width=6)
+                self.canvas.create_rectangle(coords[0], coords[1], coords[2], coords[3], outline="black", fill="", width=6)
 
             elif shape_type == "circle":
                 # Dibuja un círculo
                 coords = shape["coords"]
-                self.canvas.create_oval(coords[0], coords[1], coords[2], coords[3], outline="blue", width=6)
+                self.canvas.create_oval(coords[0], coords[1], coords[2], coords[3], outline="black", fill="", width=6)
 
             elif shape_type == "polygon" or shape_type == "polyline":
                 # Dibuja un polígono o una polilínea
-                self.canvas.create_polygon(shape["coords"], outline="blue", fill="", width=2)
+                self.canvas.create_polygon(shape["coords"], outline="black", fill="", width=6)
 
 
       
