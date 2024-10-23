@@ -15,6 +15,7 @@ from tkinter import filedialog
 class ShapeApp:
     def __init__(self, root):
         self.root = root
+        self.root.title("Image intersection detection")
         self.canvas = tk.Canvas(root, width=900, height=900, bg="yellow")
         self.canvas.pack()
 

@@ -1,0 +1,126 @@
+import tkinter as tk
+from tkinter import filedialog, messagebox, ttk
+
+class LoadApp:
+    def __init__(self, root):
+        self.root = root
+        self.root.title("Load data in Matrix")
+        self.root.geometry("400x400")  # Tamaño predefinido de la ventana
+        
+        # Evitar que la ventana se pueda maximizar
+        root.resizable(False, False)
+
+        # Crear un marco para centrar el formulario
+        self.form_frame = tk.Frame(self.root)
+        self.form_frame.place(relx=0.5, rely=0.5, anchor=tk.CENTER)  # Centrar el formulario
+
+        # Crear el formulario
+        self.crear_formulario()
+
+    def crear_formulario(self):
+        for i in range(11):
+            self.form_frame.grid_rowconfigure(i, weight=1)
+        for i in range(2):
+            self.form_frame.grid_columnconfigure(i, weight=1)
+
+        # Menú desplegable para el tipo de factor
+        tk.Label(self.form_frame, text="Tipo de factor: ").grid(row=0, column=0, sticky="w", padx=5)
+        self.tipo_factor_var = tk.StringVar(self.form_frame)
+        self.tipo_factor_var.set("Fisico")  # Valor por defecto
+        tipo_factor_options = ["Fisico", "Simbolico", "Cultural"]
+        self.tipo_factor_menu = tk.OptionMenu(self.form_frame, self.tipo_factor_var, *tipo_factor_options)
+        self.tipo_factor_menu.grid(row=0, column=1, sticky="ew", padx=5)
+
+        # Menú desplegable para los componentes del factor
+        tk.Label(self.form_frame, text="Componente del Factor:").grid(row=1, column=0, sticky="w", padx=5)
+        self.componente_var = tk.StringVar(self.form_frame)
+        self.componente_var.set("Componente 1")  # Valor por defecto
+        componente_options = [f"Componente {i}" for i in range(1, 11)]
+        self.componente_menu = tk.OptionMenu(self.form_frame, self.componente_var, *componente_options)
+        self.componente_menu.grid(row=1, column=1, sticky="ew", padx=5)
+
+        # Otros campos del formulario
+        tk.Label(self.form_frame, text="Nombre del Factor:").grid(row=2, column=0, sticky="w", padx=5)
+        self.factor_name_entry = tk.Entry(self.form_frame)
+        self.factor_name_entry.grid(row=2, column=1, sticky="ew", padx=5)
+
+        tk.Label(self.form_frame, text="Diversidad:").grid(row=3, column=0, sticky="w", padx=5)
+        self.diversity_entry = tk.Entry(self.form_frame)
+        self.diversity_entry.grid(row=3, column=1, sticky="ew", padx=5)
+
+        tk.Label(self.form_frame, text="Masa Crítica:").grid(row=4, column=0, sticky="w", padx=5)
+        self.masa_critica_entry = tk.Entry(self.form_frame)
+        self.masa_critica_entry.grid(row=4, column=1, sticky="ew", padx=5)
+
+        tk.Label(self.form_frame, text="Orden:").grid(row=5, column=0, sticky="w", padx=5)
+        self.orden_entry = tk.Entry(self.form_frame)
+        self.orden_entry.grid(row=5, column=1, sticky="ew", padx=5)
+
+        tk.Label(self.form_frame, text="Calidad:").grid(row=6, column=0, sticky="w", padx=5)
+        self.calidad_entry = tk.Entry(self.form_frame)
+        self.calidad_entry.grid(row=6, column=1, sticky="ew", padx=5)
+
+        tk.Label(self.form_frame, text="Coeficiente de Crecimiento:").grid(row=7, column=0, sticky="w", padx=5)
+        self.coef_crecimiento_entry = tk.Entry(self.form_frame)
+        self.coef_crecimiento_entry.grid(row=7, column=1, sticky="ew", padx=5)
+
+        tk.Label(self.form_frame, text="Coeficiente de Mantenimiento:").grid(row=8, column=0, sticky="w", padx=5)
+        self.coef_mantenimiento_entry = tk.Entry(self.form_frame)
+        self.coef_mantenimiento_entry.grid(row=8, column=1, sticky="ew", padx=5)
+
+        # Menú desplegable para los roles del factor
+        tk.Label(self.form_frame, text="Tipo de Rol: ").grid(row=9, column=0, sticky="w", padx=5)
+        self.tipo_rol_var = tk.StringVar(self.form_frame)
+        self.tipo_rol_var.set("Gestor")  # Valor por defecto
+        tipo_rol_options = ["Gestor", "Transmisor", "Productor"]
+        self.tipo_rol_menu = tk.OptionMenu(self.form_frame, self.tipo_rol_var, *tipo_rol_options)
+        self.tipo_rol_menu.grid(row=9, column=1, sticky="ew", padx=5)
+
+        # Permeabilidad
+        tk.Label(self.form_frame, text="Tipo de Permeabilidad: ").grid(row=10, column=0, sticky="w", padx=5)
+        self.tipo_permeabilidad_var = tk.StringVar(self.form_frame)
+        self.tipo_permeabilidad_var.set("Cerrado")  # Valor por defecto
+        tipo_permeabilidad_options = ["Cerrado", "Abierto"]
+        self.tipo_permeabilidad_menu = tk.OptionMenu(self.form_frame, self.tipo_permeabilidad_var, *tipo_permeabilidad_options)
+        self.tipo_permeabilidad_menu.grid(row=10, column=1, sticky="ew", padx=5)
+
+        tk.Button(self.form_frame, text="Guardar Factor", command=self.guardar_factor).grid(row=11, columnspan=2, pady=10)
+
+    def guardar_factor(self):
+        # Aquí puedes implementar la lógica para guardar los datos del formulario
+        tipo_factor = self.tipo_factor_var.get()
+        componente = self.componente_var.get()
+        factor_name = self.factor_name_entry.get()
+        diversidad = self.diversity_entry.get()
+        masa_critica = self.masa_critica_entry.get()
+        orden = self.orden_entry.get()
+        calidad = self.calidad_entry.get()
+        coef_crecimiento = self.coef_crecimiento_entry.get()
+        coef_mantenimiento = self.coef_mantenimiento_entry.get()
+        tipo_rol = self.tipo_rol_var.get()
+        tipo_permeabilidad = self.tipo_permeabilidad_var.get()
+
+        # Verificar si los campos están vacíos
+        if not all([factor_name, diversidad, masa_critica, orden, calidad, coef_crecimiento, coef_mantenimiento]):
+            messagebox.showerror("Error", "Todos los campos deben ser completados")
+            return
+
+        # Aquí podrías agregar lógica para guardar los datos, por ejemplo en un archivo o base de datos
+        print("Datos guardados:")
+        print(f"Tipo de factor: {tipo_factor}")
+        print(f"Componente del Factor: {componente}")
+        print(f"Nombre del Factor: {factor_name}")
+        print(f"Diversidad: {diversidad}")
+        print(f"Masa Crítica: {masa_critica}")
+        print(f"Orden: {orden}")
+        print(f"Calidad: {calidad}")
+        print(f"Coeficiente de Crecimiento: {coef_crecimiento}")
+        print(f"Coeficiente de Mantenimiento: {coef_mantenimiento}")
+        print(f"Tipo de Rol: {tipo_rol}")
+        print(f"Tipo de Permeabilidad: {tipo_permeabilidad}")
+
+
+if __name__ == "__main__":
+    root = tk.Tk()
+    app = LoadApp(root)
+    root.mainloop()
