@@ -210,7 +210,8 @@ class ShapeApp:
                 "coords": self.current_shape,
                 "polygon": polyline_polygon,
                 "avg": shape_avg,
-                "properties": shape_properties
+                "properties": shape_properties,
+                "type": "polygon"  # Añade el tipo
             })
             
             self.check_intersections()
@@ -244,7 +245,8 @@ class ShapeApp:
                 "coords": shape_coords,
                 "polygon": rect_polygon,
                 "avg": shape_avg,
-                "properties": shape_properties
+                "properties": shape_properties,
+                "type": "rectangle"
             })
             self.check_intersections()
 
@@ -268,7 +270,8 @@ class ShapeApp:
                 "coords": shape_coords,
                 "polygon": circle_polygon,
                 "avg": shape_avg,
-                "properties": shape_properties
+                "properties": shape_properties,
+                "type": "circle"
             })
             self.check_intersections()
             
@@ -291,7 +294,8 @@ class ShapeApp:
                     "coords": self.current_shape,
                     "polygon": shape_polygon,
                     "avg": shape_avg,
-                    "properties": shape_properties
+                    "properties": shape_properties,
+                    "type": "polygon" 
                 })
                 self.check_intersections()
                 
@@ -408,7 +412,23 @@ class ShapeApp:
 
     def redraw_shapes(self):
         for shape in self.shapes:
-            self.canvas.create_polygon(shape["coords"], outline="blue", fill = "", width=2)
+            shape_type = shape["type"]  # Obtén el tipo de la figura
+
+            if shape_type == "rectangle":
+                # Dibuja un rectángulo
+                coords = shape["coords"]
+                self.canvas.create_rectangle(coords[0], coords[1], coords[2], coords[3], outline="blue", width=6)
+
+            elif shape_type == "circle":
+                # Dibuja un círculo
+                coords = shape["coords"]
+                self.canvas.create_oval(coords[0], coords[1], coords[2], coords[3], outline="blue", width=6)
+
+            elif shape_type == "polygon" or shape_type == "polyline":
+                # Dibuja un polígono o una polilínea
+                self.canvas.create_polygon(shape["coords"], outline="blue", fill="", width=2)
+
+
       
     #Por si se necesita mas adelante esto recarga todo el lienzo      
     def recargar_imagen(self):
