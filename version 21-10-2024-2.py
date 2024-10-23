@@ -15,70 +15,72 @@ from tkinter import filedialog
 class ShapeApp:
     def __init__(self, root):
         self.root = root
-        self.root.title("Image intersection detection")
-        self.canvas = tk.Canvas(root, width=900, height=900, bg="yellow")
-        self.canvas.pack()
+
+        # Marco principal para organizar el lienzo y el menú de botones
+        self.main_frame = tk.Frame(self.root)
+        self.main_frame.pack(fill="both", expand=True)
+        
+        # Desactivo el redimencionado
+        self.root.resizable(False, False)
+        
+        # Frame para el lienzo
+        self.canvas_frame = tk.Frame(self.main_frame)
+        self.canvas_frame.pack(side="left", fill="both", expand=True)
+
+        # Lienzo para dibujar
+        self.canvas = tk.Canvas(self.canvas_frame, width=900, height=900, bg="yellow")
+        self.canvas.pack(fill="both", expand=True, padx=10, pady=10)
+
+        # Frame para el menú de botones
+        self.menu_frame = tk.Frame(self.main_frame)
+        self.menu_frame.pack(side="right", fill="y", padx=10, pady=10)
+
+        # Botones de acciones
+        self.create_buttons()
 
         # Modos de dibujo
         self.current_mode = "pencil"  # Default: Dibujar formas irregulares
         self.start_x, self.start_y = None, None
-        self.current_shape = [] # Almacena temporalmente las coordenadas de las figuras que se estan dibujando actualmente.
+        self.current_shape = []  # Almacena temporalmente las coordenadas de las figuras que se están dibujando actualmente.
         self.shapes = []  # Lista para almacenar las formas dibujadas (coordenadas, polígonos y propiedades)
         self.intersections = []  # Lista para almacenar las intersecciones y las shapes que las generan
         self.selected_segments = []  # Lista para almacenar los segmentos seleccionados (para cambiar el color del borde)
         self.selected_shape = None  # Forma seleccionada
-        self.temp_line = None # Linea temporal
-        self.file_path = None #
+        self.temp_line = None  # Línea temporal
+        self.file_path = None  # Ruta de la imagen cargada (si aplica)
 
         # Colores de borde
         self.border_color = "black"  # Color de borde por defecto
 
         # Menú para elegir formas
         self.create_menu()
-        self.load_image()
 
+        # Enlazar eventos del lienzo
         self.canvas.focus_force()
-        # Enlazar eventos
         self.canvas.bind("<Return>", self.on_enter)
         self.canvas.bind("<Motion>", self.on_motion)
-        self.canvas.bind("<Button-1>", self.start_drawing) # Cuando se toca click derecho inicialmente llama a la función start_drawing
-        self.canvas.bind("<B1-Motion>", self.drawing) # Mientras se mantiene presionado el mouse llama a la función drawing
-        self.canvas.bind("<ButtonRelease-1>", self.end_drawing) # Cuando se deja de presionar el click derecho llama a la función end_drawing
-        
-        # Botón de retroceder
-        self.undo_button = tk.Button(self.canvas, text="Retroceder", command=self.undo_last_shape)
-        self.undo_button.place(x=700, y=0)
-
-        # Botón de seleccionar
-        self.select_button = tk.Button(self.canvas, text="Seleccionar", command=self.set_select_mode)
-        self.select_button.place(x=600, y=0)
-
-        # Botón para cambiar color a rojo
-        self.red_button = tk.Button(self.canvas, text="Borde Rojo", command=lambda: self.change_border_color("red"))
-        self.red_button.place(x=500, y=0)
-
-        # Botón para cambiar color a azul
-        self.blue_button = tk.Button(self.canvas, text="Borde Azul", command=lambda: self.change_border_color("blue"))
-        self.blue_button.place(x=400, y=0)
-        
-        # Botón para cambiar color a negro
-        self.blue_button = tk.Button(self.canvas, text="Borde Negro", command=lambda: self.change_border_color("black"))
-        self.blue_button.place(x=300, y=0)
-        
-        # Botón para cargar la imagen
-        self.red_button = tk.Button(self.canvas, text="Cargar imagen", command=lambda: self.load_image())
-        self.red_button.place(x=200, y=0)
-        
-        # Botón para eliminar la imagen
-        self.red_button = tk.Button(self.canvas, text="Eliminar imagen", command=lambda: self.delete_image())
-        self.red_button.place(x=100, y=0)
+        self.canvas.bind("<Button-1>", self.start_drawing)  # Cuando se toca clic izquierdo
+        self.canvas.bind("<B1-Motion>", self.drawing)  # Mientras se mantiene presionado el mouse
+        self.canvas.bind("<ButtonRelease-1>", self.end_drawing)  # Cuando se deja de presionar el clic izquierdo
 
         # Rotación
         self.rotation_angle = 0
         self.root.bind("<Left>", self.rotate_left)
         self.root.bind("<Right>", self.rotate_right)
-         
-        
+
+    # Botones de acciones
+    def create_buttons(self):
+        button_width = 15  # Ancho estándar para todos los botones
+
+        # Crear los botones con un ancho fijo y organizarlos en el menu_frame
+        tk.Button(self.menu_frame, text="Retroceder", command=self.undo_last_shape, width=button_width).pack(pady=5)
+        tk.Button(self.menu_frame, text="Seleccionar", command=self.set_select_mode, width=button_width).pack(pady=5)
+        tk.Button(self.menu_frame, text="Borde Rojo", command=lambda: self.change_border_color("red"), width=button_width).pack(pady=5)
+        tk.Button(self.menu_frame, text="Borde Azul", command=lambda: self.change_border_color("blue"), width=button_width).pack(pady=5)
+        tk.Button(self.menu_frame, text="Borde Negro", command=lambda: self.change_border_color("black"), width=button_width).pack(pady=5)
+        tk.Button(self.menu_frame, text="Cargar imagen", command=self.load_image, width=button_width).pack(pady=5)
+        tk.Button(self.menu_frame, text="Eliminar imagen", command=self.delete_image, width=button_width).pack(pady=5)
+
 
 
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -94,7 +96,7 @@ class ShapeApp:
         draw_menu.add_command(label="Rectángulo", command=self.set_rectangle_mode)
         draw_menu.add_command(label="Círculo", command=self.set_circle_mode)
         draw_menu.add_command(label="Polilínea", command=self.set_polyline_mode)
-
+        
     def set_polyline_mode(self):
         self.current_shape = []
         self.current_mode = "polyline"
@@ -208,8 +210,7 @@ class ShapeApp:
                 "coords": self.current_shape,
                 "polygon": polyline_polygon,
                 "avg": shape_avg,
-                "properties": shape_properties,
-                "type": "polygon"  # Añade el tipo
+                "properties": shape_properties
             })
             
             self.check_intersections()
@@ -243,8 +244,7 @@ class ShapeApp:
                 "coords": shape_coords,
                 "polygon": rect_polygon,
                 "avg": shape_avg,
-                "properties": shape_properties,
-                "type": "rectangle"  # Añade el tipo
+                "properties": shape_properties
             })
             self.check_intersections()
 
@@ -268,8 +268,7 @@ class ShapeApp:
                 "coords": shape_coords,
                 "polygon": circle_polygon,
                 "avg": shape_avg,
-                "properties": shape_properties,
-                "type": "circle"  # Añade el tipo
+                "properties": shape_properties
             })
             self.check_intersections()
             
@@ -292,8 +291,7 @@ class ShapeApp:
                     "coords": self.current_shape,
                     "polygon": shape_polygon,
                     "avg": shape_avg,
-                    "properties": shape_properties,
-                    "type": "polygon"  # Añade el tipo
+                    "properties": shape_properties
                 })
                 self.check_intersections()
                 
@@ -397,33 +395,20 @@ class ShapeApp:
             self.canvas.delete("all")
             if self.file_path != None:     
                 self.image = Image.open(self.file_path)
-                self.canvas.config(width=self.image.width, height=self.image.height)
-                self.root.geometry(f"{self.image.width}x{self.image.height}")  # Adjust window size
+                if hasattr(self, 'canvas_image_id'):
+                    self.canvas.delete(self.canvas_image_id)
                 self.canvas_image = ImageTk.PhotoImage(self.image)
                 self.canvas_image_id = self.canvas.create_image(0, 0, anchor=tk.NW, image=self.canvas_image)
-                self.draw = ImageDraw.Draw(self.image)  
+                self.canvas.config(scrollregion=(0, 0, self.image.width, self.image.height))
+                self.canvas.config(width=self.image.width, height=self.image.height)
+                self.canvas_frame.config(width=min(self.image.width, 900), height=min(self.image.height, 900))
+                self.draw = ImageDraw.Draw(self.image)
             self.redraw_shapes()
             self.check_intersections()
 
     def redraw_shapes(self):
         for shape in self.shapes:
-            shape_type = shape["type"]  # Obtén el tipo de la figura
-
-            if shape_type == "rectangle":
-                # Dibuja un rectángulo
-                coords = shape["coords"]
-                self.canvas.create_rectangle(coords[0], coords[1], coords[2], coords[3], outline="blue", fill="", width=6)
-
-            elif shape_type == "circle":
-                # Dibuja un círculo
-                coords = shape["coords"]
-                self.canvas.create_oval(coords[0], coords[1], coords[2], coords[3], outline="blue", fill="", width=6)
-
-            elif shape_type == "polygon" or shape_type == "polyline":
-                # Dibuja un polígono o una polilínea
-                self.canvas.create_polygon(shape["coords"], outline="blue", fill="", width=6)
-
-
+            self.canvas.create_polygon(shape["coords"], outline="blue", fill = "", width=2)
       
     #Por si se necesita mas adelante esto recarga todo el lienzo      
     def recargar_imagen(self):
@@ -441,22 +426,44 @@ class ShapeApp:
     def load_image(self):
         if self.file_path == None:
             self.file_path = filedialog.askopenfilename()
+            # Cargar la imagen
             self.image = Image.open(self.file_path)
-            self.canvas.config(width=self.image.width, height=self.image.height)
-            self.root.geometry(f"{self.image.width}x{self.image.height}")  # Adjust window size
+            # Eliminar la imagen anterior en el canvas si existe
+            if hasattr(self, 'canvas_image_id'):
+                self.canvas.delete(self.canvas_image_id)
+            # Convertir la imagen a un formato compatible con Tkinter
             self.canvas_image = ImageTk.PhotoImage(self.image)
             self.canvas_image_id = self.canvas.create_image(0, 0, anchor=tk.NW, image=self.canvas_image)
-            self.draw = ImageDraw.Draw(self.image)   
-            # Dar el enfoque al lienzo   
+            # Ajustar la región de desplazamiento del canvas para coincidir con el tamaño de la imagen
+            self.canvas.config(scrollregion=(0, 0, self.image.width, self.image.height))
+            # Asegurar que el canvas tenga el tamaño de la imagen
+            self.canvas.config(width=self.image.width, height=self.image.height)
+            # Ajustar las barras de desplazamiento para manejar imágenes más grandes que el canvas
+            self.canvas_frame.config(width=min(self.image.width, 900), height=min(self.image.height, 900))
+            # Permitir dibujar sobre la imagen
+            self.draw = ImageDraw.Draw(self.image)
+
         elif self.file_path == None:
             return
+        
         elif self.file_path != None:
+            # Cargar la imagen
             self.image = Image.open(self.file_path)
-            self.canvas.config(width=self.image.width, height=self.image.height)
-            self.root.geometry(f"{self.image.width}x{self.image.height}")  # Adjust window size
+            # Eliminar la imagen anterior en el canvas si existe
+            if hasattr(self, 'canvas_image_id'):
+                self.canvas.delete(self.canvas_image_id)
+            # Convertir la imagen a un formato compatible con Tkinter
             self.canvas_image = ImageTk.PhotoImage(self.image)
             self.canvas_image_id = self.canvas.create_image(0, 0, anchor=tk.NW, image=self.canvas_image)
-            self.draw = ImageDraw.Draw(self.image)   
+            # Ajustar la región de desplazamiento del canvas para coincidir con el tamaño de la imagen
+            self.canvas.config(scrollregion=(0, 0, self.image.width, self.image.height))
+            # Asegurar que el canvas tenga el tamaño de la imagen
+            self.canvas.config(width=self.image.width, height=self.image.height)
+            # Ajustar las barras de desplazamiento para manejar imágenes más grandes que el canvas
+            self.canvas_frame.config(width=min(self.image.width, 900), height=min(self.image.height, 900))
+            # Permitir dibujar sobre la imagen
+            self.draw = ImageDraw.Draw(self.image)
+            
         self.recargar_imagen()
  
         
