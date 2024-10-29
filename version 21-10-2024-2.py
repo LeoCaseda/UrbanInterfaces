@@ -1,10 +1,8 @@
 import tkinter as tk
 import tkinter.messagebox as messagebox
-from PIL import Image, ImageDraw, ImageGrab, ImageTk
+from PIL import Image, ImageDraw, ImageTk
 from shapely.geometry import Polygon, Point, LineString
-from shapely.validation import explain_validity
 import random
-from math import sin, cos, radians
 from tkinter import filedialog
 
 
@@ -28,8 +26,9 @@ class ShapeApp:
         self.canvas_frame.pack(side="left", fill="both", expand=True)
 
         # Lienzo para dibujar
-        self.canvas = tk.Canvas(self.canvas_frame, width=900, height=900, bg="yellow")
+        self.canvas = tk.Canvas(self.canvas_frame, width=900, height=900, bg="#ccffcc")  # Verde claro personalizado
         self.canvas.pack(fill="both", expand=True, padx=10, pady=10)
+
 
         # Frame para el menú de botones
         self.menu_frame = tk.Frame(self.main_frame)
@@ -54,6 +53,9 @@ class ShapeApp:
 
         # Menú para elegir formas
         self.create_menu()
+        
+        # Cargar imagen
+        self.load_image()
 
         # Enlazar eventos del lienzo
         self.canvas.focus_force()
@@ -143,7 +145,7 @@ class ShapeApp:
             self.oval_id = self.canvas.create_oval(self.start_x, self.start_y, event.x, event.y, outline=self.border_color, width=6)
           
             
-            
+                
                 
     def drawing(self, event):
         self.canvas.focus_set() 
@@ -163,7 +165,8 @@ class ShapeApp:
             for shape in self.shapes:
                 coords = shape["coords"]
                 for i in range(len(coords) - 1):
-                    edge = LineString([coords[i], coords[i+1]])
+                    print(f"Coords en el índice {i}: {coords[i]}, Coords en el índice {i+1}: {coords[i+1]}")
+                    edge = LineString([coords[i], coords[i+1]])   
                     if edge.intersects(selection_polygon):
                         self.selected_segments.append((coords[i], coords[i+1]))
         elif self.current_mode == "rectangle":
@@ -320,7 +323,7 @@ class ShapeApp:
         self.border_color = color
         if self.selected_shape:
             # Cambia el color del borde de la forma seleccionada
-            self.canvas.create_polygon(self.selected_shape["coords"], outline=color, width=2)
+            self.canvas.create_polygon(self.selected_shape["coords"], outline=color, width=6)
 
 
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
