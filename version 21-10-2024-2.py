@@ -278,7 +278,7 @@ class ShapeApp:
             })
             self.check_intersections()
             
-        elif self.current_mode == "pencil":
+        elif self.current_mode == "free_hand":
             # Código que ya tienes para crear un polígono con puntos del lápiz
             if len(self.current_shape) > 2:
                 shape_polygon = Polygon(self.current_shape)
