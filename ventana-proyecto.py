@@ -82,11 +82,11 @@ class CustomInterface(tk.Tk):
         
         # Panel derecho
         self.panel_right = tk.LabelFrame(self, bg="#d9d9d9")
-        self.panel_right.place(x=1070, y=60, width=230, height=350)
+        self.panel_right.place(x=1070, y=80, width=230, height=350)
         
         # Agregar un Label encima con el texto del título y color personalizado
         title_label = tk.Label(self, text="NIVEL INTELIGENCIA AMBIENTAL", bg="#d9d9d9", fg="#094293", font=("Arial", 10, "bold"))
-        title_label.place(x=1075, y=50)  # Ajustar posición para que quede como título
+        title_label.place(x=1075, y=55)  # Ajustar posición para que quede como título
         
         
         self.create_bar_chart(self.panel_right)
