@@ -218,7 +218,6 @@ class ShapeApp:
                 "polygon": polyline_polygon,
                 "avg": shape_avg,
                 "properties": shape_properties,
-                "type": "polygon"  # Añade el tipo
             })
 
             self.check_intersections()
@@ -256,7 +255,6 @@ class ShapeApp:
                 "polygon": rect_polygon,
                 "avg": shape_avg,
                 "properties": shape_properties,
-                "type": "rectangle"
             })
             self.check_intersections()
     
@@ -283,12 +281,11 @@ class ShapeApp:
                 "polygon": circle_polygon,
                 "avg": shape_avg,
                 "properties": shape_properties,
-                "type": "circle"
             })
             self.check_intersections()
  
             
-        elif self.current_mode == "free_hand":
+        elif self.current_mode == "pencil":
             # Código que ya tienes para crear un polígono con puntos del lápiz
             if len(self.current_shape) > 2:
                 shape_polygon = Polygon(self.current_shape)
@@ -309,7 +306,6 @@ class ShapeApp:
                     "polygon": shape_polygon,
                     "avg": shape_avg,
                     "properties": shape_properties,
-                    "type": "polygon" 
                 })
                 self.check_intersections()
                 
