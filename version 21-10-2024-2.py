@@ -1,4 +1,6 @@
 import tkinter as tk
+import json
+import random
 import tkinter.messagebox as messagebox
 from PIL import Image, ImageDraw, ImageGrab, ImageTk
 from shapely.geometry import Polygon, Point, LineString
@@ -48,6 +50,7 @@ class ShapeApp:
         self.selected_shape = None  # Forma seleccionada
         self.temp_line = None  # Línea temporal
         self.file_path = None  # Ruta de la imagen cargada (si aplica)
+        self.filename = "Figures.json"  #Archivo json que almacena las figuras (El nombre lo designa el usuatio)
 
         # Colores de borde
         self.border_color = "black"  # Color de borde por defecto
@@ -80,6 +83,7 @@ class ShapeApp:
         tk.Button(self.menu_frame, text="Borde Negro", command=lambda: self.change_border_color("black"), width=button_width).pack(pady=5)
         tk.Button(self.menu_frame, text="Cargar imagen", command=self.load_image, width=button_width).pack(pady=5)
         tk.Button(self.menu_frame, text="Eliminar imagen", command=self.delete_image, width=button_width).pack(pady=5)
+        tk.Button(self.menu_frame, text="Cargar Proyecto", command=self.load_proyect, width=button_width).pack(pady=5)
 
 
 
@@ -190,13 +194,12 @@ class ShapeApp:
               
     def on_enter(self, event):
         if self.current_mode == "polyline" and len(self.current_shape) > 2:
-            # Cerrar la polilínea al presionar Enter
+            # Dibujar la línea cerrada
             self.canvas.create_line(self.current_shape[-1], self.current_shape[0], fill=self.border_color, width=6)
-            
+
             # Crear el polígono cerrando la polilínea
-            polyline_polygon = Polygon(self.current_shape)  # Cerrar la polilínea convirtiéndola en un polígono
-            #self.canvas.create_polygon(self.current_shape, outline="black", width=6)
-            
+            polyline_polygon = Polygon(self.current_shape)
+
             # Propiedades del polígono
             shape_properties = {
                 "diversidad": random.randint(1, 10),
@@ -204,21 +207,24 @@ class ShapeApp:
                 "orden": random.randint(1, 10),
             }
             shape_avg = (shape_properties["diversidad"] + shape_properties["masa_critica"] + shape_properties["orden"]) / 3
-            
-            # Guardar el polígono con sus propiedades
+
+            # Guardar la polilínea con sus propiedades
             self.shapes.append({
+                "type": "polyline",  # Identifica que es una polilínea
                 "coords": self.current_shape,
                 "polygon": polyline_polygon,
                 "avg": shape_avg,
                 "properties": shape_properties
             })
-            
-            self.check_intersections()
 
-            # Limpiar la forma actual después de crear el polígono
+            self.check_intersections()
+            self.store_figure(self.shapes)
+            
+            # Limpiar la forma actual después de crear la polilínea
             self.current_shape = []
             if self.temp_line:
                 self.canvas.delete(self.temp_line)  # Eliminar la línea punteada
+
         
 
 
@@ -241,13 +247,15 @@ class ShapeApp:
             }
             shape_avg = (shape_properties["diversidad"] + shape_properties["masa_critica"] + shape_properties["orden"]) / 3
             self.shapes.append({
+                "type": "rectangle",
                 "coords": shape_coords,
                 "polygon": rect_polygon,
                 "avg": shape_avg,
                 "properties": shape_properties
             })
             self.check_intersections()
-
+    
+            
         elif self.current_mode == "circle":
             # Obtén las coordenadas y crea un círculo aproximado como un polígono
             shape_coords = self.canvas.coords(self.oval_id)
@@ -265,12 +273,14 @@ class ShapeApp:
             }
             shape_avg = (shape_properties["diversidad"] + shape_properties["masa_critica"] + shape_properties["orden"]) / 3
             self.shapes.append({
+                "type": "circle",
                 "coords": shape_coords,
                 "polygon": circle_polygon,
                 "avg": shape_avg,
                 "properties": shape_properties
             })
             self.check_intersections()
+ 
             
         elif self.current_mode == "pencil":
             # Código que ya tienes para crear un polígono con puntos del lápiz
@@ -288,6 +298,7 @@ class ShapeApp:
                 }
                 shape_avg = (shape_properties["diversidad"] + shape_properties["masa_critica"] + shape_properties["orden"]) / 3
                 self.shapes.append({
+                    "type": "freehand",
                     "coords": self.current_shape,
                     "polygon": shape_polygon,
                     "avg": shape_avg,
@@ -299,11 +310,14 @@ class ShapeApp:
                     messagebox.showwarning("Polígono Inválido", "El polígono dibujado es inválido. Por favor, dibuje nuevamente.")
                     self.canvas.delete("current_shape")
                     self.undo_last_shape()
+                
                     
         elif self.current_mode == "select":
             self.canvas.delete("selection")
             self.apply_border_color_to_selected_segments()
 
+        self.store_figure(self.shapes)
+        
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #///////////////////////////////////////////////////////   BORDES DE COLOR   /////////////////////////////////////////////////////////////////////////
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////        
@@ -382,7 +396,81 @@ class ShapeApp:
 
     def rotate_right(self, event):
         self.rotate_image(10)
+
+
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#///////////////////////////////////////////////////////   GUARDADO Y REDIBUJADO   ////////////////////////////////////////////////////////////////////
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+    def store_figure(self, shapes):
+        data = []
+        for shape in shapes:
+            data.append({
+                "type": shape.get("type", "unknown"),  # Identifica el tipo de figura
+                "coords": shape["coords"],  # Coordenadas generales
+                "properties": shape["properties"]  # Propiedades adicionales
+            })
+        with open(self.filename, 'w') as file:
+            json.dump(data, file, indent=4)
+            
+    def load_proyect(self):
+        with open(self.filename, 'r') as file:
+            data = json.load(file)
+        for item in data:
+            shape_type = item["type"]
+            coords = item["coords"]
+            properties = item["properties"]
+            
+            if shape_type == "rectangle":
+                polygon = Polygon([
+                    (coords[0], coords[1]),
+                    (coords[2], coords[1]),
+                    (coords[2], coords[3]),
+                    (coords[0], coords[3])
+                ])
+            elif shape_type == "circle":
+                center_x = (coords[0] + coords[2]) / 2
+                center_y = (coords[1] + coords[3]) / 2
+                radius = abs(coords[2] - coords[0]) / 2
+                polygon = Point(center_x, center_y).buffer(radius)
+            elif shape_type == "freehand":
+                polygon = Polygon(coords)
+            elif shape_type == "polyline":
+                polygon = Polygon(coords)  # Reconstruye el polígono a partir de las coordenadas
+            else:
+                continue  # Ignorar figuras desconocidas
+
+            avg = (properties["diversidad"] + properties["masa_critica"] + properties["orden"]) / 3
+            self.shapes.append({
+                "type": shape_type,
+                "coords": coords,
+                "polygon": polygon,
+                "avg": avg,
+                "properties": properties
+            })
         
+        for shape in self.shapes:
+            shape_type = shape["type"]  # Obtén el tipo de la figura
+
+            if shape_type == "rectangle":
+                # Dibuja un rectángulo
+                coords = shape["coords"]
+                self.canvas.create_rectangle(coords[0], coords[1], coords[2], coords[3], outline="black", fill="", width=6)
+
+            elif shape_type == "circle":
+                # Dibuja un círculo
+                coords = shape["coords"]
+                self.canvas.create_oval(coords[0], coords[1], coords[2], coords[3], outline="black", fill="", width=6)
+
+            elif shape_type == "polyline":
+                # Dibuja un polígono o una polilínea
+                self.canvas.create_polygon(shape["coords"], outline="black", fill="", width=6)
+            
+            elif shape_type == "freehand":
+                self.canvas.create_polygon(shape["coords"], outline="black", fill = "", width=6)
+
+
+       
         
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #///////////////////////////////////////////////////////   BORRADO Y REDIBUJADO   ////////////////////////////////////////////////////////////////////
@@ -408,7 +496,26 @@ class ShapeApp:
 
     def redraw_shapes(self):
         for shape in self.shapes:
-            self.canvas.create_polygon(shape["coords"], outline="blue", fill = "", width=2)
+            shape_type = shape["type"]  # Obtén el tipo de la figura
+
+            if shape_type == "rectangle":
+                # Dibuja un rectángulo
+                coords = shape["coords"]
+                self.canvas.create_rectangle(coords[0], coords[1], coords[2], coords[3], outline="black", fill="", width=6)
+
+            elif shape_type == "circle":
+                # Dibuja un círculo
+                coords = shape["coords"]
+                self.canvas.create_oval(coords[0], coords[1], coords[2], coords[3], outline="black", fill="", width=6)
+
+            elif shape_type == "polyline":
+                # Dibuja un polígono o una polilínea
+                self.canvas.create_polygon(shape["coords"], outline="black", fill="", width=6)
+            
+            elif shape_type == "freehand":
+                self.canvas.create_polygon(shape["coords"], outline="black", fill = "", width=6)
+
+            
       
     #Por si se necesita mas adelante esto recarga todo el lienzo      
     def recargar_imagen(self):
@@ -476,6 +583,9 @@ class ShapeApp:
             #self.comprobar_delete_image = True # 
 
 
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#/////////////////////////////////////////////////////////////   MAIN   ///////////////////////////////////////////////////////////////////////////
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////   
 
 if __name__ == "__main__":
     root = tk.Tk()
