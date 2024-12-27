@@ -4,7 +4,7 @@ from tkinter import filedialog, messagebox, ttk
 class LoadApp:
     def __init__(self, root):
         self.root = root
-        self.root.title("Load data in Matrix")
+        self.root.title("Ingreso de datos de interface")
         self.root.geometry("400x400")  # Tamaño predefinido de la ventana
         
         # Evitar que la ventana se pueda maximizar
@@ -77,12 +77,12 @@ class LoadApp:
         self.tipo_rol_menu.grid(row=9, column=1, sticky="ew", padx=5)
 
         # Permeabilidad
-        tk.Label(self.form_frame, text="Tipo de Permeabilidad: ").grid(row=10, column=0, sticky="w", padx=5)
-        self.tipo_permeabilidad_var = tk.StringVar(self.form_frame)
-        self.tipo_permeabilidad_var.set("Cerrado")  # Valor por defecto
-        tipo_permeabilidad_options = ["Cerrado", "Abierto"]
-        self.tipo_permeabilidad_menu = tk.OptionMenu(self.form_frame, self.tipo_permeabilidad_var, *tipo_permeabilidad_options)
-        self.tipo_permeabilidad_menu.grid(row=10, column=1, sticky="ew", padx=5)
+        tk.Label(self.form_frame, text="Tipo de Vínculo: ").grid(row=10, column=0, sticky="w", padx=5)
+        self.tipo_vinculo_var = tk.StringVar(self.form_frame)
+        self.tipo_vinculo_var.set("Cerrado")  # Valor por defecto
+        tipo_vinculo_options = ["Cerrado", "Abierto", "Contacto", "Incluido"]
+        self.tipo_vinculo_menu = tk.OptionMenu(self.form_frame, self.tipo_vinculo_var, *tipo_vinculo_options)
+        self.tipo_vinculo_menu.grid(row=10, column=1, sticky="ew", padx=5)
 
         tk.Button(self.form_frame, text="Guardar Factor", command=self.guardar_factor).grid(row=11, columnspan=2, pady=10)
 
@@ -98,7 +98,7 @@ class LoadApp:
         coef_crecimiento = self.coef_crecimiento_entry.get()
         coef_mantenimiento = self.coef_mantenimiento_entry.get()
         tipo_rol = self.tipo_rol_var.get()
-        tipo_permeabilidad = self.tipo_permeabilidad_var.get()
+        tipo_vinculo = self.tipo_vinculo_var.get()
 
         # Verificar si los campos están vacíos
         if not all([factor_name, diversidad, masa_critica, orden, calidad, coef_crecimiento, coef_mantenimiento]):
@@ -117,7 +117,7 @@ class LoadApp:
         print(f"Coeficiente de Crecimiento: {coef_crecimiento}")
         print(f"Coeficiente de Mantenimiento: {coef_mantenimiento}")
         print(f"Tipo de Rol: {tipo_rol}")
-        print(f"Tipo de Permeabilidad: {tipo_permeabilidad}")
+        print(f"Tipo de Vinculo: {tipo_vinculo}")
 
 
 if __name__ == "__main__":
