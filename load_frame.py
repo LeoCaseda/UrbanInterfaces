@@ -13,9 +13,17 @@ class LoadApp:
         # Crear un marco para centrar el formulario
         self.form_frame = tk.Frame(self.root)
         self.form_frame.place(relx=0.5, rely=0.5, anchor=tk.CENTER)  # Centrar el formulario
+        
+        # Deshabilitar el botón de cerrar
+        self.root.protocol("WM_DELETE_WINDOW", self.deshabilitar_cerrar)
 
         # Crear el formulario
         self.crear_formulario()
+
+
+    def deshabilitar_cerrar(self):
+        """Función para deshabilitar el botón de cerrar."""
+        messagebox.showinfo("Información", "No puedes cerrar esta ventana hasta guardar el factor.")
 
     def crear_formulario(self):
         for i in range(11):
@@ -118,6 +126,12 @@ class LoadApp:
         print(f"Coeficiente de Mantenimiento: {coef_mantenimiento}")
         print(f"Tipo de Rol: {tipo_rol}")
         print(f"Tipo de Vinculo: {tipo_vinculo}")
+        
+        # Mostrar mensaje de éxito
+        messagebox.showinfo("Éxito", "Factor guardado exitosamente.")
+
+        # Cerrar la ventana
+        self.root.destroy()
 
 
 if __name__ == "__main__":
