@@ -51,6 +51,7 @@ class ShapeApp:
         self.temp_line = None  # Línea temporal
         self.file_path = None  # Ruta de la imagen cargada (si aplica)
         self.filename = "Figures.json"  #Archivo json que almacena las figuras (El nombre lo designa el usuatio)
+        self.draw_mode = True #Boolean para habilitar el dibujado de figuras
 
         # Colores de borde
         self.border_color = "black"  # Color de borde por defecto
@@ -68,11 +69,6 @@ class ShapeApp:
         self.canvas.bind("<Button-1>", self.start_drawing)  # Cuando se toca clic izquierdo
         self.canvas.bind("<B1-Motion>", self.drawing)  # Mientras se mantiene presionado el mouse
         self.canvas.bind("<ButtonRelease-1>", self.end_drawing)  # Cuando se deja de presionar el clic izquierdo
-
-        # Rotación
-        self.rotation_angle = 0
-        self.root.bind("<Left>", self.rotate_left)
-        self.root.bind("<Right>", self.rotate_right)
 
     # Botones de acciones
     def create_buttons(self):
@@ -100,8 +96,6 @@ class ShapeApp:
         draw_menu = tk.Menu(menu, tearoff=0)
         menu.add_cascade(label="Dibujar", menu=draw_menu)
         draw_menu.add_command(label="Lápiz", command=self.set_pencil_mode)
-        draw_menu.add_command(label="Rectángulo", command=self.set_rectangle_mode)
-        draw_menu.add_command(label="Círculo", command=self.set_circle_mode)
         draw_menu.add_command(label="Polilínea", command=self.set_polyline_mode)
         
     def set_polyline_mode(self):
@@ -110,12 +104,6 @@ class ShapeApp:
     
     def set_pencil_mode(self):
         self.current_mode = "pencil"
-
-    def set_rectangle_mode(self):
-        self.current_mode = "rectangle"
-
-    def set_circle_mode(self):
-        self.current_mode = "circle"
         
     def set_select_mode(self):
         self.current_mode = "select"
@@ -127,11 +115,11 @@ class ShapeApp:
 
     def start_drawing(self, event):
         self.start_x, self.start_y = event.x, event.y
-        if self.current_mode == "pencil":
+        if self.current_mode == "pencil" and self.draw_mode:
             self.current_shape = [(self.start_x, self.start_y)]  # Iniciar la lista de puntos
         elif self.current_mode == "select":
             self.selected_segments = []  # Limpiar selección anterior
-        elif self.current_mode == "polyline":
+        elif self.current_mode == "polyline" and self.draw_mode:
             # Agregar el punto actual a la lista de puntos
             if not self.current_shape:
                 self.start_x, self.start_y = event.x, event.y
@@ -139,21 +127,15 @@ class ShapeApp:
             # Dibujar una línea desde el último punto hasta el punto actual
             if len(self.current_shape) > 1:
                 self.canvas.create_line(self.current_shape[-2], self.current_shape[-1],fill=self.border_color, width=6)
-        elif self.current_mode == "rectangle":
-            # Inicializar las coordenadas para el rectángulo
-            self.current_shape = [(self.start_x, self.start_y, event.x, event.y)]
-            self.rect_id = self.canvas.create_rectangle(self.start_x, self.start_y, event.x, event.y, outline=self.border_color, width=6)
-        elif self.current_mode == "circle":
-             # Inicializar las coordenadas para el círculo
-            self.current_shape = [(self.start_x, self.start_y, event.x, event.y)]
-            self.oval_id = self.canvas.create_oval(self.start_x, self.start_y, event.x, event.y, outline=self.border_color, width=6)
+        
+        
           
             
                 
                 
     def drawing(self, event):
         self.canvas.focus_set() 
-        if self.current_mode == "pencil":
+        if self.current_mode == "pencil" and self.draw_mode:
             # Agregar los puntos a la lista y dibuja una línea entre el último y el nuevo punto
             self.current_shape.append((event.x, event.y))
             self.canvas.create_line(self.current_shape[-2], self.current_shape[-1],fill = self.border_color, width=6)
@@ -173,26 +155,20 @@ class ShapeApp:
                     edge = LineString([coords[i], coords[i+1]])   
                     if edge.intersects(selection_polygon):
                         self.selected_segments.append((coords[i], coords[i+1]))
-        elif self.current_mode == "rectangle":
-            # Actualizar las coordenadas del rectángulo
-            self.canvas.coords(self.rect_id, self.start_x, self.start_y, event.x, event.y)
-        elif self.current_mode == "circle":
-            if self.current_mode == "circle":
-                # Calcular el radio para asegurar que sea un círculo y no una elipse
-                radius = ((event.x - self.start_x) ** 2 + (event.y - self.start_y) ** 2) ** 0.5
-                # Actualizar las coordenadas del círculo manteniendo el relleno
-                self.canvas.coords(self.oval_id, self.start_x - radius, self.start_y - radius, self.start_x + radius, self.start_y + radius)
     
                         
     def on_motion(self, event):
-        self.canvas.focus_set() 
-        if self.current_mode == "polyline" and self.current_shape:
-            # Eliminar la línea punteada temporal anterior
-            if self.temp_line:
-                self.canvas.delete(self.temp_line)
-            
-            # Dibujar una línea punteada desde el último punto hasta el punto actual
-            self.temp_line = self.canvas.create_line(self.current_shape[-1], (event.x, event.y), dash=(4, 2))  
+        if self.current_mode == "polyline" and self.draw_mode:
+            # Verificar que `self.current_shape` no esté vacío
+            if self.current_shape:
+                # Eliminar la línea punteada temporal anterior
+                if self.temp_line:
+                    self.canvas.delete(self.temp_line)
+                
+                # Dibujar una línea punteada desde el último punto hasta el punto actual
+                self.temp_line = self.canvas.create_line(self.current_shape[-1], (event.x, event.y), dash=(4, 2))
+
+        
             
               
     def on_enter(self, event):
@@ -214,12 +190,14 @@ class ShapeApp:
             # Guardar la polilínea con sus propiedades
             self.shapes.append({
                 "type": "polyline",  # Identifica que es una polilínea
+                "color": self.border_color,
                 "coords": self.current_shape,
                 "polygon": polyline_polygon,
                 "avg": shape_avg,
                 "properties": shape_properties,
             })
 
+            self.store_figure(self.shapes)
             self.check_intersections()
             
             # Limpiar la forma actual después de crear la polilínea
@@ -227,68 +205,16 @@ class ShapeApp:
             if self.temp_line:
                 self.canvas.delete(self.temp_line)  # Eliminar la línea punteada
 
+        new_frame = tk.Toplevel(self.root)  # Toplevel crea una ventana secundaria}
+        new_frame.attributes("-topmost", True)
+        load_frame.LoadApp(new_frame)
 
-        self.store_figure(self.shapes)
-        nueva_ventana = tk.Toplevel(self.root)  # Toplevel crea una ventana secundaria
-        load_frame.LoadApp(nueva_ventana)
-        
+        self.draw_mode = True
 
 
-    def end_drawing(self, event):
-        if self.current_mode == "rectangle":
-            # Obtén las coordenadas del rectángulo y crea un polígono Shapely
-            shape_coords = self.canvas.coords(self.rect_id)
-            rect_polygon = Polygon([
-                (shape_coords[0], shape_coords[1]),
-                (shape_coords[2], shape_coords[1]),
-                (shape_coords[2], shape_coords[3]),
-                (shape_coords[0], shape_coords[3])
-            ])
-            
-            # Guarda las propiedades del polígono
-            shape_properties = {
-                "diversidad": random.randint(1, 10),
-                "masa_critica": random.randint(1, 10),
-                "orden": random.randint(1, 10),
-            }
-            shape_avg = (shape_properties["diversidad"] + shape_properties["masa_critica"] + shape_properties["orden"]) / 3
-            self.shapes.append({
-                "type": "rectangle",
-                "coords": shape_coords,
-                "polygon": rect_polygon,
-                "avg": shape_avg,
-                "properties": shape_properties,
-            })
-            self.check_intersections()
-    
-            
-        elif self.current_mode == "circle":
-            # Obtén las coordenadas y crea un círculo aproximado como un polígono
-            shape_coords = self.canvas.coords(self.oval_id)
-            center_x = (shape_coords[0] + shape_coords[2]) / 2
-            center_y = (shape_coords[1] + shape_coords[3]) / 2
-            radius = abs(shape_coords[2] - shape_coords[0]) / 2
-
-            # Aproximación del círculo con un buffer alrededor del punto central
-            circle_polygon = Point(center_x, center_y).buffer(radius)
-
-            shape_properties = {
-                "diversidad": random.randint(1, 10),
-                "masa_critica": random.randint(1, 10),
-                "orden": random.randint(1, 10),
-            }
-            shape_avg = (shape_properties["diversidad"] + shape_properties["masa_critica"] + shape_properties["orden"]) / 3
-            self.shapes.append({
-                "type": "circle",
-                "coords": shape_coords,
-                "polygon": circle_polygon,
-                "avg": shape_avg,
-                "properties": shape_properties,
-            })
-            self.check_intersections()
- 
-            
-        elif self.current_mode == "pencil":
+    def end_drawing(self, event):    
+        if self.current_mode == "pencil" and self.draw_mode:
+            self.draw_mode = False
             # Código que ya tienes para crear un polígono con puntos del lápiz
             if len(self.current_shape) > 2:
                 shape_polygon = Polygon(self.current_shape)
@@ -305,24 +231,27 @@ class ShapeApp:
                 shape_avg = (shape_properties["diversidad"] + shape_properties["masa_critica"] + shape_properties["orden"]) / 3
                 self.shapes.append({
                     "type": "freehand",
+                    "color": self.border_color,
                     "coords": self.current_shape,
                     "polygon": shape_polygon,
                     "avg": shape_avg,
                     "properties": shape_properties,
                 })
                 self.check_intersections()
+                self.store_figure(self.shapes)
                 
                 if not shape_polygon.is_valid:
                     messagebox.showwarning("Polígono Inválido", "El polígono dibujado es inválido. Por favor, dibuje nuevamente.")
                     self.canvas.delete("current_shape")
                     self.undo_last_shape()
+                    self.draw_mode = True
+
                 
-                    
         elif self.current_mode == "select":
             self.canvas.delete("selection")
             self.apply_border_color_to_selected_segments()
-
-        self.store_figure(self.shapes)
+        
+        
 
 
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -390,20 +319,6 @@ class ShapeApp:
             x, y = intersection.x, intersection.y
             self.canvas.create_oval(x - 2, y - 2, x + 2, y + 2, fill=color, tags="intersection", outline=self.border_color, width = 6)
 
-#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-#///////////////////////////////////////////////////////   ROTACION   ////////////////////////////////////////////////////////////////////////////////
-#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-
-    def rotate_image(self, angle):
-        self.rotation_angle += angle
-
-    def rotate_left(self, event):
-        self.rotate_image(-10)
-
-    def rotate_right(self, event):
-        self.rotate_image(10)
-
 
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #///////////////////////////////////////////////////////   GUARDADO Y REDIBUJADO   ////////////////////////////////////////////////////////////////////
@@ -413,7 +328,8 @@ class ShapeApp:
         data = []
         for shape in shapes:
             data.append({
-                "type": shape.get("type", "unknown"),  # Identifica el tipo de figura
+                "type": shape.get("type", "unknown"),  # Identifica el tipo de figura3
+                "color": shape["color"],  # Color de borde
                 "coords": shape["coords"],  # Coordenadas generales
                 "properties": shape["properties"]  # Propiedades adicionales
             })
@@ -425,22 +341,11 @@ class ShapeApp:
             data = json.load(file)
         for item in data:
             shape_type = item["type"]
+            color = item["color"]
             coords = item["coords"]
             properties = item["properties"]
-            
-            if shape_type == "rectangle":
-                polygon = Polygon([
-                    (coords[0], coords[1]),
-                    (coords[2], coords[1]),
-                    (coords[2], coords[3]),
-                    (coords[0], coords[3])
-                ])
-            elif shape_type == "circle":
-                center_x = (coords[0] + coords[2]) / 2
-                center_y = (coords[1] + coords[3]) / 2
-                radius = abs(coords[2] - coords[0]) / 2
-                polygon = Point(center_x, center_y).buffer(radius)
-            elif shape_type == "freehand":
+
+            if shape_type == "freehand":
                 polygon = Polygon(coords)
             elif shape_type == "polyline":
                 polygon = Polygon(coords)  # Reconstruye el polígono a partir de las coordenadas
@@ -450,6 +355,7 @@ class ShapeApp:
             avg = (properties["diversidad"] + properties["masa_critica"] + properties["orden"]) / 3
             self.shapes.append({
                 "type": shape_type,
+                "color": color,
                 "coords": coords,
                 "polygon": polygon,
                 "avg": avg,
@@ -459,22 +365,12 @@ class ShapeApp:
         for shape in self.shapes:
             shape_type = shape["type"]  # Obtén el tipo de la figura
 
-            if shape_type == "rectangle":
-                # Dibuja un rectángulo
-                coords = shape["coords"]
-                self.canvas.create_rectangle(coords[0], coords[1], coords[2], coords[3], outline="black", fill="", width=6)
-
-            elif shape_type == "circle":
-                # Dibuja un círculo
-                coords = shape["coords"]
-                self.canvas.create_oval(coords[0], coords[1], coords[2], coords[3], outline="black", fill="", width=6)
-
-            elif shape_type == "polyline":
+            if shape_type == "polyline":
                 # Dibuja un polígono o una polilínea
-                self.canvas.create_polygon(shape["coords"], outline="black", fill="", width=6)
+                self.canvas.create_polygon(shape["coords"], outline=shape["color"], fill="", width=6)
             
             elif shape_type == "freehand":
-                self.canvas.create_polygon(shape["coords"], outline="black", fill = "", width=6)
+                self.canvas.create_polygon(shape["coords"], outline=shape["color"], fill = "", width=6)
 
 
        
@@ -505,17 +401,7 @@ class ShapeApp:
         for shape in self.shapes:
             shape_type = shape["type"]  # Obtén el tipo de la figura
 
-            if shape_type == "rectangle":
-                # Dibuja un rectángulo
-                coords = shape["coords"]
-                self.canvas.create_rectangle(coords[0], coords[1], coords[2], coords[3], outline="black", fill="", width=6)
-
-            elif shape_type == "circle":
-                # Dibuja un círculo
-                coords = shape["coords"]
-                self.canvas.create_oval(coords[0], coords[1], coords[2], coords[3], outline="black", fill="", width=6)
-
-            elif shape_type == "polyline":
+            if shape_type == "polyline":
                 # Dibuja un polígono o una polilínea
                 self.canvas.create_polygon(shape["coords"], outline="black", fill="", width=6)
             
