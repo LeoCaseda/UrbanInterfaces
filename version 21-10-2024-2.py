@@ -1,6 +1,7 @@
 import tkinter as tk
 import json
 import random
+import load_frame as load_frame
 import tkinter.messagebox as messagebox
 from PIL import Image, ImageDraw, ImageTk
 from shapely.geometry import Polygon, Point, LineString
@@ -135,7 +136,6 @@ class ShapeApp:
             if not self.current_shape:
                 self.start_x, self.start_y = event.x, event.y
             self.current_shape.append((event.x, event.y))
-
             # Dibujar una línea desde el último punto hasta el punto actual
             if len(self.current_shape) > 1:
                 self.canvas.create_line(self.current_shape[-2], self.current_shape[-1],fill=self.border_color, width=6)
@@ -154,7 +154,7 @@ class ShapeApp:
     def drawing(self, event):
         self.canvas.focus_set() 
         if self.current_mode == "pencil":
-            # Agregar los puntos a la lista y dibujar una línea entre el último y el nuevo punto
+            # Agregar los puntos a la lista y dibuja una línea entre el último y el nuevo punto
             self.current_shape.append((event.x, event.y))
             self.canvas.create_line(self.current_shape[-2], self.current_shape[-1],fill = self.border_color, width=6)
         elif self.current_mode == "select":
@@ -221,13 +221,16 @@ class ShapeApp:
             })
 
             self.check_intersections()
-            self.store_figure(self.shapes)
             
             # Limpiar la forma actual después de crear la polilínea
             self.current_shape = []
             if self.temp_line:
                 self.canvas.delete(self.temp_line)  # Eliminar la línea punteada
 
+
+        self.store_figure(self.shapes)
+        nueva_ventana = tk.Toplevel(self.root)  # Toplevel crea una ventana secundaria
+        load_frame.LoadApp(nueva_ventana)
         
 
 
@@ -320,7 +323,8 @@ class ShapeApp:
             self.apply_border_color_to_selected_segments()
 
         self.store_figure(self.shapes)
-        
+
+
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #///////////////////////////////////////////////////////   BORDES DE COLOR   /////////////////////////////////////////////////////////////////////////
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////        
