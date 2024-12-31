@@ -2,7 +2,10 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 from PIL import Image, ImageTk
 import matplotlib.pyplot as plt
+import json
+from shapely.geometry import Polygon, Point, LineString
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+import version_final as vf
 
 class CustomInterface(tk.Tk):
     def __init__(self):
@@ -16,6 +19,16 @@ class CustomInterface(tk.Tk):
         self.create_panels()
         self.create_canvas_with_scrollbar()
         self.create_factor_modification_panel()
+        
+        self.filename = "Figures.json"  #Archivo json que almacena las figuras (El nombre lo designa el usuatio)
+        self.shapes = []  # Lista para almacenar las formas dibujadas (coordenadas, polígonos y propiedades)
+        self.intersections = []  # Lista para almacenar las intersecciones y las shapes que las generan
+        
+        # Colores de borde
+        self.border_color = "black"  # Color de borde por defecto
+        
+        
+        self.resizable(False, False)
         
         # Establecer el logo
         self.set_window_logo("logo_interfases.ico")  # Cambia esto a la ruta de tu imagen
@@ -77,8 +90,12 @@ class CustomInterface(tk.Tk):
         self.factor_menu.bind("<<ComboboxSelected>>", self.prevent_category_selection)
         
         # Botón Delete
+        self.load_project_btn = tk.Button(self, text="Cargar Proyecto", bg="#e6e6e6", command=self.load_project)
+        self.load_project_btn.place(x=20, y=160, width=95)
+        
+        # Botón Delete
         self.delete_btn = tk.Button(self, text="Delete", bg="#e6e6e6", command=self.delete_action)
-        self.delete_btn.place(x=20, y=160, width=80)
+        self.delete_btn.place(x=20, y=750, width=80)
         
         # Panel derecho
         self.panel_right = tk.LabelFrame(self, bg="#d9d9d9")
@@ -152,16 +169,15 @@ class CustomInterface(tk.Tk):
         canvas_frame = tk.Frame(self, bg="white", bd=2, relief="groove")
         canvas_frame.place(x=260, y=80, width=800, height=700)
         
-        self.canvas = tk.Canvas(canvas_frame, bg="white")
-        #scrollregion=(0, 0, 2000, 2000) ESTO PONERLO ARRIBA PARA QUE HACER SCROLL DE 2000x2000 pero aparece de 680x500 
-        ##self.h_scroll = tk.Scrollbar(canvas_frame, orient="horizontal", command=self.canvas.xview)
-        ##self.v_scroll = tk.Scrollbar(canvas_frame, orient="vertical", command=self.canvas.yview)
+        self.canvas = tk.Canvas(canvas_frame, bg="white", scrollregion=(0, 0, 900, 900)) #ESTO PONERLO ARRIBA PARA QUE HACER SCROLL DE 900x900 pero aparece de 800x700
+        self.h_scroll = tk.Scrollbar(canvas_frame, orient="horizontal", command=self.canvas.xview)
+        self.v_scroll = tk.Scrollbar(canvas_frame, orient="vertical", command=self.canvas.yview)
         
-        ##self.canvas.configure(xscrollcommand=self.h_scroll.set, yscrollcommand=self.v_scroll.set)
+        self.canvas.configure(xscrollcommand=self.h_scroll.set, yscrollcommand=self.v_scroll.set)
         
-        ##self.h_scroll.pack(side="bottom", fill="x")
-        ##self.v_scroll.pack(side="right", fill="y")
-        ##self.canvas.pack(expand=True, fill="both")
+        self.h_scroll.pack(side="bottom", fill="x")
+        self.v_scroll.pack(side="right", fill="y")
+        self.canvas.pack(expand=True, fill="both")
         
         # Cargar imágenes
         self.canvas.bind("<Double-1>", self.load_image)
@@ -274,6 +290,31 @@ class CustomInterface(tk.Tk):
     def delete_action(self):
         self.canvas.delete("all")
         messagebox.showinfo("Eliminar", "Se eliminaron todos los elementos del lienzo")
+        
+        
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#///////////////////////////////////////////////   CARGA DEL PROYECTO Y CHEQUEO DE INTERSECCIONES   //////////////////////////////////////////////////
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////         
+    def load_project(self):
+        vf.ShapeApp.load_project(self)
+        vf.ShapeApp.check_intersections(self, self.canvas)
+        
+    def store_intersection(self, intersection, shape_indices, avg_shapes, canvas):
+        vf.ShapeApp.store_intersection(self, intersection, shape_indices, avg_shapes, canvas)
+        
+    def draw_intersection(self, intersection, avg_shapes, canvas):
+        vf.ShapeApp.draw_intersection(self, intersection, avg_shapes, canvas)
+        
+        
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#///////////////////////////////////////////////////////   BORDES DE COLOR   /////////////////////////////////////////////////////////////////////////
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////        
+    def apply_border_color_to_selected_segments(self):
+        vf.ShapeApp.apply_border_color_to_selected_segments(self)
+        
+    def change_border_color(self, color):
+        vf.ShapeApp.change_border_color(self, color)
+        
         
     def set_window_logo(self, logo_path):
         try:

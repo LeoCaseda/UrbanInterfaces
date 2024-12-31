@@ -51,7 +51,8 @@ class ShapeApp:
         self.temp_line = None  # Línea temporal
         self.file_path = None  # Ruta de la imagen cargada (si aplica)
         self.filename = "Figures.json"  #Archivo json que almacena las figuras (El nombre lo designa el usuatio)
-        self.draw_mode = True #Boolean para habilitar el dibujado de figuras
+        self.draw_mode = True #Boolean para habilitar el dibujado de figuras}
+        self.create_interface = True
 
         # Colores de borde
         self.border_color = "black"  # Color de borde por defecto
@@ -82,7 +83,7 @@ class ShapeApp:
         tk.Button(self.menu_frame, text="Borde Negro", command=lambda: self.change_border_color("black"), width=button_width).pack(pady=5)
         tk.Button(self.menu_frame, text="Cargar imagen", command=self.load_image, width=button_width).pack(pady=5)
         tk.Button(self.menu_frame, text="Eliminar imagen", command=self.delete_image, width=button_width).pack(pady=5)
-        tk.Button(self.menu_frame, text="Cargar Proyecto", command=self.load_proyect, width=button_width).pack(pady=5)
+        tk.Button(self.menu_frame, text="Cargar Proyecto", command=self.load_project, width=button_width).pack(pady=5)
 
 
 
@@ -198,7 +199,7 @@ class ShapeApp:
             })
 
             self.store_figure(self.shapes)
-            self.check_intersections()
+            self.check_intersections(self.canvas)
             
             # Limpiar la forma actual después de crear la polilínea
             self.current_shape = []
@@ -237,7 +238,7 @@ class ShapeApp:
                     "avg": shape_avg,
                     "properties": shape_properties,
                 })
-                self.check_intersections()
+                self.check_intersections(self.canvas)
                 self.store_figure(self.shapes)
                 
                 if not shape_polygon.is_valid:
@@ -272,10 +273,9 @@ class ShapeApp:
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #///////////////////////////////////////////////////////   INTERSECCIONES   //////////////////////////////////////////////////////////////////////////
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-    def check_intersections(self):
+    def check_intersections(self, canvas):
         self.intersections.clear()
-        self.canvas.delete("intersection")
+        canvas.delete("intersection")
 
         for i, shape1 in enumerate(self.shapes):
             for j, shape2 in enumerate(self.shapes):
@@ -290,35 +290,35 @@ class ShapeApp:
                         # Verifica si la intersección es un Polygon o Point y almacénala
                         if isinstance(intersection, Polygon) or isinstance(intersection, Point):
                             avg_shapes = (shape1["avg"] + shape2["avg"]) / 2
-                            self.store_intersection(intersection, [i, j], avg_shapes)
+                            self.store_intersection(intersection, [i, j], avg_shapes, canvas)
 
                         # Maneja el caso donde hay múltiples geometrías en la intersección
                         elif hasattr(intersection, 'geoms'):
                             for geom in intersection.geoms:
                                 if isinstance(geom, Polygon) or isinstance(geom, Point):
                                     avg_shapes = (shape1["avg"] + shape2["avg"]) / 2
-                                    self.store_intersection(geom, [i, j], avg_shapes)
+                                    self.store_intersection(geom, [i, j], avg_shapes, canvas)
 
-    def store_intersection(self, intersection, shape_indices, avg_shapes):
+    def store_intersection(self, intersection, shape_indices, avg_shapes, canvas):
         self.intersections.append({
             "coords": intersection,
             "shapes": shape_indices,
             "avg": avg_shapes
         })
-        self.draw_intersection(intersection, avg_shapes)
-    
-    def draw_intersection(self, intersection, avg_shapes):
+        self.draw_intersection(intersection, avg_shapes, canvas)
+
+    def draw_intersection(self, intersection, avg_shapes, canvas):
         color = "dark gray" if avg_shapes > 5 else "light gray"
 
         if isinstance(intersection, Polygon):
             coords = list(intersection.exterior.coords)
             if len(coords) >= 3:
                 flat_coords = [coord for point in coords for coord in point]
-                self.canvas.create_polygon(flat_coords, fill=color, tags="intersection", outline=self.border_color, width = 6)
+                canvas.create_polygon(flat_coords, fill=color, tags="intersection", outline=self.border_color, width=6)
         elif isinstance(intersection, Point):
             x, y = intersection.x, intersection.y
-            self.canvas.create_oval(x - 2, y - 2, x + 2, y + 2, fill=color, tags="intersection", outline=self.border_color, width = 6)
-
+            canvas.create_oval(x - 2, y - 2, x + 2, y + 2, fill=color, tags="intersection", outline=self.border_color, width=6)
+            
 
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #///////////////////////////////////////////////////////   GUARDADO Y REDIBUJADO   ////////////////////////////////////////////////////////////////////
@@ -336,7 +336,7 @@ class ShapeApp:
         with open(self.filename, 'w') as file:
             json.dump(data, file, indent=4)
             
-    def load_proyect(self):
+    def load_project(self):
         with open(self.filename, 'r') as file:
             data = json.load(file)
         for item in data:
@@ -395,7 +395,7 @@ class ShapeApp:
                 self.canvas_frame.config(width=min(self.image.width, 900), height=min(self.image.height, 900))
                 self.draw = ImageDraw.Draw(self.image)
             self.redraw_shapes()
-            self.check_intersections()
+            self.check_intersections(self.canvas)
 
     def redraw_shapes(self):
         for shape in self.shapes:
@@ -416,7 +416,7 @@ class ShapeApp:
             #self.canvas.delete("all")
             #self.load_image()
             self.redraw_shapes()
-            self.check_intersections()
+            self.check_intersections(self.canvas)
  
 
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -472,7 +472,7 @@ class ShapeApp:
         if self.shapes:
             self.canvas.delete("all")
             self.redraw_shapes()
-            self.check_intersections()   
+            self.check_intersections(self.canvas)   
             #self.comprobar_delete_image = True # 
 
 
