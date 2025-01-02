@@ -212,12 +212,12 @@ class ShapeApp:
             # Código que ya tienes para crear un polígono con puntos del lápiz
             if len(self.current_shape) > 2:
                 shape_polygon = Polygon(self.current_shape)
-                
+                    
                 # Cerrar el polígono y dibujarlo
                 self.current_shape.append(self.current_shape[0])
                 self.segments.append({"segment": (self.current_shape[-2], self.current_shape[-1]), "color": self.border_color})
                 self.canvas.create_polygon(self.current_shape, outline=self.border_color, fill = "", width=6)
-               
+            
                 shape_properties = {
                     "diversidad": random.randint(1, 10),
                     "masa_critica": random.randint(1, 10),
@@ -240,8 +240,8 @@ class ShapeApp:
                     self.canvas.delete("current_shape")
                     self.undo_last_shape()
                     self.draw_mode = True
+                    
 
-        #Cambio y manipulacion de bordes de colores        
         elif self.current_mode == "select":
             selection_polygon = Polygon([
                 (self.start_x, self.start_y),
@@ -265,7 +265,15 @@ class ShapeApp:
             
             self.canvas.delete("selection")
         
+        
 
+
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#///////////////////////////////////////////////////////   BORDES DE COLOR   /////////////////////////////////////////////////////////////////////////
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////        
+
+    def change_border_color(self, color):
+        self.border_color = color
 
 
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -423,25 +431,19 @@ class ShapeApp:
                 self.draw = ImageDraw.Draw(self.image)
             self.redraw_shapes()
             self.check_intersections(self.canvas)
+            self.draw_mode = True
 
     def redraw_shapes(self):
         for shape in self.shapes:
-            shape_type = shape["type"]  # Obtén el tipo de la figura
-
-            if shape_type == "polyline":
-                # Dibuja un polígono o una polilínea
-                self.canvas.create_polygon(shape["coords"], outline="black", fill="", width=6)
-            
-            elif shape_type == "freehand":
-                self.canvas.create_polygon(shape["coords"], outline="black", fill = "", width=6)
+            segments = shape["segments"]
+            for segment in segments:
+                self.canvas.create_line(segment["segment"][0], segment["segment"][1], fill=segment["color"], width=6)
 
             
       
     #Por si se necesita mas adelante esto recarga todo el lienzo      
     def recargar_imagen(self):
         if self.shapes:
-            #self.canvas.delete("all")
-            #self.load_image()
             self.redraw_shapes()
             self.check_intersections(self.canvas)
  
@@ -469,11 +471,9 @@ class ShapeApp:
             self.canvas_frame.config(width=min(self.image.width, 900), height=min(self.image.height, 900))
             # Permitir dibujar sobre la imagen
             self.draw = ImageDraw.Draw(self.image)
-
-        elif self.file_path == None:
-            return
         
         elif self.file_path != None:
+            self.file_path = filedialog.askopenfilename()
             # Cargar la imagen
             self.image = Image.open(self.file_path)
             # Eliminar la imagen anterior en el canvas si existe
