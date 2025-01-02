@@ -48,6 +48,7 @@ class ShapeApp:
         self.shapes = []  # Lista para almacenar las formas dibujadas (coordenadas, polígonos y propiedades)
         self.intersections = []  # Lista para almacenar las intersecciones y las shapes que las generan
         self.selected_segments = []  # Lista para almacenar los segmentos seleccionados (para cambiar el color del borde)
+        self.selected_window = [] # Lista para almacenar la ventana de seleccion
         self.selected_shape = None  # Forma seleccionada
         self.temp_line = None  # Línea temporal
         self.file_path = None  # Ruta de la imagen cargada (si aplica)
@@ -142,20 +143,8 @@ class ShapeApp:
             self.segments.append({"segment": (self.current_shape[-2], self.current_shape[-1]), "color": self.border_color})
         elif self.current_mode == "select":
             self.canvas.delete("selection")
-            selection_polygon = Polygon([
-                (self.start_x, self.start_y),
-                (event.x, self.start_y),
-                (event.x, event.y),
-                (self.start_x, event.y)
-            ])
-            self.canvas.create_rectangle(self.start_x, self.start_y, event.x, event.y, outline="black", dash=(4, 2), tags="selection")
-            for shape in self.shapes:
-                coords = shape["coords"]
-                for i in range(len(coords) - 1):
-                    print(f"Coords en el índice {i}: {coords[i]}, Coords en el índice {i+1}: {coords[i+1]}")
-                    edge = LineString([coords[i], coords[i+1]])   
-                    if edge.intersects(selection_polygon):
-                        self.selected_segments.append((coords[i], coords[i+1]))
+            self.selected_window = self.canvas.create_rectangle(self.start_x, self.start_y, event.x, event.y, outline="black", dash=(4, 2), tags="selection")
+            
     
                         
     def on_motion(self, event):
@@ -192,23 +181,25 @@ class ShapeApp:
             # Guardar la polilínea con sus propiedades
             self.shapes.append({
                 "type": "polyline",  # Identifica que es una polilínea
+                "coords": self.current_shape,
                 "segments": self.segments,
                 "polygon": polyline_polygon,
                 "avg": shape_avg,
                 "properties": shape_properties,
             })
             
-            self.store_figure(self.shapes)
             self.check_intersections(self.canvas)
             
             # Limpiar la forma actual después de crear la polilínea
             if self.temp_line:
                 self.canvas.delete(self.temp_line)  # Eliminar la línea punteada
 
+    
+        self.store_figure(self.shapes)
         self.current_shape = []
         self.segments = []
 
-        new_frame = tk.Toplevel(self.root)  # Toplevel crea una ventana secundaria}
+        new_frame = tk.Toplevel(self.root)  # Toplevel crea una ventana secundaria
         new_frame.attributes("-topmost", True)
         load_frame.LoadApp(new_frame)
 
@@ -224,9 +215,9 @@ class ShapeApp:
                 
                 # Cerrar el polígono y dibujarlo
                 self.current_shape.append(self.current_shape[0])
-                self.segments.append({"segment": (self.current_shape[-1], self.current_shape[0]), "color": self.border_color})
+                self.segments.append({"segment": (self.current_shape[-2], self.current_shape[-1]), "color": self.border_color})
                 self.canvas.create_polygon(self.current_shape, outline=self.border_color, fill = "", width=6)
-                
+               
                 shape_properties = {
                     "diversidad": random.randint(1, 10),
                     "masa_critica": random.randint(1, 10),
@@ -235,13 +226,14 @@ class ShapeApp:
                 shape_avg = (shape_properties["diversidad"] + shape_properties["masa_critica"] + shape_properties["orden"]) / 3
                 self.shapes.append({
                     "type": "freehand",
+                    "coords": self.current_shape,
                     "segments": self.segments,
                     "polygon": shape_polygon,
                     "avg": shape_avg,
                     "properties": shape_properties,
                 })
+
                 self.check_intersections(self.canvas)
-                self.store_figure(self.shapes)
                 
                 if not shape_polygon.is_valid:
                     messagebox.showwarning("Polígono Inválido", "El polígono dibujado es inválido. Por favor, dibuje nuevamente.")
@@ -249,27 +241,31 @@ class ShapeApp:
                     self.undo_last_shape()
                     self.draw_mode = True
 
-                
+        #Cambio y manipulacion de bordes de colores        
         elif self.current_mode == "select":
-            self.canvas.delete("selection")
-            self.apply_border_color_to_selected_segments()
-        
-        
-
-
-#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-#///////////////////////////////////////////////////////   BORDES DE COLOR   /////////////////////////////////////////////////////////////////////////
-#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////        
-
-    def apply_border_color_to_selected_segments(self):
-        for segment in self.selected_segments:
-            self.canvas.create_line(segment[0][0], segment[0][1], segment[1][0], segment[1][1], fill=self.border_color, width=6)
+            selection_polygon = Polygon([
+                (self.start_x, self.start_y),
+                (event.x, self.start_y),
+                (event.x, event.y),
+                (self.start_x, event.y)
+            ])
+            for shape in self.shapes:
+                coords = shape["coords"]  # Coordenadas de la figura
+                if isinstance(shape["segments"], list):  # Verificar que "segments" es una lista
+                    for i, segment in enumerate(shape["segments"]):
+                        # Obtener el segmento como una línea
+                        segment_line = LineString(segment["segment"])
+                        # Verificar si el segmento se intersecta con el rectángulo de selección
+                        if segment_line.intersects(selection_polygon):
+                            segment["color"] = self.border_color  # Cambiar el color del segmento
+                    
+                         # Actualizar el dibujo en el lienzo
+                        coords1, coords2 = segment["segment"]
+                        self.canvas.create_line(coords1[0], coords1[1], coords2[0], coords2[1],fill=segment["color"], width=4)
             
-    def change_border_color(self, color):
-        self.border_color = color
-        if self.selected_shape:
-            # Cambia el color del borde de la forma seleccionada
-            self.canvas.create_polygon(self.selected_shape["coords"], outline=color, width=6)
+            self.canvas.delete("selection")
+        
+
 
 
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -368,7 +364,7 @@ class ShapeApp:
 
             # Reconstruir el polígono desde las coordenadas
             polygon = Polygon(coords)
-
+            
             # Añadir la figura reconstruida a la lista de shapes
             shape_data = {
                 "type": shape_type,
@@ -388,18 +384,18 @@ class ShapeApp:
             coords = shape["coords"]
             segments = shape["segments"]
             
-            if shape_type == "polyline":
+            #if shape_type == "polyline":
                 # Dibujar la polilínea utilizando los segmentos
-                for segment in segments:
-                    self.canvas.create_line(segment["segment"][0], segment["segment"][1], fill=segment["color"], width=6)
+            for segment in segments:
+                self.canvas.create_line(segment["segment"][0], segment["segment"][1], fill=segment["color"], width=6)
             
-            elif shape_type == "freehand":
+            #elif shape_type == "freehand":
                 # Dibujar el polígono (lápiz) cerrando la figura
-                self.canvas.create_polygon(coords, outline=color, fill="", width=6)
+                #self.canvas.create_polygon(coords, outline=self.border_color, fill="", width=6)
             
             # Si se tiene un polígono cerrado, también se puede dibujar
-            if shape["polygon"].is_valid:  # Solo dibujar si el polígono es válido
-                self.canvas.create_polygon(coords, outline=color, fill="", width=6)
+            #if shape["polygon"].is_valid:  # Solo dibujar si el polígono es válido
+                #self.canvas.create_polygon(coords, outline=color, fill="", width=6)
 
 
 
