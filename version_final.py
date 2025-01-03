@@ -43,13 +43,13 @@ class ShapeApp:
         # Modos de dibujo
         self.current_mode = "pencil"  # Default: Dibujar formas irregulares
         self.start_x, self.start_y = None, None
-        self.current_shape = []  # Almacena temporalmente las coordenadas de las figuras que se están dibujando actualmente.
+        self.current_shape = []  # Almacena temporalmente las coordenadas de las figuras que se están dibujando actualmente
+        self.current_line = []  # Almacena temporalmente las lineas de las figuras que se están dibujando actualmente
         self.segments = [] #Lista para almecenar los segmentos y su color para componer a una figura
         self.shapes = []  # Lista para almacenar las formas dibujadas (coordenadas, polígonos y propiedades)
         self.intersections = []  # Lista para almacenar las intersecciones y las shapes que las generan
         self.selected_segments = []  # Lista para almacenar los segmentos seleccionados (para cambiar el color del borde)
         self.selected_window = [] # Lista para almacenar la ventana de seleccion
-        self.selected_shape = None  # Forma seleccionada
         self.temp_line = None  # Línea temporal
         self.file_path = None  # Ruta de la imagen cargada (si aplica)
         self.filename = "Figures.json"  #Archivo json que almacena las figuras (El nombre lo designa el usuatio)
@@ -109,6 +109,7 @@ class ShapeApp:
         self.current_mode = "pencil"
         
     def set_select_mode(self):
+        self.current_shape = []
         self.current_mode = "select"
 
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -129,9 +130,18 @@ class ShapeApp:
             self.current_shape.append((event.x, event.y))
             # Dibujar una línea desde el último punto hasta el punto actual
             if len(self.current_shape) > 1:
-                self.canvas.create_line(self.current_shape[-2], self.current_shape[-1],fill=self.border_color, width=6)
+                self.canvas.create_line(
+                    self.current_shape[-2], 
+                    self.current_shape[-1], 
+                    fill=self.border_color, 
+                    width=6, 
+                    capstyle=tk.ROUND, #Extremos redondeados
+                    joinstyle=tk.ROUND #Uniones redondeadas
+                )
+
+                #Creo el segmento correspondiente con los puntos y el color
                 self.segments.append({"segment": (self.current_shape[-2], self.current_shape[-1]), "color": self.border_color})
-        
+
                 
                 
     def drawing(self, event):
@@ -139,8 +149,18 @@ class ShapeApp:
         if self.current_mode == "pencil" and self.draw_mode:
             # Agregar los puntos a la lista y dibuja una línea entre el último y el nuevo punto
             self.current_shape.append((event.x, event.y))
-            self.canvas.create_line(self.current_shape[-2], self.current_shape[-1],fill = self.border_color, width=6)
+            self.canvas.create_line(
+                self.current_shape[-2], 
+                self.current_shape[-1],
+                fill = self.border_color, 
+                width=6, 
+                capstyle=tk.ROUND, #Extremos redondeados
+                joinstyle=tk.ROUND #Uniones redondeadas
+            )
+
+            #Creo el segmento correspondiente con los puntos y el color
             self.segments.append({"segment": (self.current_shape[-2], self.current_shape[-1]), "color": self.border_color})
+
         elif self.current_mode == "select":
             self.canvas.delete("selection")
             self.selected_window = self.canvas.create_rectangle(self.start_x, self.start_y, event.x, event.y, outline="black", dash=(4, 2), tags="selection")
@@ -157,14 +177,22 @@ class ShapeApp:
                 
                 # Dibujar una línea punteada desde el último punto hasta el punto actual
                 self.temp_line = self.canvas.create_line(self.current_shape[-1], (event.x, event.y), dash=(4, 2))
-
         
             
               
     def on_enter(self, event):
         if self.current_mode == "polyline" and len(self.current_shape) > 2:
             # Dibujar la línea cerrada
-            self.canvas.create_line(self.current_shape[-1], self.current_shape[0], fill=self.border_color, width=6)
+            self.canvas.create_line(
+                self.current_shape[-1], 
+                self.current_shape[0], 
+                fill=self.border_color, 
+                width=6, 
+                capstyle=tk.ROUND, #Extremos redondeados
+                joinstyle=tk.ROUND #Uniones redondeadas
+            )
+            
+            #Creo el segmento correspondiente con los puntos y el color
             self.segments.append({"segment": (self.current_shape[-1], self.current_shape[0]), "color": self.border_color})
 
             # Crear el polígono cerrando la polilínea
@@ -206,18 +234,19 @@ class ShapeApp:
         self.draw_mode = True
 
 
-    def end_drawing(self, event):    
+    def end_drawing(self, event):   
         if self.current_mode == "pencil" and self.draw_mode:
             self.draw_mode = False
             # Código que ya tienes para crear un polígono con puntos del lápiz
             if len(self.current_shape) > 2:
                 shape_polygon = Polygon(self.current_shape)
-                    
+
                 # Cerrar el polígono y dibujarlo
                 self.current_shape.append(self.current_shape[0])
                 self.segments.append({"segment": (self.current_shape[-2], self.current_shape[-1]), "color": self.border_color})
                 self.canvas.create_polygon(self.current_shape, outline=self.border_color, fill = "", width=6)
-            
+
+
                 shape_properties = {
                     "diversidad": random.randint(1, 10),
                     "masa_critica": random.randint(1, 10),
@@ -237,10 +266,9 @@ class ShapeApp:
                 
                 if not shape_polygon.is_valid:
                     messagebox.showwarning("Polígono Inválido", "El polígono dibujado es inválido. Por favor, dibuje nuevamente.")
-                    self.canvas.delete("current_shape")
                     self.undo_last_shape()
                     self.draw_mode = True
-                    
+      
 
         elif self.current_mode == "select":
             selection_polygon = Polygon([
@@ -250,7 +278,6 @@ class ShapeApp:
                 (self.start_x, event.y)
             ])
             for shape in self.shapes:
-                coords = shape["coords"]  # Coordenadas de la figura
                 if isinstance(shape["segments"], list):  # Verificar que "segments" es una lista
                     for i, segment in enumerate(shape["segments"]):
                         # Obtener el segmento como una línea
@@ -261,11 +288,17 @@ class ShapeApp:
                     
                          # Actualizar el dibujo en el lienzo
                         coords1, coords2 = segment["segment"]
-                        self.canvas.create_line(coords1[0], coords1[1], coords2[0], coords2[1],fill=segment["color"], width=4)
-            
-            self.canvas.delete("selection")
-        
-        
+                        self.canvas.create_line(
+                            coords1[0], coords1[1], 
+                            coords2[0], coords2[1],
+                            fill=segment["color"], 
+                            width=4, 
+                            capstyle=tk.ROUND, #Extremos redondeados
+                            joinstyle=tk.ROUND #Uniones redondeadas
+                        )
+
+            self.canvas.delete("selection")        
+      
 
 
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -306,6 +339,8 @@ class ShapeApp:
                                     avg_shapes = (shape1["avg"] + shape2["avg"]) / 2
                                     self.store_intersection(geom, [i, j], avg_shapes, canvas)
 
+
+
     def store_intersection(self, intersection, shape_indices, avg_shapes, canvas):
         self.intersections.append({
             "coords": intersection,
@@ -313,6 +348,8 @@ class ShapeApp:
             "avg": avg_shapes
         })
         self.draw_intersection(intersection, avg_shapes, canvas)
+
+
 
     def draw_intersection(self, intersection, avg_shapes, canvas):
         color = "dark gray" if avg_shapes > 5 else "light gray"
@@ -392,11 +429,17 @@ class ShapeApp:
             coords = shape["coords"]
             segments = shape["segments"]
             
-            #if shape_type == "polyline":
-                # Dibujar la polilínea utilizando los segmentos
-            for segment in segments:
-                self.canvas.create_line(segment["segment"][0], segment["segment"][1], fill=segment["color"], width=6)
+            #new_segments = self.subdivide_segments(segments, 10)
             
+            for segment in segments:
+                self.canvas.create_line(
+                    segment["segment"][0], 
+                    segment["segment"][1], 
+                    fill=segment["color"], 
+                    width=6, 
+                    capstyle=tk.ROUND, # Extremos redondeados
+                    joinstyle=tk.ROUND # Uniones redondeadas
+                )
             #elif shape_type == "freehand":
                 # Dibujar el polígono (lápiz) cerrando la figura
                 #self.canvas.create_polygon(coords, outline=self.border_color, fill="", width=6)
@@ -405,48 +448,72 @@ class ShapeApp:
             #if shape["polygon"].is_valid:  # Solo dibujar si el polígono es válido
                 #self.canvas.create_polygon(coords, outline=color, fill="", width=6)
 
+    def subdivide_segments(self, segments, factor=10):
+        #Subdivide los segmentos en segmentos mas cortos para un suavizado temporal (porque no se guarda)
+        new_segments = []
+        for segment in segments:
+            (x1, y1), (x2, y2) = segment["segment"]
+            color = segment["color"]
+            # Generar puntos subdivididos
+            for j in range(factor):
+                t = j / factor
+                new_x = x1 * (1 - t) + x2 * t
+                new_y = y1 * (1 - t) + y2 * t
+                new_x_next = x1 * (1 - (t + 1 / factor)) + x2 * (t + 1 / factor)
+                new_y_next = y1 * (1 - (t + 1 / factor)) + y2 * (t + 1 / factor)
+                # Añadir el subsegmento generado
+                new_segments.append({
+                    "segment": ((new_x, new_y), (new_x_next, new_y_next)),
+                    "color": color
+                })
+        return new_segments
 
 
-
-       
         
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #///////////////////////////////////////////////////////   BORRADO Y REDIBUJADO   ////////////////////////////////////////////////////////////////////
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
         
     def undo_last_shape(self):
-        
-        if self.shapes:
-            self.shapes.pop()
-            self.canvas.delete("all")
-            if self.file_path != None:     
-                self.image = Image.open(self.file_path)
-                if hasattr(self, 'canvas_image_id'):
-                    self.canvas.delete(self.canvas_image_id)
-                self.canvas_image = ImageTk.PhotoImage(self.image)
-                self.canvas_image_id = self.canvas.create_image(0, 0, anchor=tk.NW, image=self.canvas_image)
-                self.canvas.config(scrollregion=(0, 0, self.image.width, self.image.height))
-                self.canvas.config(width=self.image.width, height=self.image.height)
-                self.canvas_frame.config(width=min(self.image.width, 900), height=min(self.image.height, 900))
-                self.draw = ImageDraw.Draw(self.image)
-            self.redraw_shapes()
-            self.check_intersections(self.canvas)
-            self.draw_mode = True
+        self.current_shape = []
+        self.segments = []
+        shape=self.shapes.pop()
+        self.canvas.delete("all")
+        if self.file_path != None:     
+            self.image = Image.open(self.file_path)
+            if hasattr(self, 'canvas_image_id'):
+                self.canvas.delete(self.canvas_image_id)
+            self.canvas_image = ImageTk.PhotoImage(self.image)
+            self.canvas_image_id = self.canvas.create_image(0, 0, anchor=tk.NW, image=self.canvas_image)
+            self.canvas.config(scrollregion=(0, 0, self.image.width, self.image.height))
+            self.canvas.config(width=self.image.width, height=self.image.height)
+            self.canvas_frame.config(width=min(self.image.width, 900), height=min(self.image.height, 900))
+            self.draw = ImageDraw.Draw(self.image)
+        self.redraw_shapes()
+        self.check_intersections(self.canvas)
+        self.draw_mode = True
 
     def redraw_shapes(self):
         for shape in self.shapes:
             segments = shape["segments"]
             for segment in segments:
-                self.canvas.create_line(segment["segment"][0], segment["segment"][1], fill=segment["color"], width=6)
+                self.canvas.create_line(
+                    segment["segment"][0], 
+                    segment["segment"][1], 
+                    fill=segment["color"], width=6, 
+                    capstyle=tk.ROUND, #Extremos redondeados
+                    joinstyle=tk.ROUND #Uniones redondeadas
+                )
 
-            
+        
       
     #Por si se necesita mas adelante esto recarga todo el lienzo      
     def recargar_imagen(self):
         if self.shapes:
             self.redraw_shapes()
             self.check_intersections(self.canvas)
- 
+
+
 
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #///////////////////////////////////////////////////////   CARGAR IMAGEN   ///////////////////////////////////////////////////////////////////////////
@@ -507,7 +574,3 @@ class ShapeApp:
 #/////////////////////////////////////////////////////////////   MAIN   ///////////////////////////////////////////////////////////////////////////
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////   
 
-if __name__ == "__main__":
-    root = tk.Tk()
-    app = ShapeApp(root)
-    root.mainloop()
