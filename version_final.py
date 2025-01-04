@@ -62,7 +62,7 @@ class ShapeApp:
         self.create_menu()
         
         # Cargar imagen
-        self.load_image()
+        self.load_image(self.canvas, self.canvas_frame, self.file_path)
 
         # Enlazar eventos del lienzo
         self.canvas.focus_force()
@@ -82,8 +82,8 @@ class ShapeApp:
         tk.Button(self.menu_frame, text="Borde Rojo", command=lambda: self.change_border_color("red"), width=button_width).pack(pady=5)
         tk.Button(self.menu_frame, text="Borde Azul", command=lambda: self.change_border_color("blue"), width=button_width).pack(pady=5)
         tk.Button(self.menu_frame, text="Borde Negro", command=lambda: self.change_border_color("black"), width=button_width).pack(pady=5)
-        tk.Button(self.menu_frame, text="Cargar imagen", command=self.load_image, width=button_width).pack(pady=5)
-        tk.Button(self.menu_frame, text="Eliminar imagen", command=self.delete_image, width=button_width).pack(pady=5)
+        tk.Button(self.menu_frame, text="Cargar imagen", command=lambda: self.load_image(self.canvas, self.canvas_frame, self.file_path), width=button_width).pack(pady=5)
+        tk.Button(self.menu_frame, text="Eliminar imagen", command=lambda: self.delete_image(self.canvas, self.file_path), width=button_width).pack(pady=5)
         tk.Button(self.menu_frame, text="Cargar Proyecto", command=self.load_project, width=button_width).pack(pady=5)
 
 
@@ -489,11 +489,11 @@ class ShapeApp:
             self.canvas.config(width=self.image.width, height=self.image.height)
             self.canvas_frame.config(width=min(self.image.width, 900), height=min(self.image.height, 900))
             self.draw = ImageDraw.Draw(self.image)
-        self.redraw_shapes()
+        self.redraw_shapes(self.canvas)
         self.check_intersections(self.canvas)
         self.draw_mode = True
 
-    def redraw_shapes(self):
+    """def redraw_shapes(self):
         for shape in self.shapes:
             segments = shape["segments"]
             for segment in segments:
@@ -503,69 +503,109 @@ class ShapeApp:
                     fill=segment["color"], width=6, 
                     capstyle=tk.ROUND, #Extremos redondeados
                     joinstyle=tk.ROUND #Uniones redondeadas
+                )"""
+
+    def redraw_shapes(self, canvas):
+        for shape in self.shapes:
+            segments = shape["segments"]
+            for segment in segments:
+                canvas.create_line(
+                    segment["segment"][0],
+                    segment["segment"][1],
+                    fill=segment["color"], width=6,
+                    capstyle=tk.ROUND, #Extremos redondeados
+                    joinstyle=tk.ROUND #Uniones redondeadas
                 )
 
         
       
     #Por si se necesita mas adelante esto recarga todo el lienzo      
-    def recargar_imagen(self):
+    def recargar_imagen(self, canvas):
         if self.shapes:
-            self.redraw_shapes()
-            self.check_intersections(self.canvas)
+            self.redraw_shapes(canvas)
+            self.check_intersections(canvas)
 
 
 
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #///////////////////////////////////////////////////////   CARGAR IMAGEN   ///////////////////////////////////////////////////////////////////////////
-#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////   
+#///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////// 
+
+    def check_intersections(self, canvas):
+        self.intersections.clear()
+        canvas.delete("intersection")
+
+        for i, shape1 in enumerate(self.shapes):
+            for j, shape2 in enumerate(self.shapes):
+                if i < j:  # Mantén esta comparación para no duplicar las comparaciones
+                    if shape1["polygon"].is_valid and shape2["polygon"].is_valid and shape1["polygon"].intersects(shape2["polygon"]):
+                        intersection = shape1["polygon"].intersection(shape2["polygon"])
+
+                        # Si la intersección está vacía, continúa con la siguiente iteración
+                        if intersection.is_empty:
+                            continue
+
+                        # Verifica si la intersección es un Polygon o Point y almacénala
+                        if isinstance(intersection, Polygon) or isinstance(intersection, Point):
+                            avg_shapes = (shape1["avg"] + shape2["avg"]) / 2
+                            self.store_intersection(intersection, [i, j], avg_shapes, canvas)
+
+                        # Maneja el caso donde hay múltiples geometrías en la intersección
+                        elif hasattr(intersection, 'geoms'):
+                            for geom in intersection.geoms:
+                                if isinstance(geom, Polygon) or isinstance(geom, Point):
+                                    avg_shapes = (shape1["avg"] + shape2["avg"]) / 2
+                                    self.store_intersection(geom, [i, j], avg_shapes, canvas)
+
+  
       
-    def load_image(self):
-        if self.file_path == None:
-            self.file_path = filedialog.askopenfilename()
+    def load_image(self, canvas, canvas_frame, file_path):
+        if file_path is None:
+            file_path = filedialog.askopenfilename()
             # Cargar la imagen
-            self.image = Image.open(self.file_path)
+            self.image = Image.open(file_path)
             # Eliminar la imagen anterior en el canvas si existe
             if hasattr(self, 'canvas_image_id'):
-                self.canvas.delete(self.canvas_image_id)
+                canvas.delete(self.canvas_image_id)
             # Convertir la imagen a un formato compatible con Tkinter
             self.canvas_image = ImageTk.PhotoImage(self.image)
-            self.canvas_image_id = self.canvas.create_image(0, 0, anchor=tk.NW, image=self.canvas_image)
+            self.canvas_image_id = canvas.create_image(0, 0, anchor=tk.NW, image=self.canvas_image)
             # Ajustar la región de desplazamiento del canvas para coincidir con el tamaño de la imagen
-            self.canvas.config(scrollregion=(0, 0, self.image.width, self.image.height))
+            canvas.config(scrollregion=(0, 0, self.image.width, self.image.height))
             # Asegurar que el canvas tenga el tamaño de la imagen
-            self.canvas.config(width=self.image.width, height=self.image.height)
+            canvas.config(width=self.image.width, height=self.image.height)
             # Ajustar las barras de desplazamiento para manejar imágenes más grandes que el canvas
-            self.canvas_frame.config(width=min(self.image.width, 900), height=min(self.image.height, 900))
+            canvas_frame.config(width=min(self.image.width, 900), height=min(self.image.height, 900))
+            # Permitir dibujar sobre la imagen
+            self.draw = ImageDraw.Draw(self.image)
+        elif file_path is not None:
+            file_path = filedialog.askopenfilename()
+            # Cargar la imagen
+            self.image = Image.open(file_path)
+            # Eliminar la imagen anterior en el canvas si existe
+            if hasattr(self, 'canvas_image_id'):
+                canvas.delete(self.canvas_image_id)
+            # Convertir la imagen a un formato compatible con Tkinter
+            self.canvas_image = ImageTk.PhotoImage(self.image)
+            self.canvas_image_id = canvas.create_image(0, 0, anchor=tk.NW, image=self.canvas_image)
+            # Ajustar la región de desplazamiento del canvas para coincidir con el tamaño de la imagen
+            canvas.config(scrollregion=(0, 0, self.image.width, self.image.height))
+            # Asegurar que el canvas tenga el tamaño de la imagen
+            canvas.config(width=self.image.width, height=self.image.height)
+            # Ajustar las barras de desplazamiento para manejar imágenes más grandes que el canvas
+            canvas_frame.config(width=min(self.image.width, 900), height=min(self.image.height, 900))
             # Permitir dibujar sobre la imagen
             self.draw = ImageDraw.Draw(self.image)
         
-        elif self.file_path != None:
-            self.file_path = filedialog.askopenfilename()
-            # Cargar la imagen
-            self.image = Image.open(self.file_path)
-            # Eliminar la imagen anterior en el canvas si existe
-            if hasattr(self, 'canvas_image_id'):
-                self.canvas.delete(self.canvas_image_id)
-            # Convertir la imagen a un formato compatible con Tkinter
-            self.canvas_image = ImageTk.PhotoImage(self.image)
-            self.canvas_image_id = self.canvas.create_image(0, 0, anchor=tk.NW, image=self.canvas_image)
-            # Ajustar la región de desplazamiento del canvas para coincidir con el tamaño de la imagen
-            self.canvas.config(scrollregion=(0, 0, self.image.width, self.image.height))
-            # Asegurar que el canvas tenga el tamaño de la imagen
-            self.canvas.config(width=self.image.width, height=self.image.height)
-            # Ajustar las barras de desplazamiento para manejar imágenes más grandes que el canvas
-            self.canvas_frame.config(width=min(self.image.width, 900), height=min(self.image.height, 900))
-            # Permitir dibujar sobre la imagen
-            self.draw = ImageDraw.Draw(self.image)
-            
-        self.recargar_imagen()
+        self.recargar_imagen(canvas)
+
  
         
-    def delete_image(self):
-        self.file_path = None
+    def delete_image(self, canvas, file_path):
+        file_path = None
         if self.shapes:
-            self.canvas.delete("all")
-            self.redraw_shapes()
+            canvas.delete("all")
+            self.redraw_shapes(canvas)
             self.check_intersections(self.canvas)   
             #self.comprobar_delete_image = True # 
 
@@ -573,4 +613,7 @@ class ShapeApp:
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #/////////////////////////////////////////////////////////////   MAIN   ///////////////////////////////////////////////////////////////////////////
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////   
-
+if __name__ == "__main__":
+    root = tk.Tk()
+    app = ShapeApp(root)
+    root.mainloop()

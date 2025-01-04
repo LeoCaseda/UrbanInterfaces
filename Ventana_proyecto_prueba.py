@@ -20,6 +20,10 @@ class CustomInterface(tk.Tk):
         self.create_canvas_with_scrollbar()
         self.create_factor_modification_panel()
         
+        # Cargar imágenes
+        self.canvas.bind("<Double-1>", lambda event: self.load_image(self.canvas, self.canvas_frame, self.file_path))
+        
+        self.file_path = None  # Ruta de la imagen cargada (si aplica)
         self.filename = "Figures.json"  #Archivo json que almacena las figuras (El nombre lo designa el usuatio)
         self.shapes = []  # Lista para almacenar las formas dibujadas (coordenadas, polígonos y propiedades)
         self.intersections = []  # Lista para almacenar las intersecciones y las shapes que las generan
@@ -89,9 +93,13 @@ class CustomInterface(tk.Tk):
         # Bloquear la selección de categorías
         self.factor_menu.bind("<<ComboboxSelected>>", self.prevent_category_selection)
         
-        # Botón Delete
+        # Botón de carga de proyecto
         self.load_project_btn = tk.Button(self, text="Cargar Proyecto", bg="#e6e6e6", command=self.load_project)
         self.load_project_btn.place(x=20, y=160, width=95)
+        
+        # Botón de carga de imagen
+        self.load_image_btn = tk.Button(self, text="Cargar imagen", bg="#e6e6e6", command=lambda: self.load_image(self.canvas, self.canvas_frame, self.file_path))
+        self.load_image_btn.place(x=20, y=190, width=95)
         
         # Botón Delete
         self.delete_btn = tk.Button(self, text="Delete", bg="#e6e6e6", command=self.delete_action)
@@ -166,10 +174,10 @@ class CustomInterface(tk.Tk):
     
     def create_canvas_with_scrollbar(self):
         # Canvas con Scrollbar
-        canvas_frame = tk.Frame(self, bg="white", bd=2, relief="groove")
-        canvas_frame.place(x=330, y=80, width=900, height=900)
+        self.canvas_frame = tk.Frame(self, bg="white", bd=2, relief="groove")
+        self.canvas_frame.place(x=330, y=80, width=900, height=900)
         
-        self.canvas = tk.Canvas(canvas_frame, bg="white") #ESTO PONERLO ARRIBA PARA QUE HACER SCROLL DE 900x900 pero aparece de 800x700
+        self.canvas = tk.Canvas(self.canvas_frame, bg="white") #ESTO PONERLO ARRIBA PARA QUE HACER SCROLL DE 900x900 pero aparece de 800x700
         #self.h_scroll = tk.Scrollbar(canvas_frame, orient="horizontal", command=self.canvas.xview)
         #self.v_scroll = tk.Scrollbar(canvas_frame, orient="vertical", command=self.canvas.yview)
         
@@ -179,8 +187,6 @@ class CustomInterface(tk.Tk):
         #self.v_scroll.pack(side="right", fill="y")
         self.canvas.pack(expand=True, fill="both")
         
-        # Cargar imágenes
-        self.canvas.bind("<Double-1>", vf.ShapeApp.load_image(self))
     
     def create_factor_modification_panel(self):
         # Panel inferior
@@ -303,6 +309,10 @@ class CustomInterface(tk.Tk):
     def change_border_color(self, color):
         vf.ShapeApp.change_border_color(self, color)
     
+    def load_image(self, canvas, canvas_frame, file_path):
+        vf.ShapeApp.load_image(self, canvas, canvas_frame, file_path)
+        
+
 
         
         

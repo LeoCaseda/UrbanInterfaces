@@ -297,21 +297,18 @@ class CustomInterface(tk.Tk):
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////         
     def load_project(self):
         vf.ShapeApp.load_project(self)
-        vf.ShapeApp.check_intersections(self, self.canvas)
+        vf.ShapeApp.check_intersections(self)
         
-    def store_intersection(self, intersection, shape_indices, avg_shapes, canvas):
-        vf.ShapeApp.store_intersection(self, intersection, shape_indices, avg_shapes, canvas)
+    def store_intersection(self, intersection, shape_indices, avg_shapes):
+        vf.ShapeApp.store_intersection(self, intersection, shape_indices, avg_shapes)
         
-    def draw_intersection(self, intersection, avg_shapes, canvas):
-        vf.ShapeApp.draw_intersection(self, intersection, avg_shapes, canvas)
+    def draw_intersection(self, intersection, avg_shapes):
+        vf.ShapeApp.draw_intersection(self, intersection, avg_shapes)
         
         
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #///////////////////////////////////////////////////////   BORDES DE COLOR   /////////////////////////////////////////////////////////////////////////
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////        
-    def apply_border_color_to_selected_segments(self):
-        vf.ShapeApp.apply_border_color_to_selected_segments(self)
-        
     def change_border_color(self, color):
         vf.ShapeApp.change_border_color(self, color)
         
