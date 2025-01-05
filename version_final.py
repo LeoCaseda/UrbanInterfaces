@@ -338,8 +338,7 @@ class ShapeApp:
                                 if isinstance(geom, Polygon) or isinstance(geom, Point):
                                     avg_shapes = (shape1["avg"] + shape2["avg"]) / 2
                                     self.store_intersection(geom, [i, j], avg_shapes, canvas)
-
-
+                                    
 
     def store_intersection(self, intersection, shape_indices, avg_shapes, canvas):
         self.intersections.append({
@@ -352,13 +351,13 @@ class ShapeApp:
 
 
     def draw_intersection(self, intersection, avg_shapes, canvas):
-        color = "dark gray" if avg_shapes > 5 else "light gray"
+        color = "red" if avg_shapes > 5 else "black"
 
         if isinstance(intersection, Polygon):
             coords = list(intersection.exterior.coords)
             if len(coords) >= 3:
                 flat_coords = [coord for point in coords for coord in point]
-                canvas.create_polygon(flat_coords, fill=color, tags="intersection", outline=self.border_color, width=6)
+                canvas.create_polygon(flat_coords, fill=color, tags="intersection", stipple="gray25", outline=self.border_color, width=6)
         elif isinstance(intersection, Point):
             x, y = intersection.x, intersection.y
             canvas.create_oval(x - 2, y - 2, x + 2, y + 2, fill=color, tags="intersection", outline=self.border_color, width=6)
