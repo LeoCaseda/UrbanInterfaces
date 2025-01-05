@@ -98,7 +98,7 @@ class CustomInterface(tk.Tk):
         self.load_project_btn.place(x=20, y=160, width=95)
         
         # Botón de carga de imagen
-        self.load_image_btn = tk.Button(self, text="Cargar imagen", bg="#e6e6e6", command=lambda: self.load_image(self.canvas, self.canvas_frame, self.file_path))
+        self.load_image_btn = tk.Button(self, text="Cambiar imagen", bg="#e6e6e6", command=lambda: self.change_image(self.canvas, self.canvas_frame, self.file_path))
         self.load_image_btn.place(x=20, y=190, width=95)
         
         # Botón Delete
@@ -315,12 +315,17 @@ class CustomInterface(tk.Tk):
     def load_image(self, canvas, canvas_frame, file_path):
         vf.ShapeApp.load_image(self, canvas, canvas_frame, file_path)
         
+    def change_image(self, canvas, canvas_frame, file_path):
+        vf.ShapeApp.change_image(self, canvas, canvas_frame, file_path)
+        
     def delete_all_canvas(self):
         vf.ShapeApp.delete_all_canvas(self)
         
     def recargar_lienzo(self, canvas):
         vf.ShapeApp.recargar_lienzo(self, canvas)
         
+    def redraw_shapes(self, canvas):
+        vf.ShapeApp.redraw_shapes(self, canvas)
 
 
         

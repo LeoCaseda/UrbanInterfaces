@@ -85,7 +85,7 @@ class ShapeApp:
         tk.Button(self.menu_frame, text="Cargar imagen", command=lambda: self.load_image(self.canvas, self.canvas_frame, self.file_path), width=button_width).pack(pady=5)
         tk.Button(self.menu_frame, text="Eliminar imagen", command=lambda: self.delete_image(self.canvas, self.file_path), width=button_width).pack(pady=5)
         tk.Button(self.menu_frame, text="Cargar Proyecto", command=self.load_project, width=button_width).pack(pady=5)
-        tk.Button(self.menu_frame, text="Cambiar imagen", command=self.change_image, width=button_width).pack(pady=5)
+        tk.Button(self.menu_frame, text="Cambiar imagen", command=lambda: self.change_image(self.canvas, self.canvas_frame, self.file_path), width=button_width).pack(pady=5)
 
 
 
@@ -576,9 +576,10 @@ class ShapeApp:
             # Recargar el lienzo después de cargar la imagen
             self.recargar_lienzo(canvas)
             
-    def change_image(self):
-        self.file_path = None
-        self.load_image(self.canvas, self.canvas_frame, self.file_path)
+    def change_image(self, canvas, canvas_frame, file_path):
+        file_path = None
+        self.file_path = file_path
+        self.load_image(canvas, canvas_frame, file_path)
 
 
  
