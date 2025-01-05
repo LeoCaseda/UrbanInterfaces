@@ -291,7 +291,10 @@ class CustomInterface(tk.Tk):
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////         
     def load_project(self):
         vf.ShapeApp.load_project(self)
-        vf.ShapeApp.check_intersections(self, self.canvas)
+        self.check_intersections(self.canvas)
+        
+    def check_intersections(self, camvas):
+        vf.ShapeApp.check_intersections(self, camvas)
         
     def store_intersection(self, intersection, shape_indices, avg_shapes, canvas):
         vf.ShapeApp.store_intersection(self, intersection, shape_indices, avg_shapes, canvas)
@@ -311,6 +314,12 @@ class CustomInterface(tk.Tk):
     
     def load_image(self, canvas, canvas_frame, file_path):
         vf.ShapeApp.load_image(self, canvas, canvas_frame, file_path)
+        
+    def delete_all_canvas(self):
+        vf.ShapeApp.delete_all_canvas(self)
+        
+    def recargar_lienzo(self, canvas):
+        vf.ShapeApp.recargar_lienzo(self, canvas)
         
 
 

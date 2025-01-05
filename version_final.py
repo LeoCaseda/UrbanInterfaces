@@ -397,6 +397,8 @@ class ShapeApp:
 
 
     def load_project(self):
+        self.delete_all_canvas()
+        self.load_image(self.canvas, self.canvas_frame, self.file_path)
         with open(self.filename, 'r') as file:
             data = json.load(file)
             
@@ -470,6 +472,13 @@ class ShapeApp:
         return new_segments
 
 
+    def delete_all_canvas(self):
+        # Limpiar las figuras previas del canvas
+        self.canvas.delete("all")
+        
+        # Limpiar la lista de shapes
+        self.shapes.clear()
+        
         
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #///////////////////////////////////////////////////////   BORRADO Y REDIBUJADO   ////////////////////////////////////////////////////////////////////
@@ -478,24 +487,13 @@ class ShapeApp:
     def undo_last_shape(self):
         self.current_shape = []
         self.segments = []
-        shape=self.shapes.pop()
+        self.shapes.pop()
         self.canvas.delete("all")
         self.load_image(self.canvas, self.canvas_frame, self.file_path)
         self.redraw_shapes(self.canvas)
         self.check_intersections(self.canvas)
         self.draw_mode = True
 
-    """def redraw_shapes(self):
-        for shape in self.shapes:
-            segments = shape["segments"]
-            for segment in segments:
-                self.canvas.create_line(
-                    segment["segment"][0], 
-                    segment["segment"][1], 
-                    fill=segment["color"], width=6, 
-                    capstyle=tk.ROUND, #Extremos redondeados
-                    joinstyle=tk.ROUND #Uniones redondeadas
-                )"""
 
     def redraw_shapes(self, canvas):
         for shape in self.shapes:
