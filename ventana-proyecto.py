@@ -5,7 +5,7 @@ import matplotlib.pyplot as plt
 import json
 from shapely.geometry import Polygon, Point, LineString
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
-import version_final as vf
+import ShapeApp as vf
 
 class CustomInterface(tk.Tk):
     def __init__(self):
