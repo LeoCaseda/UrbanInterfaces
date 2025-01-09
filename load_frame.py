@@ -84,7 +84,7 @@ class LoadApp:
         self.tipo_rol_menu = tk.OptionMenu(self.form_frame, self.tipo_rol_var, *tipo_rol_options)
         self.tipo_rol_menu.grid(row=9, column=1, sticky="ew", padx=5)
 
-        # Permeabilidad
+        # Vinculo
         tk.Label(self.form_frame, text="Tipo de Vínculo: ").grid(row=10, column=0, sticky="w", padx=5)
         self.tipo_vinculo_var = tk.StringVar(self.form_frame)
         self.tipo_vinculo_var.set("Cerrado")  # Valor por defecto
@@ -114,7 +114,7 @@ class LoadApp:
             return
 
         # Aquí podrías agregar lógica para guardar los datos, por ejemplo en un archivo o base de datos
-        print("Datos guardados:")
+        """print("Datos guardados:")
         print(f"Tipo de factor: {tipo_factor}")
         print(f"Componente del Factor: {componente}")
         print(f"Nombre del Factor: {factor_name}")
@@ -125,7 +125,7 @@ class LoadApp:
         print(f"Coeficiente de Crecimiento: {coef_crecimiento}")
         print(f"Coeficiente de Mantenimiento: {coef_mantenimiento}")
         print(f"Tipo de Rol: {tipo_rol}")
-        print(f"Tipo de Vinculo: {tipo_vinculo}")
+        print(f"Tipo de Vinculo: {tipo_vinculo}")"""
         
         # Mostrar mensaje de éxito
         messagebox.showinfo("Éxito", "Factor guardado exitosamente.")

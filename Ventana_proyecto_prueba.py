@@ -283,6 +283,7 @@ class CustomInterface(tk.Tk):
         messagebox.showinfo("Acción", "Botón Cancel presionado")
     def delete_action(self):
         self.canvas.delete("all")
+        self.file_path = None
         messagebox.showinfo("Eliminar", "Se eliminaron todos los elementos del lienzo")
         
         
