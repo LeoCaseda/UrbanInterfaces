@@ -1,5 +1,6 @@
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
+from Validacion import Validacion
 
 class LoadApp:
     def __init__(self, root):
@@ -84,54 +85,56 @@ class LoadApp:
         self.tipo_rol_menu = tk.OptionMenu(self.form_frame, self.tipo_rol_var, *tipo_rol_options)
         self.tipo_rol_menu.grid(row=9, column=1, sticky="ew", padx=5)
 
-        # Vinculo
-        tk.Label(self.form_frame, text="Tipo de Vínculo: ").grid(row=10, column=0, sticky="w", padx=5)
-        self.tipo_vinculo_var = tk.StringVar(self.form_frame)
-        self.tipo_vinculo_var.set("Cerrado")  # Valor por defecto
-        tipo_vinculo_options = ["Cerrado", "Abierto", "Contacto", "Incluido"]
-        self.tipo_vinculo_menu = tk.OptionMenu(self.form_frame, self.tipo_vinculo_var, *tipo_vinculo_options)
-        self.tipo_vinculo_menu.grid(row=10, column=1, sticky="ew", padx=5)
+        # Permeabilidad
+        tk.Label(self.form_frame, text="Tipo de Permeabilidad: ").grid(row=10, column=0, sticky="w", padx=5)
+        self.tipo_permeabilidad_var = tk.StringVar(self.form_frame)
+        self.tipo_permeabilidad_var.set("Cerrado")  # Valor por defecto
+        tipo_permeabilidad_options = ["Cerrado", "Abierto"]
+        self.tipo_permeabilidad_menu = tk.OptionMenu(self.form_frame, self.tipo_permeabilidad_var, *tipo_permeabilidad_options)
+        self.tipo_permeabilidad_menu.grid(row=10, column=1, sticky="ew", padx=5)
 
         tk.Button(self.form_frame, text="Guardar Factor", command=self.guardar_factor).grid(row=11, columnspan=2, pady=10)
 
     def guardar_factor(self):
         # Aquí puedes implementar la lógica para guardar los datos del formulario
-        tipo_factor = self.tipo_factor_var.get()
-        componente = self.componente_var.get()
-        factor_name = self.factor_name_entry.get()
-        diversidad = self.diversity_entry.get()
-        masa_critica = self.masa_critica_entry.get()
-        orden = self.orden_entry.get()
-        calidad = self.calidad_entry.get()
-        coef_crecimiento = self.coef_crecimiento_entry.get()
-        coef_mantenimiento = self.coef_mantenimiento_entry.get()
-        tipo_rol = self.tipo_rol_var.get()
-        tipo_vinculo = self.tipo_vinculo_var.get()
+        try:
+            tipo_factor = self.tipo_factor_var.get()
+            componente = self.componente_var.get()
+            nombre_factor = self.factor_name_entry.get()
+            diversidad = self.diversity_entry.get()
+            masa_critica = self.masa_critica_entry.get()
+            orden = self.orden_entry.get()
+            calidad = self.calidad_entry.get()
+            coef_crecimiento = self.coef_crecimiento_entry.get()
+            coef_mantenimiento = self.coef_mantenimiento_entry.get()
+            tipo_rol = self.tipo_rol_var.get()
+            tipo_permeabilidad = self.tipo_permeabilidad_var.get()
 
-        # Verificar si los campos están vacíos
-        if not all([factor_name, diversidad, masa_critica, orden, calidad, coef_crecimiento, coef_mantenimiento]):
-            messagebox.showerror("Error", "Todos los campos deben ser completados")
-            return
+            # Crear instancia de la clase Validacion
+            validacion = Validacion()
 
-        # Aquí podrías agregar lógica para guardar los datos, por ejemplo en un archivo o base de datos
-        """print("Datos guardados:")
-        print(f"Tipo de factor: {tipo_factor}")
-        print(f"Componente del Factor: {componente}")
-        print(f"Nombre del Factor: {factor_name}")
-        print(f"Diversidad: {diversidad}")
-        print(f"Masa Crítica: {masa_critica}")
-        print(f"Orden: {orden}")
-        print(f"Calidad: {calidad}")
-        print(f"Coeficiente de Crecimiento: {coef_crecimiento}")
-        print(f"Coeficiente de Mantenimiento: {coef_mantenimiento}")
-        print(f"Tipo de Rol: {tipo_rol}")
-        print(f"Tipo de Vinculo: {tipo_vinculo}")"""
+            # Validar los campos utilizando la clase Validacion
+            if validacion.validar_campos(nombre_factor, diversidad, masa_critica, orden, calidad, coef_crecimiento, coef_mantenimiento):
+                # Convertir los valores a float si la validación fue exitosa
+                nombre_factor = str(nombre_factor)
+                diversidad = float(diversidad)
+                masa_critica = float(masa_critica)
+                orden = float(orden)
+                calidad = float(calidad)
+                coef_crecimiento = float(coef_crecimiento)
+                coef_mantenimiento = float(coef_mantenimiento)
+
+                # Mostrar mensaje de éxito
+                messagebox.showinfo("Éxito", "Factor guardado exitosamente.")
+                # Cerrar la ventana
+                self.root.destroy()
         
-        # Mostrar mensaje de éxito
-        messagebox.showinfo("Éxito", "Factor guardado exitosamente.")
+                #factor = Factor(factor_name, diversidad, masa_critica, orden, calidad, Permeabilidad(self.tipo_permeabilidad_var.get(), 1), coef_crecimiento, coef_mantenimiento, Rol(self.tipo_rol_var.get(), "Descripción"))
 
-        # Cerrar la ventana
-        self.root.destroy()
+        except ValueError as e:
+            print(f"Error de validación: {e}")
+            messagebox.showerror("Error", str(e))
+        
 
 
 if __name__ == "__main__":

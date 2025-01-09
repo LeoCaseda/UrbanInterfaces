@@ -313,7 +313,8 @@ class ShapeApp:
                     "avg": shape_avg,
                     "properties": shape_properties,
                 })
-
+                
+                
                 self.check_intersections(self.canvas)
                 
                 if not shape_polygon.is_valid:
@@ -488,7 +489,6 @@ class ShapeApp:
             # Añadir la figura reconstruida a la lista de shapes
             shape_data = {
                 "type": shape_type,
-                "color": item.get("color", ""),  # Si no hay color, será vacío
                 "coords": coords,
                 "polygon": polygon,
                 "avg": avg,
@@ -500,7 +500,6 @@ class ShapeApp:
         # Dibujar las figuras cargadas
         for shape in self.shapes:
             shape_type = shape["type"]
-            color = shape["color"]
             coords = shape["coords"]
             segments = shape["segments"]
             
