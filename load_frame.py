@@ -10,6 +10,7 @@ class LoadApp:
         
         # Evitar que la ventana se pueda maximizar
         root.resizable(False, False)
+        self.propiedades = {}
 
         # Crear un marco para centrar el formulario
         self.form_frame = tk.Frame(self.root)
@@ -95,6 +96,7 @@ class LoadApp:
 
         tk.Button(self.form_frame, text="Guardar Factor", command=self.guardar_factor).grid(row=11, columnspan=2, pady=10)
 
+
     def guardar_factor(self):
         # Aquí puedes implementar la lógica para guardar los datos del formulario
         try:
@@ -125,7 +127,7 @@ class LoadApp:
                 coef_mantenimiento = float(coef_mantenimiento)
 
                 # Guardar todos los datos del formulario en un diccionario de propiedades (luego de ser validados por la clase Validación)
-                propiedades = {
+                self.propiedades = {
                     "tipo_factor":tipo_factor,
                     "componente":componente,
                     "nombre_factor":nombre_factor,
@@ -143,7 +145,6 @@ class LoadApp:
                 messagebox.showinfo("Éxito", "Factor guardado exitosamente.")
                 self.root.destroy()
                 # Retornar el factor creado
-                return propiedades
 
         except ValueError as e:
             print(f"Error de validación: {e}")

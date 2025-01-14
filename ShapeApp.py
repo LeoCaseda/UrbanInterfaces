@@ -1,7 +1,7 @@
 import tkinter as tk
 import json
 import random
-import load_frame as load_frame
+from load_frame import LoadApp as LoadApp
 import tkinter.messagebox as messagebox
 from PIL import Image, ImageDraw, ImageTk
 from shapely.geometry import Polygon, Point, LineString
@@ -278,8 +278,7 @@ class ShapeApp:
 
         new_frame = tk.Toplevel(self.root)  # Toplevel crea una ventana secundaria
         new_frame.attributes("-topmost", True)
-        self.properties = load_frame.LoadApp(new_frame)
-        print(self.properties)
+        LoadApp(new_frame)
         self.draw_mode = True
         # Aquí podemos agregar un pequeño retraso o mover el foco explícitamente
         self.canvas.focus_set()  # Esto debería asegurarse de que el foco se mueve al canvas.
