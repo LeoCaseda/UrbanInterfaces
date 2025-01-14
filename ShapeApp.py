@@ -278,7 +278,15 @@ class ShapeApp:
 
         new_frame = tk.Toplevel(self.root)  # Toplevel crea una ventana secundaria
         new_frame.attributes("-topmost", True)
-        LoadApp(new_frame)
+
+          # Definir el callback para manejar los datos guardados
+        def handle_save(propiedades):
+            print("Datos recibidos desde LoadApp:", propiedades)
+            
+        # Crear instancia de LoadApp con callback
+        LoadApp(new_frame, on_save_callback=handle_save)
+        # Aquí puedes manejar los datos guardados
+
         self.draw_mode = True
         # Aquí podemos agregar un pequeño retraso o mover el foco explícitamente
         self.canvas.focus_set()  # Esto debería asegurarse de que el foco se mueve al canvas.

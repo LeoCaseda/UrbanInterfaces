@@ -3,10 +3,12 @@ from tkinter import filedialog, messagebox, ttk
 from Validacion import Validacion
 
 class LoadApp:
-    def __init__(self, root):
+    def __init__(self, root, on_save_callback):
         self.root = root
         self.root.title("Ingreso de datos de interface")
         self.root.geometry("400x400")  # Tamaño predefinido de la ventana
+        
+        self.on_save_callback = on_save_callback
         
         # Evitar que la ventana se pueda maximizar
         root.resizable(False, False)
@@ -127,7 +129,7 @@ class LoadApp:
                 coef_mantenimiento = float(coef_mantenimiento)
 
                 # Guardar todos los datos del formulario en un diccionario de propiedades (luego de ser validados por la clase Validación)
-                self.propiedades = {
+                propiedades = {
                     "tipo_factor":tipo_factor,
                     "componente":componente,
                     "nombre_factor":nombre_factor,
@@ -144,7 +146,10 @@ class LoadApp:
                 # Mostrar mensaje de éxito
                 messagebox.showinfo("Éxito", "Factor guardado exitosamente.")
                 self.root.destroy()
-                # Retornar el factor creado
+                
+                # Notificar al callback
+                if self.on_save_callback:
+                    self.on_save_callback(propiedades)
 
         except ValueError as e:
             print(f"Error de validación: {e}")
