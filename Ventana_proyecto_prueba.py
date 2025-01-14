@@ -7,17 +7,17 @@ from shapely.geometry import Polygon, Point, LineString
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 import ShapeApp as vf
 
-class CustomInterface(tk.Tk):
-    def __init__(self):
-        super().__init__()
-        self.title("Interfaz Gráfica Personalizada")
-        self.geometry("1520x1020")
-        self.configure(bg="#d9d9d9")
+class CustomInterface():
+    def __init__(self, root):
+        self.root = root
+        self.root.title("Interfaz Gráfica Personalizada")
+        self.root.geometry("1520x1020")
+        self.root.configure(bg="#d9d9d9")
         
         # Configuración de Widgets
         self.create_menus()
         self.create_panels()
-        self.create_canvas_with_scrollbar()
+        self.create_canvas()
         self.create_factor_modification_panel()
         
         # Cargar imágenes
@@ -32,7 +32,7 @@ class CustomInterface(tk.Tk):
         self.border_color = "black"  # Color de borde por defecto
         
         
-        self.resizable(False, False)
+        self.root.resizable(False, False)
         
         # Establecer el logo
         self.set_window_logo("logo_interfases.ico")  # Cambia esto a la ruta de tu imagen
@@ -40,24 +40,24 @@ class CustomInterface(tk.Tk):
     
     def create_menus(self):
         # Menú Archivo
-        self.label_file = tk.Label(self, bg="#d9d9d9")
+        self.label_file = tk.Label(self.root, bg="#d9d9d9")
         self.label_file.place(x=20, y=10)
         
-        title_label = tk.Label(self, text="Archivo", bg="#d9d9d9", fg="#094293", font=("Arial", 10, "bold"))
+        title_label = tk.Label(self.root, text="Archivo", bg="#d9d9d9", fg="#094293", font=("Arial", 10, "bold"))
         title_label.place(x=20, y=10) 
         
-        self.file_menu = ttk.Combobox(self, values=["Nuevo", "Abrir", "Editar", "Guardar", "Borrar"])
+        self.file_menu = ttk.Combobox(self.root, values=["Nuevo", "Abrir", "Editar", "Guardar", "Borrar"])
         self.file_menu.set("Seleccione una opción")
         self.file_menu.place(x=20, y=30, width=200)
 
         # Menú Seleccione un barrio
-        self.label_bar = tk.Label(self, bg="#d9d9d9")
+        self.label_bar = tk.Label(self.root, bg="#d9d9d9")
         self.label_bar.place(x=330, y=10)
         
-        title_label = tk.Label(self, text="Seleccione un barrio", bg="#d9d9d9", fg="#094293", font=("Arial", 10, "bold"))
+        title_label = tk.Label(self.root, text="Seleccione un barrio", bg="#d9d9d9", fg="#094293", font=("Arial", 10, "bold"))
         title_label.place(x=330, y=10) 
         
-        self.bar_menu = ttk.Combobox(self, values=[
+        self.bar_menu = ttk.Combobox(self.root, values=[
             "  Fomento 9 de Julio", "  Mayoráz", "  Gral. Alvear", 
             "  Marcial Candioti", "  Sargento Cabral", "  Mariano comas", 
             "  Santa Rosa de Lima", "  Coronel Dorrego", "  Las delicias", "  Schneider"])
@@ -68,7 +68,7 @@ class CustomInterface(tk.Tk):
         # Panel lateral izquierdo
   
         
-        title_label = tk.Label(self, text="Seleccione un factor\npara ver sus interfaces", bg="#d9d9d9", fg="#094293", font=("Arial", 10, "bold"))
+        title_label = tk.Label(self.root, text="Seleccione un factor\npara ver sus interfaces", bg="#d9d9d9", fg="#094293", font=("Arial", 10, "bold"))
         title_label.place(x=20, y=80) 
         
         # Factores con Encabezados no seleccionables
@@ -85,7 +85,7 @@ class CustomInterface(tk.Tk):
             "Compuestos", "  30 - CONFORT AMBIENTAL", "  31 - ACCESIBILIDAD", "  32 - VALOR DEL SUELO",
         ]
         
-        self.factor_menu = ttk.Combobox(self, state="readonly")
+        self.factor_menu = ttk.Combobox(self.root, state="readonly")
         self.factor_menu['values'] = factors
         self.factor_menu.set("Seleccione un factor")
         self.factor_menu.place(x=20, y=120, width=200)
@@ -94,23 +94,23 @@ class CustomInterface(tk.Tk):
         self.factor_menu.bind("<<ComboboxSelected>>", self.prevent_category_selection)
         
         # Botón de carga de proyecto
-        self.load_project_btn = tk.Button(self, text="Cargar Proyecto", bg="#e6e6e6", command=self.load_project)
+        self.load_project_btn = tk.Button(self.root, text="Cargar Proyecto", bg="#e6e6e6", command=self.load_project)
         self.load_project_btn.place(x=20, y=160, width=95)
         
         # Botón de carga de imagen
-        self.load_image_btn = tk.Button(self, text="Cambiar imagen", bg="#e6e6e6", command=lambda: self.change_image(self.canvas, self.canvas_frame, self.file_path))
+        self.load_image_btn = tk.Button(self.root, text="Cambiar imagen", bg="#e6e6e6", command=lambda: self.change_image(self.canvas, self.canvas_frame, self.file_path))
         self.load_image_btn.place(x=20, y=190, width=95)
         
         # Botón Delete
-        self.delete_btn = tk.Button(self, text="Delete", bg="#e6e6e6", command=self.delete_action)
+        self.delete_btn = tk.Button(self.root, text="Delete", bg="#e6e6e6", command=self.delete_action)
         self.delete_btn.place(x=140, y=160, width=80)
         
         # Panel derecho
-        self.panel_right = tk.LabelFrame(self, bg="#d9d9d9")
+        self.panel_right = tk.LabelFrame(self.root, bg="#d9d9d9")
         self.panel_right.place(x=1260, y=80, width=230, height=350)
         
         # Agregar un Label encima con el texto del título y color personalizado
-        title_label = tk.Label(self, text="NIVEL INTELIGENCIA AMBIENTAL", bg="#d9d9d9", fg="#094293", font=("Arial", 10, "bold"))
+        title_label = tk.Label(self.root, text="NIVEL INTELIGENCIA AMBIENTAL", bg="#d9d9d9", fg="#094293", font=("Arial", 10, "bold"))
         title_label.place(x=1267, y=55)  # Ajustar posición para que quede como título
         
         
@@ -122,46 +122,44 @@ class CustomInterface(tk.Tk):
             img = Image.open(image_path)
             img = img.resize((200, 40))  # Ajusta el tamaño según tus necesidades
             self.img_tk = ImageTk.PhotoImage(img)  # Mantén una referencia para evitar que se elimine la imagen
-            self.image_label = tk.Label(self, image=self.img_tk, bg="#d9d9d9")
+            self.image_label = tk.Label(self.root, image=self.img_tk, bg="#d9d9d9")
             self.image_label.place(x=1275, y=0)  # Ajusta las coordenadas según la posición deseada
         except Exception as e:
             print(f"Error al cargar la imagen: {e}")
-            
-            
-            
+        
             
         # Panel derecho (medio)
-        self.panel_right = tk.LabelFrame(self, bg="#d9d9d9")
+        self.panel_right = tk.LabelFrame(self.root, bg="#d9d9d9")
         self.panel_right.place(x=1260, y=400, width=230, height=310)
         self.factor_combination_panel()
         
         # Panel derecho (abajo)
-        self.panel_right = tk.LabelFrame(self, bg="#d9d9d9")
+        self.panel_right = tk.LabelFrame(self.root, bg="#d9d9d9")
         self.panel_right.place(x=1260, y=700, width=230, height=250)
         
         # Agregar un Label encima con el texto del título y color personalizado
-        title_label = tk.Label(self, text="PANEL DE FILTRO DE DATOS", bg="#d9d9d9", fg="#094293", font=("Arial", 10, "bold"))
+        title_label = tk.Label(self.root, text="PANEL DE FILTRO DE DATOS", bg="#d9d9d9", fg="#094293", font=("Arial", 10, "bold"))
         title_label.place(x=1267, y=710)  # Ajustar posición para que quede como título
         
-        title_label = tk.Label(self, text="SEGÚN NIVEL INTELIGENCIA", bg="#d9d9d9", fg="#094293", font=("Arial", 10, "bold"))
+        title_label = tk.Label(self.root, text="SEGÚN NIVEL INTELIGENCIA", bg="#d9d9d9", fg="#094293", font=("Arial", 10, "bold"))
         title_label.place(x=1268, y=740)  # Ajustar posición para que quede como título
         
-        title_label = tk.Label(self, text="(Seleccione el nivel deseado)", bg="#d9d9d9", fg="#094293", font=("Arial", 10, "bold"))
+        title_label = tk.Label(self.root, text="(Seleccione el nivel deseado)", bg="#d9d9d9", fg="#094293", font=("Arial", 10, "bold"))
         title_label.place(x=1267, y=760)  # Ajustar posición para que quede como título
     
         self.filter_data_panel()
         
-        title_label = tk.Label(self, text="SEGÚN NIVEL DE SUPERPOSICIÓN", bg="#d9d9d9", fg="#094293", font=("Arial", 10, "bold"))
+        title_label = tk.Label(self.root, text="SEGÚN NIVEL DE SUPERPOSICIÓN", bg="#d9d9d9", fg="#094293", font=("Arial", 10, "bold"))
         title_label.place(x=1262, y=850)  # Ajustar posición para que quede como título
         
-        title_label = tk.Label(self, text="(Ingrese un número > 1 < o = a 32)", bg="#d9d9d9", fg="#094293", font=("Arial", 10, "bold"))
+        title_label = tk.Label(self.root, text="(Ingrese un número > 1 < o = a 32)", bg="#d9d9d9", fg="#094293", font=("Arial", 10, "bold"))
         title_label.place(x=1262, y=870)  # Ajustar posición para que quede como título
         
         
-        self.mc_entry = tk.Entry(self)
+        self.mc_entry = tk.Entry(self.root)
         self.mc_entry.place(x=1300, y=900, width=45)
-        tk.Button(self, text="OK", command=self.ok_action).place(x=1355, y=900, width=45, height=22)
-        tk.Button(self, text="Cancel", command=self.cancel_action).place(x=1410, y=900, width=45, height=22)
+        tk.Button(self.root, text="OK", command=self.ok_action).place(x=1355, y=900, width=45, height=22)
+        tk.Button(self.root, text="Cancel", command=self.cancel_action).place(x=1410, y=900, width=45, height=22)
         
     def prevent_category_selection(self, event):
         """Evita que las categorías (no seleccionables) sean seleccionadas."""
@@ -172,9 +170,9 @@ class CustomInterface(tk.Tk):
             self.factor_menu.set("Seleccione un factor")
     
     
-    def create_canvas_with_scrollbar(self):
+    def create_canvas(self):
         # Canvas con Scrollbar
-        self.canvas_frame = tk.Frame(self, bg="white", bd=2, relief="groove")
+        self.canvas_frame = tk.Frame(self.root, bg="white", bd=2, relief="groove")
         self.canvas_frame.place(x=330, y=80, width=900, height=900)
         
         self.canvas = tk.Canvas(self.canvas_frame, bg="white") #ESTO PONERLO ARRIBA PARA QUE HACER SCROLL DE 900x900 pero aparece de 800x700
@@ -190,11 +188,11 @@ class CustomInterface(tk.Tk):
     
     def create_factor_modification_panel(self):
         # Panel inferior
-        panel = tk.LabelFrame(self, bg="#d9d9d9")  # Sin texto en el LabelFrame
+        panel = tk.LabelFrame(self.root, bg="#d9d9d9")  # Sin texto en el LabelFrame
         panel.place(x=20, y=450, width=280, height=530)
         
         # Agregar un Label encima con el texto del título y color personalizado
-        title_label = tk.Label(self, text="PANEL DE MODIFICACIÓN DE VALORES", bg="#d9d9d9", fg="#094293", font=("Arial", 10, "bold"))
+        title_label = tk.Label(self.root, text="PANEL DE MODIFICACIÓN DE VALORES", bg="#d9d9d9", fg="#094293", font=("Arial", 10, "bold"))
         title_label.place(x=30, y=440)  # Ajustar posición para que quede como título
         
         tk.Label(panel, text="MC:", bg="#d9d9d9").place(x=10, y=30)
@@ -279,8 +277,11 @@ class CustomInterface(tk.Tk):
     def ok_action(self):
         messagebox.showinfo("Acción", "Botón OK presionado")
     
+
     def cancel_action(self):
         messagebox.showinfo("Acción", "Botón Cancel presionado")
+    
+    
     def delete_action(self):
         self.canvas.delete("all")
         self.file_path = None
@@ -307,6 +308,7 @@ class CustomInterface(tk.Tk):
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #///////////////////////////////////////////////////////   BORDES DE COLOR   /////////////////////////////////////////////////////////////////////////
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////        
+    
     def apply_border_color_to_selected_segments(self):
         vf.ShapeApp.apply_border_color_to_selected_segments(self)
         
@@ -334,7 +336,7 @@ class CustomInterface(tk.Tk):
     def set_window_logo(self, logo_path):
         try:
             if logo_path.endswith(".ico"):
-                self.iconbitmap(logo_path)  # Para archivos .ico
+                self.root.iconbitmap(logo_path)  # Para archivos .ico
             else:
                 # Para otros formatos como .jpg o .png
                 logo_image = Image.open(logo_path)
@@ -342,6 +344,8 @@ class CustomInterface(tk.Tk):
                 self.tk.call('wm', 'iconphoto', self._w, logo_photo)
         except Exception as e:
             messagebox.showerror("Error al cargar el logo", f"No se pudo cargar el logo: {e}")
+
+
 
     def create_bar_chart(self, panel):
         """Create a bar chart for the right panel."""
@@ -354,7 +358,9 @@ class CustomInterface(tk.Tk):
         canvas = FigureCanvasTkAgg(fig, master=panel)
         canvas.draw()
         canvas.get_tk_widget().pack(fill=tk.BOTH, expand=False)
-        
+    
+
+
     def factor_combination_panel(self):
         # Panel de combinación de factores
         label = tk.Label(self.panel_right, text="PANEL DE COMBINACION DE FACTORES\n(Selecciona mas de un factor)", bg="lightgray")
@@ -402,5 +408,6 @@ class CustomInterface(tk.Tk):
                     button_count += 1
 
 if __name__ == "__main__":
-    app = CustomInterface()
-    app.mainloop()
+    root = tk.Tk()
+    app = CustomInterface(root)
+    root.mainloop()
