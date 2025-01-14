@@ -3,17 +3,13 @@ from shapely.geometry import Polygon, LineString
 
 
 class Shape():
-    def __init__(self, segments, properties, type="freehand"):
+    def __init__(self, segments, properties, shape_polygon : Polygon, type="freehand"):
         self.segments = segments
-        self.coords = []
+        self.coords = list(shape_polygon.exterior.coords)
         self.type = type
-          # Propiedades
+        self.polygon = shape_polygon
+        # Propiedades
         self.properties = properties
-        self.get_coords()
-        
-    
-    
-
         self.avg = sum(self.properties.values()) / len(self.properties)
         
         
