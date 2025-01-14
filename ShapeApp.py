@@ -278,8 +278,8 @@ class ShapeApp:
 
         new_frame = tk.Toplevel(self.root)  # Toplevel crea una ventana secundaria
         new_frame.attributes("-topmost", True)
-        load_frame.LoadApp(new_frame)
-
+        self.properties = load_frame.LoadApp(new_frame)
+        print(self.properties)
         self.draw_mode = True
         # Aquí podemos agregar un pequeño retraso o mover el foco explícitamente
         self.canvas.focus_set()  # Esto debería asegurarse de que el foco se mueve al canvas.

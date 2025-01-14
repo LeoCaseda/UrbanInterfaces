@@ -115,7 +115,7 @@ class LoadApp:
 
             # Validar los campos utilizando la clase Validacion
             if validacion.validar_campos(nombre_factor, diversidad, masa_critica, orden, calidad, coef_crecimiento, coef_mantenimiento):
-                # Convertir los valores a float si la validación fue exitosa
+                # Convertir los valores a los tipos correctos si la validación fue exitosa
                 nombre_factor = str(nombre_factor)
                 diversidad = float(diversidad)
                 masa_critica = float(masa_critica)
@@ -124,16 +124,32 @@ class LoadApp:
                 coef_crecimiento = float(coef_crecimiento)
                 coef_mantenimiento = float(coef_mantenimiento)
 
+                # Guardar todos los datos del formulario en un diccionario de propiedades (luego de ser validados por la clase Validación)
+                propiedades = {
+                    "tipo_factor":tipo_factor,
+                    "componente":componente,
+                    "nombre_factor":nombre_factor,
+                    "diversidad":diversidad,
+                    "masa_critica":masa_critica,
+                    "orden":orden,
+                    "calidad":calidad,
+                    "coef_crecimiento":coef_crecimiento,
+                    "coef_mantenimiento":coef_mantenimiento,
+                    "tipo_permeabilidad":tipo_permeabilidad,
+                    "tipo_rol":tipo_rol
+                }
+
                 # Mostrar mensaje de éxito
                 messagebox.showinfo("Éxito", "Factor guardado exitosamente.")
-                # Cerrar la ventana
                 self.root.destroy()
-        
-                #factor = Factor(factor_name, diversidad, masa_critica, orden, calidad, Permeabilidad(self.tipo_permeabilidad_var.get(), 1), coef_crecimiento, coef_mantenimiento, Rol(self.tipo_rol_var.get(), "Descripción"))
+                # Retornar el factor creado
+                return propiedades
 
         except ValueError as e:
             print(f"Error de validación: {e}")
             messagebox.showerror("Error", str(e))
+            return None
+
         
 
 
