@@ -230,66 +230,83 @@ class ShapeApp:
         
             
               
-    def on_enter(self,event):
-        self.canvas.focus_set() 
+    def on_enter(self, event):
+        self.canvas.focus_set()
         if self.current_mode.get() == "Polyline" and len(self.current_shape) > 2:
             # Dibujar la línea cerrada
             self.canvas.create_line(
-                self.current_shape[-1], 
-                self.current_shape[0], 
-                fill=self.border_color.get(), 
-                width=2, 
-                capstyle=tk.ROUND, #Extremos redondeados
-                joinstyle=tk.ROUND #Uniones redondeadas
+                self.current_shape[-1],
+                self.current_shape[0],
+                fill=self.border_color.get(),
+                width=2,
+                capstyle=tk.ROUND,  # Extremos redondeados
+                joinstyle=tk.ROUND  # Uniones redondeadas
             )
-            
-            #Creo el segmento correspondiente con los puntos y el color
-            self.segments.append({"segment": (self.current_shape[-1], self.current_shape[0]), "color": self.border_color.get(),"value": self.border_value.get()})
+
+            # Crear el segmento correspondiente con los puntos y el color
+            self.segments.append({
+                "segment": (self.current_shape[-1], self.current_shape[0]),
+                "color": self.border_color.get(),
+                "value": self.border_value.get()
+            })
 
             # Crear el polígono cerrando la polilínea
             polyline_polygon = Polygon(self.current_shape)
+            print("Polyline creada:", self.current_shape)
+
+        # Definir el callback para manejar los datos guardados
+        def handle_save(propiedades):
+
 
             # Propiedades del polígono
-            shape_properties = {
-                "diversidad": random.randint(1, 10),
-                "masa_critica": random.randint(1, 10),
-                "orden": random.randint(1, 10),
-            }
-            shape_avg = (shape_properties["diversidad"] + shape_properties["masa_critica"] + shape_properties["orden"]) / 3
+            shape_properties = propiedades
+            shape_avg = (shape_properties["diversidad"] + 
+                        shape_properties["masa_critica"] + 
+                        shape_properties["orden"]) / 3
 
-            # Guardar la polilínea con sus propiedades
-            self.shapes.append({
-                "type": "polyline",  # Identifica que es una polilínea
-                "coords": self.current_shape,
-                "segments": self.segments,
-                "polygon": polyline_polygon,
-                "avg": shape_avg,
-                "properties": shape_properties,
-            })
-            
+            if self.current_mode.get() == "Polyline" and len(self.current_shape) > 2:
+                # Guardar la polilínea con sus propiedades
+                self.shapes.append({
+                    "type": "Polyline",
+                    "coords": self.current_shape,
+                    "segments": self.segments,
+                    "polygon": polyline_polygon,
+                    "avg": shape_avg,
+                    "properties": shape_properties,
+                })
+            elif self.current_mode.get() == "Pencil" and len(self.current_shape) > 2:
+                shape_polygon = Polygon(self.current_shape)
+                # Guardar el dibujo a mano alzada con sus propiedades
+                self.shapes.append({
+                    "type": "Freehand",
+                    "coords": self.current_shape,
+                    "segments": self.segments,
+                    "polygon": shape_polygon,
+                    "avg": shape_avg,
+                    "properties": shape_properties,
+                })
+        
             self.check_intersections(self.canvas)
-            
+            # Limpiar la forma actual
+            self.current_shape = []
+            self.segments = []
+
+            self.draw_mode = True
+            self.canvas.focus_set()  # Mover el foco al canvas
+
             # Limpiar la forma actual después de crear la polilínea
             if self.temp_line:
                 self.canvas.delete(self.temp_line)  # Eliminar la línea punteada
 
-
-        self.current_shape = []
-        self.segments = []
-
-        new_frame = tk.Toplevel(self.root)  # Toplevel crea una ventana secundaria
+        # Crear una nueva ventana secundaria
+        new_frame = tk.Toplevel(self.root)
         new_frame.attributes("-topmost", True)
 
-        # Definir el callback para manejar los datos guardados
-        def handle_save(propiedades):
-            print("Datos recibidos desde LoadApp:", propiedades)
         # Crear instancia de LoadApp con callback
         LoadApp(new_frame, on_save_callback=handle_save)
-        # Aca se puede manejar los datos guardados
 
-        self.draw_mode = True
-        # Aca se puede agregar un pequeño retraso o mover el foco explícitamente
-        self.canvas.focus_set()  # Esto debería asegurarse de que el foco se mueve al canvas.
+    
+
 
 
     def end_drawing(self, event):   
@@ -304,23 +321,6 @@ class ShapeApp:
                 self.current_shape.append(self.current_shape[0])
                 self.segments.append({"segment": (self.current_shape[-2], self.current_shape[-1]), "color": self.border_color.get(), "value": self.border_value.get()})
                 self.canvas.create_polygon(self.current_shape, outline=self.border_color.get(), fill = "", width=2)
-
-
-                shape_properties = {
-                    "diversidad": random.randint(1, 10),
-                    "masa_critica": random.randint(1, 10),
-                    "orden": random.randint(1, 10),
-                }
-                shape_avg = (shape_properties["diversidad"] + shape_properties["masa_critica"] + shape_properties["orden"]) / 3
-                self.shapes.append({
-                    "type": "freehand",
-                    "coords": self.current_shape,
-                    "segments": self.segments,
-                    "polygon": shape_polygon,
-                    "avg": shape_avg,
-                    "properties": shape_properties,
-                })
-                
                 
                 self.check_intersections(self.canvas)
                 

@@ -71,7 +71,7 @@ def delete_image(self, canvas):
         self.file_path = None
     canvas.delete("all")
     if self.shapes:
-        self.redraw_shapes(canvas)
+        redraw_shapes(self)
         self.check_intersections(canvas)   
         #self.comprobar_delete_image = True # 
 
@@ -80,5 +80,5 @@ def delete_image(self, canvas):
 #Por si se necesita mas adelante esto recarga todo el lienzo      
 def recargar_lienzo(self, canvas):
     if self.shapes:
-        redraw_shapes(canvas)
+        redraw_shapes(self)
         self.check_intersections(canvas)
