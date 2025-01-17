@@ -279,10 +279,9 @@ class ShapeApp:
         new_frame = tk.Toplevel(self.root)  # Toplevel crea una ventana secundaria
         new_frame.attributes("-topmost", True)
 
-          # Definir el callback para manejar los datos guardados
+        # Definir el callback para manejar los datos guardados
         def handle_save(propiedades):
             print("Datos recibidos desde LoadApp:", propiedades)
-            
         # Crear instancia de LoadApp con callback
         LoadApp(new_frame, on_save_callback=handle_save)
         # Aquí puedes manejar los datos guardados

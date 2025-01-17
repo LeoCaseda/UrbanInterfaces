@@ -13,7 +13,8 @@ class Shape():
         self.avg = sum(self.properties.values()) / len(self.properties)
         
         
-      
+    #Este método se encarga de obtener todas las coordenadas de los segmentos. Luego, elige coordenadas estratégicas para volver a redibujar la shape 
+    # y convierte la lista de coordenadas de [[x1, y1],[x2, y2]] a [x1, y1, x2, y2]
     def get_coords(self):
         for segment in self.segments:
             coord1, coord2 = segment["segment"]
