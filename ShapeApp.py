@@ -8,6 +8,7 @@ from shapely.geometry import Polygon, Point, LineString
 import random
 from tkinter import filedialog
 from itertools import combinations
+import Utils
 
 
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -61,7 +62,7 @@ class ShapeApp:
         self.create_buttons()
 
         # Cargar imagen
-        self.load_image(self.canvas, self.canvas_frame, self.file_path)
+        Utils.load_image(self)
 
         # Enlazar eventos del lienzo
         self.canvas.focus_force()
@@ -76,7 +77,7 @@ class ShapeApp:
         button_width = 15  # Ancho estándar para todos los botones
 
         # Crear los botones con un ancho fijo y organizarlos en el menu_frame
-        tk.Button(self.menu_frame, text="Retroceder", command=self.undo_last_shape, width=button_width).pack(pady=5)
+        tk.Button(self.menu_frame, text="Retroceder", command=lambda: Utils.undo_last_shape(self), width=button_width).pack(pady=5)
         
         # Frame para el valor del borde
         border_frame = tk.Frame(self.menu_frame)
@@ -127,8 +128,8 @@ class ShapeApp:
         # Menú Archivo
         file_menu = tk.Menu(menu, tearoff=0)
         menu.add_cascade(label="Archivo", menu=file_menu)
-        file_menu.add_command(label="Nueva Imagen", command=lambda: self.load_image(self.canvas, self.canvas_frame, self.file_path))
-        file_menu.add_command(label="Borrar Imagen", command=lambda: self.delete_image(self.canvas))
+        file_menu.add_command(label="Nueva Imagen", command=lambda: Utils.load_image(self))
+        file_menu.add_command(label="Borrar Imagen", command=lambda: Utils.delete_image(self, self.canvas))
         file_menu.add_command(label="Abrir Proyecto", command=lambda: self.load_project())
         file_menu.add_command(label="Guardar Proyecto", command=lambda: self.store_figure(self.shapes))
 
@@ -284,10 +285,10 @@ class ShapeApp:
             print("Datos recibidos desde LoadApp:", propiedades)
         # Crear instancia de LoadApp con callback
         LoadApp(new_frame, on_save_callback=handle_save)
-        # Aquí puedes manejar los datos guardados
+        # Aca se puede manejar los datos guardados
 
         self.draw_mode = True
-        # Aquí podemos agregar un pequeño retraso o mover el foco explícitamente
+        # Aca se puede agregar un pequeño retraso o mover el foco explícitamente
         self.canvas.focus_set()  # Esto debería asegurarse de que el foco se mueve al canvas.
 
 
@@ -325,7 +326,7 @@ class ShapeApp:
                 
                 if not shape_polygon.is_valid:
                     messagebox.showwarning("Polígono Inválido", "El polígono dibujado es inválido. Por favor, dibuje nuevamente.")
-                    self.undo_last_shape()
+                    Utils.undo_last_shape(self)
                     self.draw_mode = True
       
 
@@ -478,7 +479,7 @@ class ShapeApp:
 
     def load_project(self):
         self.delete_all_canvas()
-        self.load_image(self.canvas, self.canvas_frame, self.file_path)
+        Utils.load_image(self)
         with open(self.filename, 'r') as file:
             data = json.load(file)
             
@@ -563,88 +564,11 @@ class ShapeApp:
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #///////////////////////////////////////////////////////   BORRADO Y REDIBUJADO   ////////////////////////////////////////////////////////////////////
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-        
-    def undo_last_shape(self):
-        self.current_shape = []
-        self.segments = []
-        if self.shapes : self.shapes.pop()
-        self.canvas.delete("all")
-        self.load_image(self.canvas, self.canvas_frame, self.file_path)
-        self.redraw_shapes(self.canvas)
-        self.check_intersections(self.canvas)
-        self.draw_mode = True
-
-
-    def redraw_shapes(self, canvas):
-        for shape in self.shapes:
-            segments = shape["segments"]
-            for segment in segments:
-                canvas.create_line(
-                    segment["segment"][0],
-                    segment["segment"][1],
-                    fill=segment["color"], width=2,
-                    capstyle=tk.ROUND, #Extremos redondeados
-                    joinstyle=tk.ROUND #Uniones redondeadas
-                )
-
-        
-      
     #Por si se necesita mas adelante esto recarga todo el lienzo      
     def recargar_lienzo(self, canvas):
         if self.shapes:
-            self.redraw_shapes(canvas)
+            Utils.redraw_shapes(self)
             self.check_intersections(canvas)
-
-
-
-#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-#///////////////////////////////////////////////////////   CARGAR IMAGEN   ///////////////////////////////////////////////////////////////////////////
-#///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////// 
-      
-    def load_image(self, canvas, canvas_frame, file_path):
-        if file_path is None:
-            # Pedir al usuario que seleccione un archivo
-            self.file_path = filedialog.askopenfilename()
-            file_path = self.file_path  # Actualizar file_path para usarlo localmente
-        
-        if file_path:  # Asegurarse de que se seleccionó un archivo
-            # Cargar la imagen
-            self.image = Image.open(file_path)
-            # Eliminar la imagen anterior en el canvas si existe
-            if hasattr(self, 'canvas_image_id'):
-                canvas.delete(self.canvas_image_id)
-            # Convertir la imagen a un formato compatible con Tkinter
-            self.canvas_image = ImageTk.PhotoImage(self.image)
-            self.canvas_image_id = canvas.create_image(0, 0, anchor=tk.NW, image=self.canvas_image)
-            # Ajustar la región de desplazamiento del canvas para coincidir con el tamaño de la imagen
-            canvas.config(scrollregion=(0, 0, self.image.width, self.image.height))
-            # Asegurar que el canvas tenga el tamaño de la imagen
-            canvas.config(width=self.image.width, height=self.image.height)
-            # Ajustar las barras de desplazamiento para manejar imágenes más grandes que el canvas
-            canvas_frame.config(width=min(self.image.width, 900), height=min(self.image.height, 900))
-            # Permitir dibujar sobre la imagen
-            self.draw = ImageDraw.Draw(self.image)
-
-            # Recargar el lienzo después de cargar la imagen
-            self.recargar_lienzo(canvas)
-            
-    def change_image(self, canvas, canvas_frame, file_path):
-        file_path = None
-        self.file_path = file_path
-        self.load_image(canvas, canvas_frame, file_path)
-
-
- 
-        
-    def delete_image(self, canvas):
-        if self.file_path: 
-            self.file_path = None
-        canvas.delete("all")
-        if self.shapes:
-            self.redraw_shapes(canvas)
-            self.check_intersections(self.canvas)   
-            #self.comprobar_delete_image = True # 
-
 
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #////////////////////////////////////////////////////////////////   MAIN   ///////////////////////////////////////////////////////////////////////////
