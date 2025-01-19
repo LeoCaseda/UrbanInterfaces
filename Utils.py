@@ -5,23 +5,11 @@ from PIL import Image, ImageDraw, ImageTk
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #///////////////////////////////////////////////////////   BORRADO Y REDIBUJADO   ////////////////////////////////////////////////////////////////////
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-        
-def undo_last_shape(self):
-    self.current_shape = []
-    self.segments = []
-    if self.shapes : self.shapes.pop()
-    self.canvas.delete("all")
-    load_image(self)
-    redraw_shapes(self)
-    self.check_intersections(self.canvas)
-    self.draw_mode = True
-
-
-def redraw_shapes(self):
-    for shape in self.shapes:
+def redraw_shapes(shapes, canvas):
+    for shape in shapes:
         segments = shape["segments"]
         for segment in segments:
-            self.canvas.create_line(
+            canvas.create_line(
                 segment["segment"][0],
                 segment["segment"][1],
                 fill=segment["color"], width=2,
@@ -32,53 +20,81 @@ def redraw_shapes(self):
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #///////////////////////////////////////////////////////   CARGAR IMAGEN   ///////////////////////////////////////////////////////////////////////////
 #///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////// 
-      
-def load_image(self):
-    if self.file_path is None:
-        # Pedir al usuario que seleccione un archivo
-        self.file_path = filedialog.askopenfilename()
+def load_image(canvas, canvas_frame, file_path=None):
+    """
+    Carga una imagen desde el path especificado y la coloca en el lienzo.
     
-    if self.file_path:  # Asegurarse de que se seleccionó un archivo
-        # Cargar la imagen
-        self.image = Image.open(self.file_path)
-        # Eliminar la imagen anterior en el canvas si existe
-        if hasattr(self, 'canvas_image_id'):
-            self.canvas.delete(self.canvas_image_id)
+    param canvas: Lienzo de tipo Tkinter.Canvas donde se colocará la imagen.
+    param file_path: Ruta del archivo de imagen.
+    return: Una referencia al objeto PhotoImage necesario para mantener la imagen en el lienzo por el garbage collector.
+    """
+    if not file_path:
+        file_path = filedialog.askopenfilename(
+        title="Seleccionar imagen",
+        filetypes=[("Archivos de imagen", "*.png;*.jpg;*.jpeg;*.bmp;*.gif")]
+        )
+    
+    try:
+        # Cargar la imagen utilizando Pillow
+        image = Image.open(file_path)
         # Convertir la imagen a un formato compatible con Tkinter
-        self.canvas_image = ImageTk.PhotoImage(self.image)
-        self.canvas_image_id = self.canvas.create_image(0, 0, anchor=tk.NW, image=self.canvas_image)
+        image_tk = ImageTk.PhotoImage(image)
+        # Dibujar la imagen en el lienzo
+        canvas.create_image(0, 0, anchor=tk.NW, image=image_tk, tags="image_tag")
         # Ajustar la región de desplazamiento del canvas para coincidir con el tamaño de la imagen
-        self.canvas.config(scrollregion=(0, 0, self.image.width, self.image.height))
-        # Asegurar que el canvas tenga el tamaño de la imagen
-        self.canvas.config(width=self.image.width, height=self.image.height)
+        canvas.config(scrollregion=(0, 0, image.width, image.height))
+        # Ajustar el tamaño del lienzo al de la imagen
+        canvas.config(width=image.width, height=image.height)
         # Ajustar las barras de desplazamiento para manejar imágenes más grandes que el canvas
-        self.canvas_frame.config(width=min(self.image.width, 900), height=min(self.image.height, 900))
-        # Permitir dibujar sobre la imagen
-        self.draw = ImageDraw.Draw(self.image)
+        canvas_frame.config(width=min(image.width, 900), height=min(image.height, 900))
+        # Retornar la referencia de la imagen para evitar que sea recolectada por el garbage collector
+        return image_tk, file_path
+    except Exception as e:
+        raise ValueError(f"Error al cargar la imagen: {e}")
 
-        # Recargar el lienzo después de cargar la imagen
-        self.recargar_lienzo(self.canvas)
+
+
         
-def change_image(self):
-    self.file_path = None
-    self.load_image(self)
+def change_image(canvas, canvas_frame, file_path):
+    file_path = None
+    return load_image(canvas, canvas_frame, file_path)
 
 
 
     
-def delete_image(self, canvas):
-    if self.file_path: 
-        self.file_path = None
-    canvas.delete("all")
-    if self.shapes:
-        redraw_shapes(self)
-        self.check_intersections(canvas)   
-        #self.comprobar_delete_image = True # 
+def delete_image(canvas, file_path):
+    if file_path: 
+        file_path = None
+    canvas.delete("image_tag")
 
-    
+
     
 #Por si se necesita mas adelante esto recarga todo el lienzo      
 def recargar_lienzo(self, canvas):
     if self.shapes:
         redraw_shapes(self)
         self.check_intersections(canvas)
+
+
+
+def subdivide_segments(segments, factor=10):
+    #Subdivide los segmentos en segmentos mas cortos para un suavizado temporal (porque no se guarda)
+    new_segments = []
+    for segment in segments:
+        (x1, y1), (x2, y2) = segment["segment"]
+        color = segment["color"]
+        value = segment["value"]
+        # Generar puntos subdivididos
+        for j in range(factor):
+            t = j / factor
+            new_x = x1 * (1 - t) + x2 * t
+            new_y = y1 * (1 - t) + y2 * t
+            new_x_next = x1 * (1 - (t + 1 / factor)) + x2 * (t + 1 / factor)
+            new_y_next = y1 * (1 - (t + 1 / factor)) + y2 * (t + 1 / factor)
+            # Añadir el subsegmento generado
+            new_segments.append({
+                "segment": ((new_x, new_y), (new_x_next, new_y_next)),
+                "color": color,
+                "value": value
+            })
+    return new_segments

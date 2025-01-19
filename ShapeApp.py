@@ -45,12 +45,14 @@ class ShapeApp:
         self.border_value = tk.StringVar(value="0")  # Variable para almacenar el valor del borde
         self.start_x, self.start_y = None, None
         self.current_shape = []  # Almacena temporalmente las coordenadas de las figuras que se están dibujando actualmente
-        self.current_line = []  # Almacena temporalmente las lineas de las figuras que se están dibujando actualmente
+        self.current_polygon = []  # Almacena temporalmente el poligon, ya sea polilinea o forma libre
         self.segments = [] #Lista para almecenar los segmentos y su color para componer a una figura
         self.shapes = []  # Lista para almacenar las formas dibujadas (coordenadas, polígonos y propiedades)
         self.intersections = []  # Lista para almacenar las intersecciones y las shapes que las generan
         self.temp_line = None  # Línea temporal
         self.file_path = None  # Ruta de la imagen cargada (si aplica)
+        self.canvas_image_id = None  # ID de la imagen en el canvas (si aplica)
+        self.images_ref = []  # Lista para almacenar referencias a objetos PhotoImage.
         self.filename = "Figures.json"  #Archivo json que almacena las figuras (El nombre lo designa el usuatio)
         self.draw_mode = True #Boolean para habilitar el dibujado de figuras
 
@@ -61,8 +63,7 @@ class ShapeApp:
         # Botones de acciones
         self.create_buttons()
 
-        # Cargar imagen
-        Utils.load_image(self)
+        self.handle_load_image()
 
         # Enlazar eventos del lienzo
         self.canvas.focus_force()
@@ -77,7 +78,7 @@ class ShapeApp:
         button_width = 15  # Ancho estándar para todos los botones
 
         # Crear los botones con un ancho fijo y organizarlos en el menu_frame
-        tk.Button(self.menu_frame, text="Retroceder", command=lambda: Utils.undo_last_shape(self), width=button_width).pack(pady=5)
+        tk.Button(self.menu_frame, text="Retroceder", command=lambda: self.undo_last_shape(), width=button_width).pack(pady=5)
         
         # Frame para el valor del borde
         border_frame = tk.Frame(self.menu_frame)
@@ -128,9 +129,9 @@ class ShapeApp:
         # Menú Archivo
         file_menu = tk.Menu(menu, tearoff=0)
         menu.add_cascade(label="Archivo", menu=file_menu)
-        file_menu.add_command(label="Nueva Imagen", command=lambda: Utils.load_image(self))
-        file_menu.add_command(label="Borrar Imagen", command=lambda: Utils.delete_image(self, self.canvas))
-        file_menu.add_command(label="Abrir Proyecto", command=lambda: self.load_project())
+        file_menu.add_command(label="Nueva Imagen", command=lambda: self.handle_load_image())
+        file_menu.add_command(label="Borrar Imagen", command=lambda: Utils.delete_image(self.canvas,self.file_path))
+        file_menu.add_command(label="Abrir Proyecto", command=lambda: self.load_project()) 
         file_menu.add_command(label="Guardar Proyecto", command=lambda: self.store_figure(self.shapes))
 
 
@@ -250,14 +251,12 @@ class ShapeApp:
                 "value": self.border_value.get()
             })
 
-            # Crear el polígono cerrando la polilínea
-            polyline_polygon = Polygon(self.current_shape)
-            print("Polyline creada:", self.current_shape)
+        # Crear el polígono cerrando la polilínea
+        self.current_polygon = Polygon(self.current_shape)
 
         # Definir el callback para manejar los datos guardados
         def handle_save(propiedades):
-
-
+            
             # Propiedades del polígono
             shape_properties = propiedades
             shape_avg = (shape_properties["diversidad"] + 
@@ -270,18 +269,17 @@ class ShapeApp:
                     "type": "Polyline",
                     "coords": self.current_shape,
                     "segments": self.segments,
-                    "polygon": polyline_polygon,
+                    "polygon": self.current_polygon,
                     "avg": shape_avg,
                     "properties": shape_properties,
                 })
             elif self.current_mode.get() == "Pencil" and len(self.current_shape) > 2:
-                shape_polygon = Polygon(self.current_shape)
                 # Guardar el dibujo a mano alzada con sus propiedades
                 self.shapes.append({
                     "type": "Freehand",
                     "coords": self.current_shape,
                     "segments": self.segments,
-                    "polygon": shape_polygon,
+                    "polygon": self.current_polygon,
                     "avg": shape_avg,
                     "properties": shape_properties,
                 })
@@ -315,7 +313,6 @@ class ShapeApp:
             self.draw_mode = False
             # Código que ya tienes para crear un polígono con puntos del lápiz
             if len(self.current_shape) > 2:
-                shape_polygon = Polygon(self.current_shape)
 
                 # Cerrar el polígono y dibujarlo
                 self.current_shape.append(self.current_shape[0])
@@ -324,9 +321,9 @@ class ShapeApp:
                 
                 self.check_intersections(self.canvas)
                 
-                if not shape_polygon.is_valid:
+                if not self.current_polygon.is_valid:
                     messagebox.showwarning("Polígono Inválido", "El polígono dibujado es inválido. Por favor, dibuje nuevamente.")
-                    Utils.undo_last_shape(self)
+                    self.undo_last_shape()
                     self.draw_mode = True
       
 
@@ -479,7 +476,7 @@ class ShapeApp:
 
     def load_project(self):
         self.delete_all_canvas()
-        Utils.load_image(self)
+        self.handle_load_image()
         with open(self.filename, 'r') as file:
             data = json.load(file)
             
@@ -530,27 +527,27 @@ class ShapeApp:
                 #self.canvas.create_polygon(coords, outline=color, fill="", width=2)
         self.check_intersections(self.canvas)
 
-    def subdivide_segments(self, segments, factor=10):
-        #Subdivide los segmentos en segmentos mas cortos para un suavizado temporal (porque no se guarda)
-        new_segments = []
-        for segment in segments:
-            (x1, y1), (x2, y2) = segment["segment"]
-            color = segment["color"]
-            value = segment["value"]
-            # Generar puntos subdivididos
-            for j in range(factor):
-                t = j / factor
-                new_x = x1 * (1 - t) + x2 * t
-                new_y = y1 * (1 - t) + y2 * t
-                new_x_next = x1 * (1 - (t + 1 / factor)) + x2 * (t + 1 / factor)
-                new_y_next = y1 * (1 - (t + 1 / factor)) + y2 * (t + 1 / factor)
-                # Añadir el subsegmento generado
-                new_segments.append({
-                    "segment": ((new_x, new_y), (new_x_next, new_y_next)),
-                    "color": color,
-                    "value": value
-                })
-        return new_segments
+        
+        
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#///////////////////////////////////////////////////////   BORRADO Y REDIBUJADO   ////////////////////////////////////////////////////////////////////
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+    def undo_last_shape(self):
+        self.current_shape = []
+        self.current_polygon = []
+        self.segments = []
+        if self.shapes : self.shapes.pop()
+        self.canvas.delete("all")
+        self.handle_load_image()
+        Utils.redraw_shapes(self.shapes,self.canvas)
+        self.check_intersections(self.canvas)
+        self.draw_mode = True
+
+
+    def handle_load_image(self):
+        image_tk, self.file_path = Utils.load_image(self.canvas, self.canvas_frame, self.file_path)
+        self.images_ref.append(image_tk)  # Guarda la referencia a la imagen
 
 
     def delete_all_canvas(self):
@@ -559,16 +556,6 @@ class ShapeApp:
         
         # Limpiar la lista de shapes
         self.shapes.clear()
-        
-        
-#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-#///////////////////////////////////////////////////////   BORRADO Y REDIBUJADO   ////////////////////////////////////////////////////////////////////
-#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-    #Por si se necesita mas adelante esto recarga todo el lienzo      
-    def recargar_lienzo(self, canvas):
-        if self.shapes:
-            Utils.redraw_shapes(self)
-            self.check_intersections(canvas)
 
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #////////////////////////////////////////////////////////////////   MAIN   ///////////////////////////////////////////////////////////////////////////
