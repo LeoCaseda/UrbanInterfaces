@@ -251,8 +251,8 @@ class ShapeApp:
                 "value": self.border_value.get()
             })
 
-        # Crear el polígono cerrando la polilínea
-        self.current_polygon = Polygon(self.current_shape)
+            # Crear el polígono cerrando la polilínea
+            self.current_polygon = Polygon(self.current_shape)
 
         # Definir el callback para manejar los datos guardados
         def handle_save(propiedades):
@@ -313,6 +313,8 @@ class ShapeApp:
             self.draw_mode = False
             # Código que ya tienes para crear un polígono con puntos del lápiz
             if len(self.current_shape) > 2:
+
+                self.current_polygon = Polygon(self.current_shape)
 
                 # Cerrar el polígono y dibujarlo
                 self.current_shape.append(self.current_shape[0])
