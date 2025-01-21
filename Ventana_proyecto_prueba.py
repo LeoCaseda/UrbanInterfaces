@@ -23,6 +23,8 @@ class CustomInterface():
         # Cargar imágenes
         self.canvas.bind("<Double-1>", lambda event: self.load_image(self.canvas, self.canvas_frame, self.file_path))
         
+        self.images_ref = []
+        
         self.file_path = None  # Ruta de la imagen cargada (si aplica)
         self.filename = "Figures.json"  #Archivo json que almacena las figuras (El nombre lo designa el usuatio)
         self.shapes = []  # Lista para almacenar las formas dibujadas (coordenadas, polígonos y propiedades)
@@ -98,7 +100,7 @@ class CustomInterface():
         self.load_project_btn.place(x=20, y=160, width=95)
         
         # Botón de carga de imagen
-        self.load_image_btn = tk.Button(self.root, text="Cambiar imagen", bg="#e6e6e6", command=lambda: self.change_image(self.canvas, self.canvas_frame, self.file_path))
+        self.load_image_btn = tk.Button(self.root, text="Cambiar imagen", bg="#e6e6e6", command=lambda: self.handle_load_image())
         self.load_image_btn.place(x=20, y=190, width=95)
         
         # Botón Delete
@@ -305,6 +307,7 @@ class CustomInterface():
         vf.ShapeApp.draw_intersection(self, intersection, avg_shapes, canvas)
         
         
+        
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #///////////////////////////////////////////////////////   BORDES DE COLOR   /////////////////////////////////////////////////////////////////////////
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////        
@@ -318,8 +321,8 @@ class CustomInterface():
     def load_image(self, canvas, canvas_frame, file_path):
         vf.ShapeApp.load_image(self, canvas, canvas_frame, file_path)
         
-    def change_image(self, canvas, canvas_frame, file_path):
-        vf.ShapeApp.change_image(self, canvas, canvas_frame, file_path)
+    def handle_load_image(self):
+        vf.ShapeApp.handle_load_image(self)
         
     def delete_all_canvas(self):
         vf.ShapeApp.delete_all_canvas(self)

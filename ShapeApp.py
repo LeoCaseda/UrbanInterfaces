@@ -78,7 +78,7 @@ class ShapeApp:
         button_width = 15  # Ancho estándar para todos los botones
 
         # Crear los botones con un ancho fijo y organizarlos en el menu_frame
-        tk.Button(self.menu_frame, text="Retroceder", command=lambda: self.undo_last_shape(), width=button_width).pack(pady=5)
+        tk.Button(self.menu_frame, text="Retroceder", command=lambda: self.undo_last_shape(True), width=button_width).pack(pady=5)
         
         # Frame para el valor del borde
         border_frame = tk.Frame(self.menu_frame)
@@ -325,7 +325,7 @@ class ShapeApp:
                 
                 if not self.current_polygon.is_valid:
                     messagebox.showwarning("Polígono Inválido", "El polígono dibujado es inválido. Por favor, dibuje nuevamente.")
-                    self.undo_last_shape()
+                    self.undo_last_shape(False)
                     self.draw_mode = True
       
 
@@ -535,14 +535,15 @@ class ShapeApp:
 #///////////////////////////////////////////////////////   BORRADO Y REDIBUJADO   ////////////////////////////////////////////////////////////////////
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-    def undo_last_shape(self):
+    def undo_last_shape(self, polygon_valid):
         self.current_shape = []
-        self.current_polygon = []
         self.segments = []
-        if self.shapes : self.shapes.pop()
+        if polygon_valid:
+            if self.shapes : self.shapes.pop()
+        self.current_polygon = []
         self.canvas.delete("all")
         self.handle_load_image()
-        Utils.redraw_shapes(self.shapes,self.canvas)
+        Utils.redraw_shapes(self.shapes, self.canvas)
         self.check_intersections(self.canvas)
         self.draw_mode = True
 
