@@ -3,13 +3,16 @@ from tkinter import filedialog, messagebox, ttk
 from Validacion import Validacion
 
 class LoadApp:
-    def __init__(self, root):
+    def __init__(self, root, on_save_callback):
         self.root = root
         self.root.title("Ingreso de datos de interface")
         self.root.geometry("400x400")  # Tamaño predefinido de la ventana
         
+        self.on_save_callback = on_save_callback
+        
         # Evitar que la ventana se pueda maximizar
         root.resizable(False, False)
+        self.propiedades = {}
 
         # Crear un marco para centrar el formulario
         self.form_frame = tk.Frame(self.root)
@@ -95,6 +98,7 @@ class LoadApp:
 
         tk.Button(self.form_frame, text="Guardar Factor", command=self.guardar_factor).grid(row=11, columnspan=2, pady=10)
 
+
     def guardar_factor(self):
         # Aquí puedes implementar la lógica para guardar los datos del formulario
         try:
@@ -115,7 +119,7 @@ class LoadApp:
 
             # Validar los campos utilizando la clase Validacion
             if validacion.validar_campos(nombre_factor, diversidad, masa_critica, orden, calidad, coef_crecimiento, coef_mantenimiento):
-                # Convertir los valores a float si la validación fue exitosa
+                # Convertir los valores a los tipos correctos si la validación fue exitosa
                 nombre_factor = str(nombre_factor)
                 diversidad = float(diversidad)
                 masa_critica = float(masa_critica)
@@ -124,16 +128,34 @@ class LoadApp:
                 coef_crecimiento = float(coef_crecimiento)
                 coef_mantenimiento = float(coef_mantenimiento)
 
+                # Guardar todos los datos del formulario en un diccionario de propiedades (luego de ser validados por la clase Validación)
+                propiedades = {
+                    "tipo_factor":tipo_factor,
+                    "componente":componente,
+                    "nombre_factor":nombre_factor,
+                    "diversidad":diversidad,
+                    "masa_critica":masa_critica,
+                    "orden":orden,
+                    "calidad":calidad,
+                    "coef_crecimiento":coef_crecimiento,
+                    "coef_mantenimiento":coef_mantenimiento,
+                    "tipo_permeabilidad":tipo_permeabilidad,
+                    "tipo_rol":tipo_rol
+                }
+
                 # Mostrar mensaje de éxito
                 messagebox.showinfo("Éxito", "Factor guardado exitosamente.")
-                # Cerrar la ventana
                 self.root.destroy()
-        
-                #factor = Factor(factor_name, diversidad, masa_critica, orden, calidad, Permeabilidad(self.tipo_permeabilidad_var.get(), 1), coef_crecimiento, coef_mantenimiento, Rol(self.tipo_rol_var.get(), "Descripción"))
+                
+                # Notificar al callback
+                if self.on_save_callback:
+                    self.on_save_callback(propiedades)
 
         except ValueError as e:
             print(f"Error de validación: {e}")
             messagebox.showerror("Error", str(e))
+            return None
+
         
 
 
