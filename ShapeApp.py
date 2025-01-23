@@ -55,6 +55,8 @@ class ShapeApp:
         self.images_ref = []  # Lista para almacenar referencias a objetos PhotoImage.
         self.filename = "Figures.json"  #Archivo json que almacena las figuras (El nombre lo designa el usuatio)
         self.draw_mode = True #Boolean para habilitar el dibujado de figuras
+        #ZOOM
+        self.scale_factor = 1.0 
 
 
         # Menú para elegir formas
@@ -72,6 +74,10 @@ class ShapeApp:
         self.canvas.bind("<Button-1>", self.start_drawing)  # Cuando se toca clic izquierdo
         self.canvas.bind("<B1-Motion>", self.drawing)  # Mientras se mantiene presionado el mouse
         self.canvas.bind("<ButtonRelease-1>", self.end_drawing)  # Cuando se deja de presionar el clic izquierdo
+        self.canvas.bind("<MouseWheel>", self.zoom)  # Para Windows
+        self.canvas.bind("<Button-4>", self.zoom)    # Para Linux (scroll up)
+        self.canvas.bind("<Button-5>", self.zoom)    # Para Linux (scroll down)
+        self.canvas.bind("<Leave>", self.on_leave)           # Restaurar cursor al salir
 
     # Botones de acciones
     def create_buttons(self):
@@ -115,6 +121,10 @@ class ShapeApp:
     def on_cancel(self):
         self.border_value.set("0")
         self.border_entry.config(state="normal")
+        
+    def on_leave(self, event):
+        # Restaurar cursor predeterminado al salir del canvas
+        self.canvas.config(cursor="")
 
 
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -140,7 +150,7 @@ class ShapeApp:
         menu.add_cascade(label="Dibujar", menu=draw_menu)
 
         # Opciones de modo de dibujo
-        modes = ["Pencil", "Polyline", "Select"]
+        modes = ["Pencil", "Polyline", "Select", "Pan"]
         for mode in modes:
             draw_menu.add_radiobutton(
                 label=mode,
@@ -169,6 +179,24 @@ class ShapeApp:
 #///////////////////////////////////////////////////////   CÓDIGO DE DIBUJO   ///////////////////////////////////////////////////////////////////////
 #////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+    def zoom(self, event):
+        # Determinar la dirección del zoom
+        if event.num == 5 or event.delta == -120:  # Scroll down
+            scale_factor = 0.9
+        elif event.num == 4 or event.delta == 120:  # Scroll up
+            scale_factor = 1.1
+        else:
+            return
+
+        # Aplicar el zoom
+        self.scale_factor *= scale_factor
+        self.canvas.scale("all", event.x, event.y, scale_factor, scale_factor)
+
+        # Limitar el zoom para que la imagen no sea más pequeña que el canvas
+        if self.scale_factor < 1.0:
+            self.scale_factor = 1.0
+            self.canvas.scale("all", event.x, event.y, 1.0 / scale_factor, 1.0 / scale_factor)
+
 
     def start_drawing(self, event):
         self.start_x, self.start_y = event.x, event.y
@@ -192,6 +220,10 @@ class ShapeApp:
 
                 #Creo el segmento correspondiente con los puntos y el color
                 self.segments.append({"segment": (self.current_shape[-2], self.current_shape[-1]), "color": self.border_color.get(), "value": self.border_value.get()})
+        elif self.current_mode.get() == "Pan":
+            self.last_x = event.x
+            self.last_y = event.y
+            self.canvas.config(cursor="hand2")  # Cambiar cursor a mano
 
                 
                 
@@ -215,6 +247,18 @@ class ShapeApp:
         elif self.current_mode.get() == "Select":
             self.canvas.delete("selection")
             self.canvas.create_rectangle(self.start_x, self.start_y, event.x, event.y, outline="black", dash=(4, 2), tags="selection")
+            
+        elif self.current_mode.get() == "Pan":
+            # Calcular el desplazamiento
+            dx = event.x - self.last_x
+            dy = event.y - self.last_y
+
+            # Mover todos los objetos en el canvas
+            self.canvas.move("all", dx, dy)
+
+            # Actualizar la última posición
+            self.last_x = event.x
+            self.last_y = event.y
             
     
                         
@@ -357,7 +401,10 @@ class ShapeApp:
                             joinstyle=tk.ROUND #Uniones redondeadas
                         )
 
-            self.canvas.delete("selection")        
+            self.canvas.delete("selection")      
+            
+        elif self.current_mode.get() == "Pan":
+            self.canvas.config(cursor="")  # Restaurar cursor predeterminado  
       
 
 
