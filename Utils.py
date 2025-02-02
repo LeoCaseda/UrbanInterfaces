@@ -40,7 +40,7 @@ def load_image(canvas, canvas_frame, file_path=None):
         # Convertir la imagen a un formato compatible con Tkinter
         image_tk = ImageTk.PhotoImage(image)
         # Dibujar la imagen en el lienzo
-        canvas.create_image(0, 0, anchor=tk.NW, image=image_tk, tags="image_tag")
+        image_id = canvas.create_image(450, 450, anchor="center", image=image_tk, tags="image_tag")
         # Ajustar la región de desplazamiento del canvas para coincidir con el tamaño de la imagen
         canvas.config(scrollregion=(0, 0, image.width, image.height))
         # Ajustar el tamaño del lienzo al de la imagen
@@ -48,7 +48,7 @@ def load_image(canvas, canvas_frame, file_path=None):
         # Ajustar las barras de desplazamiento para manejar imágenes más grandes que el canvas
         canvas_frame.config(width=min(image.width, 900), height=min(image.height, 900))
         # Retornar la referencia de la imagen para evitar que sea recolectada por el garbage collector
-        return image_tk, file_path
+        return image, image_id, image_tk, file_path
     except Exception as e:
         raise ValueError(f"Error al cargar la imagen: {e}")
 

@@ -57,13 +57,8 @@ class ShapeApp:
         self.draw_mode = True #Boolean para habilitar el dibujado de figuras
    
         # Variables para la imagen y el zoom
-        self.image = None
-        self.image_tk = None
-        self.image_id = None
-        self.original_image = None
         self.scale_factor = 1.0
-        self.min_scale_factor = 1.0 # Zoom mínimo (imagen del tamaño del canvas)
-        self.max_scale_factor = 5.0  # Zoom máximo
+        self.zoom_step = 1.1  # Factor de zoom
 
 
         # Menú para elegir formas
@@ -188,35 +183,30 @@ class ShapeApp:
 
 
     def zoom(self, event):
-        # Determinar la dirección del zoom
-        if event.num == 5 or event.delta == -120:  # Scroll down
-            scale_factor = 0.9
-        elif event.num == 4 or event.delta == 120:  # Scroll up
-            scale_factor = 1.1
+        """Realiza zoom en la posición actual del mouse, centrando la imagen."""
+        if event.delta > 0:
+            new_scale = self.zoom_step
         else:
-            return
+            new_scale = 1 / self.zoom_step
 
-        # Calcular el nuevo factor de escala
-        new_scale_factor = self.scale_factor * scale_factor
+        # Obtener la posición del cursor antes del zoom
+        x = self.canvas.canvasx(event.x)
+        y = self.canvas.canvasy(event.y)
 
-        
-        # Limitar el zoom para que la imagen no sea más pequeña que el canvas
-        if new_scale_factor < self.min_scale_factor:
-            new_scale_factor = self.min_scale_factor
-        elif new_scale_factor > self.max_scale_factor:
-            new_scale_factor = self.max_scale_factor
+        # Escalar la imagen
+        self.scale_factor *= new_scale
+        new_size = (int(self.image_original.width * self.scale_factor),
+                    int(self.image_original.height * self.scale_factor))
+        resized = self.image_original.resize(new_size, Image.Resampling.LANCZOS)
+        self.image = ImageTk.PhotoImage(resized)
+        self.canvas.itemconfig(self.image_id, image=self.image)
 
-        # Aplicar el zoom si el factor de escala cambió
-        if new_scale_factor != self.scale_factor:
-            self.scale_factor = new_scale_factor
-            self.update_image()
+        # Escalar figuras dibujadas
+        self.canvas.scale("all", x, y, new_scale, new_scale)
 
-            # Ajustar la posición de la imagen para que no se desplace
-            self.adjust_image_position()
-       
-        self.canvas.scale("all", event.x, event.y, new_scale_factor, new_scale_factor)  # Escala los objetos
+        # Ajustar la región del scroll
         self.canvas.config(scrollregion=self.canvas.bbox("all"))
-        Utils.redraw_shapes(self.shapes, self.canvas)
+        
             
         
             
@@ -240,8 +230,8 @@ class ShapeApp:
             self.canvas.move(self.image_id, dx, dy)
             
     
-    def update_image(self):
-        """Actualiza la imagen en el canvas según el nivel de zoom."""
+    """def update_image(self):
+        Actualiza la imagen en el canvas según el nivel de zoom.
         if self.image:
             # Calcular el nuevo tamaño de la imagen
             new_width = int(self.original_image.width * self.scale_factor)
@@ -259,7 +249,7 @@ class ShapeApp:
             self.image_id = self.canvas.create_image(0, 0, anchor=tk.NW, image=self.image_tk)
             self.canvas.config(scrollregion=self.canvas.bbox("all"))
         
-        # Redibujar las formas después de actualizar la imagen
+        # Redibujar las formas después de actualizar la imagen"""
             
 
 
@@ -660,21 +650,23 @@ class ShapeApp:
         self.draw_mode = True
 
 
-    """def handle_load_image(self):
-        image_tk, self.file_path = Utils.load_image(self.canvas, self.canvas_frame, self.file_path)
-        self.images_ref.append(image_tk)  # Guarda la referencia a la imagen"""
-        
-        
     def handle_load_image(self):
+        self.image_original, self.image_id, self.image, self.file_path = Utils.load_image(self.canvas, self.canvas_frame, self.file_path)
+        self.images_ref.append(self.image)  # Guarda la referencia a la imagen
+        
+        
+    """def handle_load_image(self):      
         file_path = filedialog.askopenfilename(filetypes=[("Image Files", "*.png;*.jpg;*.jpeg;*.bmp;*.gif")])
         if file_path:
-            self.image = Image.open(file_path)
-            self.original_image = self.image.copy()  # Guardar una copia de la imagen original
-            self.scale_factor = 1.0
+            self.image_original = Image.open(file_path)
+            self.image = ImageTk.PhotoImage(self.image_original)
 
             # Ajustar el tamaño del canvas al tamaño de la imagen
-            self.canvas.config(width=self.image.width, height=self.image.height)
-            self.update_image()
+            self.canvas.config(width=self.image_original.width, height=self.image_original.height)
+            #self.canvas.config(scrollregion=self.canvas.bbox("all"))  # Ajustar la región de desplazamiento
+            #self.update_image()"""
+            
+
 
 
     def delete_all_canvas(self):
