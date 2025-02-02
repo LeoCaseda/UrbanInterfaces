@@ -228,30 +228,8 @@ class ShapeApp:
 
             # Mover la imagen para que esté centrada
             self.canvas.move(self.image_id, dx, dy)
-            
-    
-    """def update_image(self):
-        Actualiza la imagen en el canvas según el nivel de zoom.
-        if self.image:
-            # Calcular el nuevo tamaño de la imagen
-            new_width = int(self.original_image.width * self.scale_factor)
-            new_height = int(self.original_image.height * self.scale_factor)
 
-            # Redimensionar la imagen
-            #resized_image = self.original_image.resize((new_width, new_height), Image.Resampling.LANCZOS) #CALIDAD ALTA
-            #resized_image = self.original_image.resize((new_width, new_height), Image.BILINEAR) #CALIDAD MEDIA
-            resized_image = self.original_image.resize((new_width, new_height), Image.NEAREST) #CALIDAD BAJA
-            self.image_tk = ImageTk.PhotoImage(resized_image)
-
-            # Mostrar la imagen en el canvas
-            if self.image_id:
-                self.canvas.delete(self.image_id)
-            self.image_id = self.canvas.create_image(0, 0, anchor=tk.NW, image=self.image_tk)
-            self.canvas.config(scrollregion=self.canvas.bbox("all"))
         
-        # Redibujar las formas después de actualizar la imagen"""
-            
-
 
     def start_drawing(self, event):
         self.start_x, self.start_y = event.x, event.y
@@ -653,20 +631,6 @@ class ShapeApp:
     def handle_load_image(self):
         self.image_original, self.image_id, self.image, self.file_path = Utils.load_image(self.canvas, self.canvas_frame, self.file_path)
         self.images_ref.append(self.image)  # Guarda la referencia a la imagen
-        
-        
-    """def handle_load_image(self):      
-        file_path = filedialog.askopenfilename(filetypes=[("Image Files", "*.png;*.jpg;*.jpeg;*.bmp;*.gif")])
-        if file_path:
-            self.image_original = Image.open(file_path)
-            self.image = ImageTk.PhotoImage(self.image_original)
-
-            # Ajustar el tamaño del canvas al tamaño de la imagen
-            self.canvas.config(width=self.image_original.width, height=self.image_original.height)
-            #self.canvas.config(scrollregion=self.canvas.bbox("all"))  # Ajustar la región de desplazamiento
-            #self.update_image()"""
-            
-
 
 
     def delete_all_canvas(self):
