@@ -200,8 +200,10 @@ class ShapeApp:
         self.scale_factor = new_factor
 
         # Obtener la posición del cursor antes del zoom
-        x = self.canvas.canvasx(event.x)
-        y = self.canvas.canvasy(event.y)
+        #x = self.canvas.canvasx(event.x)
+        #y = self.canvas.canvasy(event.y)
+        x=450
+        y=450
 
         # Escalar la imagen solo si hay cambios significativos
         new_size = (int(self.image_original.width * self.scale_factor),
@@ -213,19 +215,51 @@ class ShapeApp:
         resized = self.image_original.resize(new_size, Image.Resampling.LANCZOS)
         self.image = ImageTk.PhotoImage(resized)
         self.canvas.itemconfig(self.image_id, image=self.image)
-
+            
         # Escalar figuras dibujadas
-        self.canvas.scale("all", x, y, new_scale, new_scale)
+        self.canvas.scale("all", 450, 450, new_scale, new_scale)
 
         # Ajustar la región del scroll
         self.canvas.config(scrollregion=self.canvas.bbox("all"))
+        
+        # A partir de aquí: ACTUALIZAR COORDENADAS INTERNAS
+        for shape in self.shapes:
+            # Actualizar puntos de la figura principal
+            new_coords = []
+            for (px, py) in shape["coords"]:
+                dx = px - x
+                dy = py - y
+                new_coords.append((x + dx * new_scale, y + dy * new_scale))
+            shape["coords"] = new_coords
+
+            # Actualizar segmentos si existen
+            if "segments" in shape:
+                new_segments = []
+                for seg in shape["segments"]:
+                    (x1, y1), (x2, y2) = seg["segment"]
+                    dx1, dy1 = x1 - x, y1 - y
+                    dx2, dy2 = x2 - x, y2 - y
+                    new_seg = {
+                        "segment": (
+                            (x + dx1 * new_scale, y + dy1 * new_scale),
+                            (x + dx2 * new_scale, y + dy2 * new_scale)
+                        ),
+                        "color": seg["color"],
+                        "value": seg["value"]
+                    }
+                    new_segments.append(new_seg)
+                shape["segments"] = new_segments
+
+            # Actualizar el polígono si existe
+            if "polygon" in shape:
+                shape["polygon"] = Polygon(shape["coords"])
 
             
         
             
-    
+    """
     def adjust_image_position(self):
-        """Ajusta la posición de la imagen para que esté alineada con el canvas."""
+        #Ajusta la posición de la imagen para que esté alineada con el canvas.
         if self.image_id:
             # Obtener las coordenadas actuales de la imagen
             x1, y1, x2, y2 = self.canvas.bbox(self.image_id)
@@ -241,7 +275,7 @@ class ShapeApp:
 
             # Mover la imagen para que esté centrada
             self.canvas.move(self.image_id, dx, dy)
-
+    """
         
 
     def start_drawing(self, event):
@@ -543,6 +577,40 @@ class ShapeApp:
 
 
     def store_figure(self, shapes):
+        x=450;y=450
+        self.canvas.scale("all", x, y, 1 / self.scale_factor, 1 / self.scale_factor)
+        for shape in self.shapes:
+            # Actualizar puntos de la figura principal
+            new_coords = []
+            for (px, py) in shape["coords"]:
+                dx = px - x
+                dy = py - y
+                new_coords.append((x + dx * self.scale_factor, y + dy * self.scale_factor))
+            shape["coords"] = new_coords
+
+            # Actualizar segmentos si existen
+            if "segments" in shape:
+                new_segments = []
+                for seg in shape["segments"]:
+                    (x1, y1), (x2, y2) = seg["segment"]
+                    dx1, dy1 = x1 - x, y1 - y
+                    dx2, dy2 = x2 - x, y2 - y
+                    new_seg = {
+                        "segment": (
+                            (x + dx1 * self.scale_factor, y + dy1 * self.scale_factor),
+                            (x + dx2 * self.scale_factor, y + dy2 * self.scale_factor)
+                        ),
+                        "color": seg["color"],
+                        "value": seg["value"]
+                    }
+                    new_segments.append(new_seg)
+                shape["segments"] = new_segments
+
+            # Actualizar el polígono si existe
+            if "polygon" in shape:
+                shape["polygon"] = Polygon(shape["coords"])
+        
+        
         data = []
         for shape in shapes:
             # Guardar la información relevante para cada figura
