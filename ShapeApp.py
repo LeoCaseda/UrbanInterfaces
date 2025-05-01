@@ -575,20 +575,21 @@ class ShapeApp:
 #///////////////////////////////////////////////////////   GUARDADO Y REDIBUJADO   ////////////////////////////////////////////////////////////////////
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-
     def store_figure(self, shapes):
-        x=450;y=450
-        self.canvas.scale("all", x, y, 1 / self.scale_factor, 1 / self.scale_factor)
+        x = 450
+        y = 450
+        inverse_scale = 1 / self.scale_factor  # Para volver a la escala original
+
         for shape in self.shapes:
-            # Actualizar puntos de la figura principal
+            # Restaurar coords a escala original
             new_coords = []
             for (px, py) in shape["coords"]:
                 dx = px - x
                 dy = py - y
-                new_coords.append((x + dx * self.scale_factor, y + dy * self.scale_factor))
+                new_coords.append((x + dx * inverse_scale, y + dy * inverse_scale))
             shape["coords"] = new_coords
 
-            # Actualizar segmentos si existen
+            # Restaurar segmentos si existen
             if "segments" in shape:
                 new_segments = []
                 for seg in shape["segments"]:
@@ -597,8 +598,8 @@ class ShapeApp:
                     dx2, dy2 = x2 - x, y2 - y
                     new_seg = {
                         "segment": (
-                            (x + dx1 * self.scale_factor, y + dy1 * self.scale_factor),
-                            (x + dx2 * self.scale_factor, y + dy2 * self.scale_factor)
+                            (x + dx1 * inverse_scale, y + dy1 * inverse_scale),
+                            (x + dx2 * inverse_scale, y + dy2 * inverse_scale)
                         ),
                         "color": seg["color"],
                         "value": seg["value"]
@@ -606,34 +607,30 @@ class ShapeApp:
                     new_segments.append(new_seg)
                 shape["segments"] = new_segments
 
-            # Actualizar el polígono si existe
+            # Restaurar el polígono si existe
             if "polygon" in shape:
                 shape["polygon"] = Polygon(shape["coords"])
-        
-        
+
+        # Guardar los datos procesados
         data = []
         for shape in shapes:
-            # Guardar la información relevante para cada figura
             shape_data = {
-                "type": shape.get("type", "unknown"),  # Identifica el tipo de figura
-                "avg": shape["avg"],  # Promedio de propiedades de la figura
-                "properties": shape["properties"],  # Propiedades adicionales
+                "type": shape.get("type", "unknown"),
+                "avg": shape["avg"],
+                "properties": shape["properties"]
             }
 
-            # Guardar segmentos solo si están presentes
             if "segments" in shape:
                 shape_data["segments"] = shape["segments"]
-            
-            # Guardar las coordenadas del polígono
-            if "polygon" in shape:
-                shape_data["coords"] = list(shape["polygon"].exterior.coords)  # Obtener las coordenadas del polígono
 
-            # Añadir la figura procesada a la lista
+            if "polygon" in shape:
+                shape_data["coords"] = list(shape["polygon"].exterior.coords)
+
             data.append(shape_data)
 
-        # Guardar la lista de figuras en un archivo JSON
         with open(self.filename, 'w') as file:
             json.dump(data, file, indent=4)
+
 
 
 
@@ -689,6 +686,8 @@ class ShapeApp:
             #if shape["polygon"].is_valid:  # Solo dibujar si el polígono es válido
                 #self.canvas.create_polygon(coords, outline=color, fill="", width=2)
         self.check_intersections(self.canvas)
+        
+
 
         
         
