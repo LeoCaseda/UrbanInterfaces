@@ -623,32 +623,29 @@ class ShapeApp:
 #///////////////////////////////////////////////////////   GUARDADO Y REDIBUJADO   ////////////////////////////////////////////////////////////////////
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-
     def store_figure(self, shapes):
         self.reset_zoom()
+        
+        # Guardar los datos procesados
         data = []
         for shape in shapes:
-            # Guardar la información relevante para cada figura
             shape_data = {
-                "type": shape.get("type", "unknown"),  # Identifica el tipo de figura
-                "avg": shape["avg"],  # Promedio de propiedades de la figura
-                "properties": shape["properties"],  # Propiedades adicionales
+                "type": shape.get("type", "unknown"),
+                "avg": shape["avg"],
+                "properties": shape["properties"]
             }
 
-            # Guardar segmentos solo si están presentes
             if "segments" in shape:
                 shape_data["segments"] = shape["segments"]
-            
-            # Guardar las coordenadas del polígono
-            if "polygon" in shape:
-                shape_data["coords"] = list(shape["polygon"].exterior.coords)  # Obtener las coordenadas del polígono
 
-            # Añadir la figura procesada a la lista
+            if "polygon" in shape:
+                shape_data["coords"] = list(shape["polygon"].exterior.coords)
+
             data.append(shape_data)
 
-        # Guardar la lista de figuras en un archivo JSON
         with open(self.filename, 'w') as file:
             json.dump(data, file, indent=4)
+
 
 
 
@@ -704,6 +701,8 @@ class ShapeApp:
             #if shape["polygon"].is_valid:  # Solo dibujar si el polígono es válido
                 #self.canvas.create_polygon(coords, outline=color, fill="", width=2)
         self.check_intersections(self.canvas)
+        
+
 
         
         
