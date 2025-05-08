@@ -183,7 +183,7 @@ class ShapeApp:
 
 
     def zoom(self, event):
-        """Realiza zoom en la posición actual del mouse, centrando la imagen."""
+        #Realiza zoom en la posición actual del mouse, centrando la imagen
         ZOOM_MIN, ZOOM_MAX = 0.2, 10  # Límites de zoom
 
         if event.delta > 0:
@@ -222,6 +222,8 @@ class ShapeApp:
         # Ajustar la región del scroll
         self.canvas.config(scrollregion=self.canvas.bbox("all"))
         
+        
+        """
         # A partir de aquí: ACTUALIZAR COORDENADAS INTERNAS
         for shape in self.shapes:
             # Actualizar puntos de la figura principal
@@ -253,6 +255,7 @@ class ShapeApp:
             # Actualizar el polígono si existe
             if "polygon" in shape:
                 shape["polygon"] = Polygon(shape["coords"])
+            """
 
             
     def reset_zoom(self):
@@ -275,7 +278,8 @@ class ShapeApp:
 
         # Restaurar región de scroll
         self.canvas.config(scrollregion=self.canvas.bbox("all"))
-
+        
+        """
         # Actualizar coordenadas en memoria: volver a coordenadas del mundo base
         for shape in self.shapes:
             new_coords = []
@@ -304,7 +308,7 @@ class ShapeApp:
             if "polygon" in shape:
                 shape["polygon"] = Polygon(shape["coords"])
     
-            
+            """
     """
     def adjust_image_position(self):
         #Ajusta la posición de la imagen para que esté alineada con el canvas.
@@ -328,26 +332,24 @@ class ShapeApp:
 
     def start_drawing(self, event):
         self.start_x, self.start_y = event.x, event.y
+        
         if self.current_mode.get() == "Pencil" and self.draw_mode:
-            self.current_shape = [(self.start_x, self.start_y)]  # Iniciar la lista de puntos
+            # Iniciar la lista de puntos
+            self.current_shape = [{"coord": (self.start_x, self.start_y),"color": self.border_color.get(), "value": self.border_value.get()}]
+              
         elif self.current_mode.get() == "Polyline" and self.draw_mode:
             # Agregar el punto actual a la lista de puntos
-            if not self.current_shape:
-                self.start_x, self.start_y = event.x, event.y
-            self.current_shape.append((event.x, event.y))
+            self.current_shape.append({"coord": (self.start_x, self.start_y),"color": self.border_color.get(), "value": self.border_value.get()})
             # Dibujar una línea desde el último punto hasta el punto actual
             if len(self.current_shape) > 1:
                 self.canvas.create_line(
-                    self.current_shape[-2], 
-                    self.current_shape[-1], 
+                    (self.current_shape[-2])["coord"], 
+                    (self.current_shape[-1])["coord"], 
                     fill=self.border_color.get(), 
                     width=2, 
                     capstyle=tk.ROUND, #Extremos redondeados
                     joinstyle=tk.ROUND #Uniones redondeadas
                 )
-
-                #Creo el segmento correspondiente con los puntos y el color
-                self.segments.append({"segment": (self.current_shape[-2], self.current_shape[-1]), "color": self.border_color.get(), "value": self.border_value.get()})
         elif self.current_mode.get() == "Pan":
             self.last_x = event.x
             self.last_y = event.y
@@ -359,19 +361,17 @@ class ShapeApp:
         self.canvas.focus_set() 
         if self.current_mode.get() == "Pencil" and self.draw_mode:
             # Agregar los puntos a la lista y dibuja una línea entre el último y el nuevo punto
-            self.current_shape.append((event.x, event.y))
+            self.current_shape.append({"coord": (event.x, event.y),"color": self.border_color.get(), "value": self.border_value.get()})
+            # Dibujo la linea
             self.canvas.create_line(
-                self.current_shape[-2], 
-                self.current_shape[-1],
+                (self.current_shape[-2])["coord"], 
+                (self.current_shape[-1])["coord"],
                 fill = self.border_color.get(), 
                 width=2, 
                 capstyle=tk.ROUND, #Extremos redondeados
                 joinstyle=tk.ROUND #Uniones redondeadas
             )
-
-            #Creo el segmento correspondiente con los puntos y el color
-            self.segments.append({"segment": (self.current_shape[-2], self.current_shape[-1]), "color": self.border_color.get(),"value": self.border_value.get()})
-
+            
         elif self.current_mode.get() == "Select":
             self.canvas.delete("selection")
             self.canvas.create_rectangle(self.start_x, self.start_y, event.x, event.y, outline="black", dash=(4, 2), tags="selection")
@@ -399,7 +399,7 @@ class ShapeApp:
                     self.canvas.delete(self.temp_line)
                 
                 # Dibujar una línea punteada desde el último punto hasta el punto actual
-                self.temp_line = self.canvas.create_line(self.current_shape[-1], (event.x, event.y), dash=(4, 2))
+                self.temp_line = self.canvas.create_line((self.current_shape[-1])["coord"], (event.x, event.y), dash=(4, 2))
         
             
               
@@ -408,23 +408,16 @@ class ShapeApp:
         if self.current_mode.get() == "Polyline" and len(self.current_shape) > 2:
             # Dibujar la línea cerrada
             self.canvas.create_line(
-                self.current_shape[-1],
-                self.current_shape[0],
+                (self.current_shape[-1])["coord"],
+                (self.current_shape[0])["coord"],
                 fill=self.border_color.get(),
                 width=2,
                 capstyle=tk.ROUND,  # Extremos redondeados
                 joinstyle=tk.ROUND  # Uniones redondeadas
             )
 
-            # Crear el segmento correspondiente con los puntos y el color
-            self.segments.append({
-                "segment": (self.current_shape[-1], self.current_shape[0]),
-                "color": self.border_color.get(),
-                "value": self.border_value.get()
-            })
-
             # Crear el polígono cerrando la polilínea
-            self.current_polygon = Polygon(self.current_shape)
+            self.current_polygon = Polygon([elemento["coord"] for elemento in self.current_shape])
 
         # Definir el callback para manejar los datos guardados
         def handle_save(propiedades):
@@ -439,8 +432,7 @@ class ShapeApp:
                 # Guardar la polilínea con sus propiedades
                 self.shapes.append({
                     "type": "Polyline",
-                    "coords": self.current_shape,
-                    "segments": self.segments,
+                    "elements": self.current_shape,
                     "polygon": self.current_polygon,
                     "avg": shape_avg,
                     "properties": shape_properties,
@@ -449,8 +441,7 @@ class ShapeApp:
                 # Guardar el dibujo a mano alzada con sus propiedades
                 self.shapes.append({
                     "type": "Freehand",
-                    "coords": self.current_shape,
-                    "segments": self.segments,
+                    "elements": self.current_shape,
                     "polygon": self.current_polygon,
                     "avg": shape_avg,
                     "properties": shape_properties,
@@ -482,17 +473,17 @@ class ShapeApp:
     def end_drawing(self, event):   
         self.canvas.focus_set() 
         if self.current_mode.get() == "Pencil" and self.draw_mode:
+            # Seteo el draw_mode en false para seguir dibujando con el mismo modo
             self.draw_mode = False
-            # Código que ya tienes para crear un polígono con puntos del lápiz
+            # Código para crear un polígono con puntos del lápiz
             if len(self.current_shape) > 2:
-
-                self.current_polygon = Polygon(self.current_shape)
-
+                # Creo el poligono para luego chequear si es valido
+                self.current_polygon = Polygon([elemento["coord"] for elemento in self.current_shape])
                 # Cerrar el polígono y dibujarlo
                 self.current_shape.append(self.current_shape[0])
-                self.segments.append({"segment": (self.current_shape[-2], self.current_shape[-1]), "color": self.border_color.get(), "value": self.border_value.get()})
-                self.canvas.create_polygon(self.current_shape, outline=self.border_color.get(), fill = "", width=2)
+                self.canvas.create_polygon([elemento["coord"] for elemento in self.current_shape], outline=self.border_color.get(), fill = "", width=2)
                 
+                # Llamo a chequear intersecciones con el nuevo poligono creado
                 self.check_intersections(self.canvas)
                 
                 if not self.current_polygon.is_valid:
@@ -500,7 +491,6 @@ class ShapeApp:
                     self.undo_last_shape(False)
                     self.draw_mode = True
       
-
         elif self.current_mode.get() == "Select":
             selection_polygon = Polygon([
                 (self.start_x, self.start_y),
@@ -509,24 +499,34 @@ class ShapeApp:
                 (self.start_x, event.y)
             ])
             for shape in self.shapes:
-                if isinstance(shape["segments"], list):  # Verificar que "segments" es una lista
-                    for i, segment in enumerate(shape["segments"]):
-                        # Obtener el segmento como una línea
-                        segment_line = LineString(segment["segment"])
-                        # Verificar si el segmento se intersecta con el rectángulo de selección
-                        if segment_line.intersects(selection_polygon):
-                            segment["color"] = self.border_color.get()  # Cambiar el color del segmento
-                            segment["value"] = self.border_value.get()
+                if isinstance(shape["elements"], list):  # Verificar que "element" es una lista
+                    points = shape["elements"]
                     
-                         # Actualizar el dibujo en el lienzo
-                        coords1, coords2 = segment["segment"]
+                    for i in range(1,len(points)):
+                        p1 = points[i - 1]
+                        p2 = points[i]
+                        coord1 = p1["coord"]
+                        coord2 = p2["coord"]
+                        
+                        # Crear línea a partir de las coordenadas
+                        segment_line = LineString([coord1, coord2])
+                        
+                        # Verificar intersección con el área de selección
+                        if segment_line.intersects(selection_polygon):
+                            # Modificar ambos puntos
+                            p1["color"] = self.border_color.get()
+                            p1["value"] = self.border_value.get()
+                            p2["color"] = self.border_color.get()
+                            p2["value"] = self.border_value.get()
+                        
+                        # Redibujar el segmento con color actualizado
                         self.canvas.create_line(
-                            coords1[0], coords1[1], 
-                            coords2[0], coords2[1],
-                            fill=segment["color"],
-                            width=2, 
-                            capstyle=tk.ROUND, #Extremos redondeados
-                            joinstyle=tk.ROUND #Uniones redondeadas
+                            (coord1[0], coord1[1]), 
+                            (coord2[0], coord2[1]),
+                            fill=p2["color"],  # puedes usar p2["color"] también si son iguales
+                            width=2,
+                            capstyle=tk.ROUND,
+                            joinstyle=tk.ROUND
                         )
 
             self.canvas.delete("selection")      
@@ -635,11 +635,8 @@ class ShapeApp:
                 "properties": shape["properties"]
             }
 
-            if "segments" in shape:
-                shape_data["segments"] = shape["segments"]
-
-            if "polygon" in shape:
-                shape_data["coords"] = list(shape["polygon"].exterior.coords)
+            if "elements" in shape:
+                shape_data["elements"] = shape["elements"]
 
             data.append(shape_data)
 
@@ -659,47 +656,48 @@ class ShapeApp:
             shape_type = item["type"]
             properties = item["properties"]
             avg = item["avg"]
-            segments = item.get("segments", [])  # Si no hay segmentos, será una lista vacía
-            coords = item["coords"]
+            elements = item.get("elements", [])  # Si no hay elementos, será una lista vacía
 
             # Reconstruir el polígono desde las coordenadas
-            polygon = Polygon(coords)
+            polygon = Polygon([element["coord"] for element in elements])
             
             # Añadir la figura reconstruida a la lista de shapes
             shape_data = {
                 "type": shape_type,
-                "coords": coords,
+                "elements": elements,  # Guardar los segmentos, si existen
                 "polygon": polygon,
                 "avg": avg,
-                "properties": properties,
-                "segments": segments  # Guardar los segmentos, si existen
+                "properties": properties
             }
             self.shapes.append(shape_data)
 
         # Dibujar las figuras cargadas
         for shape in self.shapes:
             shape_type = shape["type"]
-            coords = shape["coords"]
-            segments = shape["segments"]
+            elements = shape["elements"]
             
-            #new_segments = self.subdivide_segments(segments, 10)
-            
-            for segment in segments:
+            for i in range(1,len(elements)):
                 self.canvas.create_line(
-                    segment["segment"][0], 
-                    segment["segment"][1], 
-                    fill=segment["color"], 
+                    (elements[i-1])["coord"], 
+                    (elements[i])["coord"], 
+                    fill=(elements[i-1])["color"], 
                     width=2, 
                     capstyle=tk.ROUND, # Extremos redondeados
                     joinstyle=tk.ROUND # Uniones redondeadas
                 )
-            #elif shape_type == "freehand":
-                # Dibujar el polígono (lápiz) cerrando la figura
-                #self.canvas.create_polygon(coords, outline=self.border_color, fill="", width=2)
             
-            # Si se tiene un polígono cerrado, también se puede dibujar
-            #if shape["polygon"].is_valid:  # Solo dibujar si el polígono es válido
-                #self.canvas.create_polygon(coords, outline=color, fill="", width=2)
+            # Si es una polilinea dibujo una linea entre el ultimo punto y el primero 
+            if shape_type == "Polyline":
+                self.canvas.create_line(
+                    (elements[len(elements) - 1])["coord"], 
+                    (elements[0])["coord"], 
+                    fill=(elements[len(elements) - 1])["color"], 
+                    width=2, 
+                    capstyle=tk.ROUND, # Extremos redondeados
+                    joinstyle=tk.ROUND # Uniones redondeadas
+                )
+        
+        # Llamo al metodo para colorear las intersecciones
         self.check_intersections(self.canvas)
         
 
