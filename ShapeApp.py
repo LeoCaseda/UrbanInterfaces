@@ -57,9 +57,8 @@ class ShapeApp:
         self.draw_mode = True #Boolean para habilitar el dibujado de figuras
    
         # Variables para la imagen y el zoom
-        self.scale_factor = 1.0
-        self.zoom_step = 1.1  # Factor de zoom
-
+        self.zoom_in = 1.1
+        self.zoom_out = 0.9
 
         # Menú para elegir formas
         self.create_menu()
@@ -184,27 +183,17 @@ class ShapeApp:
 
     def zoom(self, event):
         #Realiza zoom en la posición actual del mouse, centrando la imagen
-        ZOOM_MIN, ZOOM_MAX = 0.2, 10  # Límites de zoom
 
         if event.delta > 0:
-            new_scale = self.zoom_step
+            new_scale = self.zoom_in
         else:
-            new_scale = 1 / self.zoom_step
-
-        new_factor = self.scale_factor * new_scale
-
-        # Limitar el zoom
-        if not (ZOOM_MIN <= new_factor <= ZOOM_MAX):
-            return  
-
-        self.scale_factor = new_factor
+            new_scale = self.zoom_out
 
         # Obtener la posición del cursor antes del zoom
-        #x = self.canvas.canvasx(event.x)
-        #y = self.canvas.canvasy(event.y)
-        x=450
-        y=450
+        x = self.canvas.canvasx(event.x)
+        y = self.canvas.canvasy(event.y)
 
+        """
         # Escalar la imagen solo si hay cambios significativos
         new_size = (int(self.image_original.width * self.scale_factor),
                     int(self.image_original.height * self.scale_factor))
@@ -215,9 +204,9 @@ class ShapeApp:
         resized = self.image_original.resize(new_size, Image.Resampling.LANCZOS)
         self.image = ImageTk.PhotoImage(resized)
         self.canvas.itemconfig(self.image_id, image=self.image)
-            
+        """
         # Escalar figuras dibujadas
-        self.canvas.scale("all", 450, 450, new_scale, new_scale)
+        self.canvas.scale("all", x, y, new_scale, new_scale)
 
         # Ajustar la región del scroll
         self.canvas.config(scrollregion=self.canvas.bbox("all"))
