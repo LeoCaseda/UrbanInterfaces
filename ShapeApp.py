@@ -31,7 +31,7 @@ class ShapeApp:
         self.canvas_frame.pack(side="left", fill="both", expand=True)
 
         # Lienzo para dibujar
-        self.canvas = tk.Canvas(self.canvas_frame, width=900, height=900, bg="#ccffcc")  # Verde claro personalizado
+        self.canvas = tk.Canvas(self.canvas_frame, width=800, height=800, bg="#ccffcc")  # Verde claro personalizado
         self.canvas.pack(fill="both", expand=True, padx=10, pady=10)
 
 
@@ -51,12 +51,18 @@ class ShapeApp:
         self.intersections = []  # Lista para almacenar las intersecciones y las shapes que las generan
         self.temp_line = None  # Línea temporal
         self.file_path = None  # Ruta de la imagen cargada (si aplica)
+        self.image_original = None # Imagen pil que cargo para mostrar
+        self.image_id = None # Id de la imagen cargada que da el canvas
+        self.image = None # image_tk que crea tkinter
+        self.bg_position = [400, 400] # Centro inicial de la imagen en el canvas
         self.canvas_image_id = None  # ID de la imagen en el canvas (si aplica)
         self.images_ref = []  # Lista para almacenar referencias a objetos PhotoImage.
         self.filename = "Figures.json"  #Archivo json que almacena las figuras (El nombre lo designa el usuatio)
         self.draw_mode = True #Boolean para habilitar el dibujado de figuras
+        
    
         # Variables para la imagen y el zoom
+        self.current_scale = 1.0
         self.zoom_in = 1.1
         self.zoom_out = 0.9
 
@@ -185,138 +191,53 @@ class ShapeApp:
         #Realiza zoom en la posición actual del mouse, centrando la imagen
 
         if event.delta > 0:
-            new_scale = self.zoom_in
+            old_zoom = self.current_scale
+            self.current_scale *= self.zoom_in
+            factor = self.zoom_in
         else:
-            new_scale = self.zoom_out
+            old_zoom = self.current_scale
+            self.current_scale *= self.zoom_out
+            factor = self.zoom_out
+            
+
 
         # Obtener la posición del cursor antes del zoom
-        x = self.canvas.canvasx(event.x)
-        y = self.canvas.canvasy(event.y)
+        x_canvas = self.canvas.canvasx(event.x)
+        y_canvas = self.canvas.canvasy(event.y)
 
-        """
-        # Escalar la imagen solo si hay cambios significativos
-        new_size = (int(self.image_original.width * self.scale_factor),
-                    int(self.image_original.height * self.scale_factor))
 
-        if new_size == (self.image.width(), self.image.height()):  
-            return  # Evita redimensionar la misma imagen repetidamente
-
-        resized = self.image_original.resize(new_size, Image.Resampling.LANCZOS)
-        self.image = ImageTk.PhotoImage(resized)
-        self.canvas.itemconfig(self.image_id, image=self.image)
-        """
         # Escalar figuras dibujadas
-        self.canvas.scale("all", x, y, new_scale, new_scale)
+        self.canvas.scale("all", x_canvas, y_canvas, factor, factor)
+
+        # Actualizar y reposicionar imagen de fondo
+        self.update_background_image(x_canvas, y_canvas, old_zoom, self.current_scale)
 
         # Ajustar la región del scroll
         self.canvas.config(scrollregion=self.canvas.bbox("all"))
         
-        
-        """
-        # A partir de aquí: ACTUALIZAR COORDENADAS INTERNAS
-        for shape in self.shapes:
-            # Actualizar puntos de la figura principal
-            new_coords = []
-            for (px, py) in shape["coords"]:
-                dx = px - x
-                dy = py - y
-                new_coords.append((x + dx * new_scale, y + dy * new_scale))
-            shape["coords"] = new_coords
 
-            # Actualizar segmentos si existen
-            if "segments" in shape:
-                new_segments = []
-                for seg in shape["segments"]:
-                    (x1, y1), (x2, y2) = seg["segment"]
-                    dx1, dy1 = x1 - x, y1 - y
-                    dx2, dy2 = x2 - x, y2 - y
-                    new_seg = {
-                        "segment": (
-                            (x + dx1 * new_scale, y + dy1 * new_scale),
-                            (x + dx2 * new_scale, y + dy2 * new_scale)
-                        ),
-                        "color": seg["color"],
-                        "value": seg["value"]
-                    }
-                    new_segments.append(new_seg)
-                shape["segments"] = new_segments
 
-            # Actualizar el polígono si existe
-            if "polygon" in shape:
-                shape["polygon"] = Polygon(shape["coords"])
-            """
+    def update_background_image(self, zoom_x, zoom_y, old_zoom, new_zoom):
+        # Escalar la imagen
+        new_w = int(self.image_original.width * new_zoom)
+        new_h = int(self.image_original.height * new_zoom)
+        img_resized = self.image_original.resize((new_w, new_h))
+        self.tk_img = ImageTk.PhotoImage(img_resized)
 
-            
-    def reset_zoom(self):
-        # Restablece el zoom al valor original (1.0) y actualiza todo en pantalla.
-        if self.scale_factor == 1.0:
-            return  # Ya está en zoom original
+        # Actualizar la imagen del canvas
+        self.canvas.itemconfig(self.image_id, image=self.tk_img)
 
-        # Guardar el factor actual antes de resetearlo
-        current_scale = self.scale_factor
+        # Reposicionar la imagen para que el punto debajo del cursor quede estable
+        # Calculamos cuánto se desplazó el zoom en cada eje
+        scale_ratio = new_zoom / old_zoom
+        dx = (zoom_x - self.bg_position[0]) * (scale_ratio - 1)
+        dy = (zoom_y - self.bg_position[1]) * (scale_ratio - 1)
 
-        # Resetear el factor de escala
-        self.scale_factor = 1.0
+        # Nueva posición del fondo
+        self.bg_position[0] -= dx
+        self.bg_position[1] -= dy
+        self.canvas.coords(self.image_id, self.bg_position[0], self.bg_position[1])
 
-        # Restaurar imagen original
-        self.image = ImageTk.PhotoImage(self.image_original)
-        self.canvas.itemconfig(self.image_id, image=self.image)
-
-        # Reescalar visualmente todos los objetos en el canvas para compensar el zoom actual
-        self.canvas.scale("all", 450, 450, 1 / current_scale, 1 / current_scale)
-
-        # Restaurar región de scroll
-        self.canvas.config(scrollregion=self.canvas.bbox("all"))
-        
-        """
-        # Actualizar coordenadas en memoria: volver a coordenadas del mundo base
-        for shape in self.shapes:
-            new_coords = []
-            for (px, py) in shape["coords"]:
-                x = (px - 450) / current_scale + 450
-                y = (py - 450) / current_scale + 450
-                new_coords.append((x, y))
-            shape["coords"] = new_coords
-
-            if "segments" in shape:
-                new_segments = []
-                for seg in shape["segments"]:
-                    (x1, y1), (x2, y2) = seg["segment"]
-                    x1 = (x1 - 450) / current_scale + 450
-                    y1 = (y1 - 450) / current_scale + 450
-                    x2 = (x2 - 450) / current_scale + 450
-                    y2 = (y2 - 450) / current_scale + 450
-                    new_seg = {
-                        "segment": ((x1, y1), (x2, y2)),
-                        "color": seg["color"],
-                        "value": seg["value"]
-                    }
-                    new_segments.append(new_seg)
-                shape["segments"] = new_segments
-
-            if "polygon" in shape:
-                shape["polygon"] = Polygon(shape["coords"])
-    
-            """
-    """
-    def adjust_image_position(self):
-        #Ajusta la posición de la imagen para que esté alineada con el canvas.
-        if self.image_id:
-            # Obtener las coordenadas actuales de la imagen
-            x1, y1, x2, y2 = self.canvas.bbox(self.image_id)
-
-            # Calcular el desplazamiento necesario para centrar la imagen
-            canvas_width = self.canvas.winfo_width()
-            canvas_height = self.canvas.winfo_height()
-            img_width = x2 - x1
-            img_height = y2 - y1
-
-            dx = (canvas_width - img_width) / 2 - x1
-            dy = (canvas_height - img_height) / 2 - y1
-
-            # Mover la imagen para que esté centrada
-            self.canvas.move(self.image_id, dx, dy)
-    """
         
 
     def start_drawing(self, event):
@@ -613,8 +534,6 @@ class ShapeApp:
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
     def store_figure(self, shapes):
-        self.reset_zoom()
-        
         # Guardar los datos procesados
         data = []
         for shape in shapes:
