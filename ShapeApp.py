@@ -1,3 +1,4 @@
+
 import tkinter as tk
 import json
 import random
@@ -241,8 +242,13 @@ class ShapeApp:
         
 
     def start_drawing(self, event):
-        self.start_x, self.start_y = event.x, event.y
-        
+        print("antes")
+        print("x",event.x)
+        print("y",event.y)
+        self.start_x, self.start_y = self.canvas.canvasx(event.x),self.canvas.canvasy(event.y)
+        print("despues")
+        print("x",self.start_x)
+        print("y",self.start_y)
         if self.current_mode.get() == "Pencil" and self.draw_mode:
             # Iniciar la lista de puntos
             self.current_shape = [{"coord": (self.start_x, self.start_y),"color": self.border_color.get(), "value": self.border_value.get()}]
@@ -260,10 +266,6 @@ class ShapeApp:
                     capstyle=tk.ROUND, #Extremos redondeados
                     joinstyle=tk.ROUND #Uniones redondeadas
                 )
-        elif self.current_mode.get() == "Pan":
-            self.last_x = event.x
-            self.last_y = event.y
-            self.canvas.config(cursor="hand2")  # Cambiar cursor a mano
 
                 
                 
@@ -271,7 +273,8 @@ class ShapeApp:
         self.canvas.focus_set() 
         if self.current_mode.get() == "Pencil" and self.draw_mode:
             # Agregar los puntos a la lista y dibuja una línea entre el último y el nuevo punto
-            self.current_shape.append({"coord": (event.x, event.y),"color": self.border_color.get(), "value": self.border_value.get()})
+            x, y = self.canvas.canvasx(event.x),self.canvas.canvasy(event.y)
+            self.current_shape.append({"coord": (x, y),"color": self.border_color.get(), "value": self.border_value.get()})
             # Dibujo la linea
             self.canvas.create_line(
                 (self.current_shape[-2])["coord"], 
@@ -284,19 +287,7 @@ class ShapeApp:
             
         elif self.current_mode.get() == "Select":
             self.canvas.delete("selection")
-            self.canvas.create_rectangle(self.start_x, self.start_y, event.x, event.y, outline="black", dash=(4, 2), tags="selection")
-            
-        elif self.current_mode.get() == "Pan":
-            # Calcular el desplazamiento
-            dx = event.x - self.last_x
-            dy = event.y - self.last_y
-
-            # Mover todos los objetos en el canvas
-            self.canvas.move("all", dx, dy)
-
-            # Actualizar la última posición
-            self.last_x = event.x
-            self.last_y = event.y
+            self.canvas.create_rectangle(self.start_x, self.start_y, x, y, outline="black", dash=(4, 2), tags="selection")
             
     
                         
@@ -309,7 +300,8 @@ class ShapeApp:
                     self.canvas.delete(self.temp_line)
                 
                 # Dibujar una línea punteada desde el último punto hasta el punto actual
-                self.temp_line = self.canvas.create_line((self.current_shape[-1])["coord"], (event.x, event.y), dash=(4, 2))
+                x, y = self.canvas.canvasx(event.x),self.canvas.canvasy(event.y)
+                self.temp_line = self.canvas.create_line((self.current_shape[-1])["coord"], (x, y), dash=(4, 2))
         
             
               
@@ -402,11 +394,12 @@ class ShapeApp:
                     self.draw_mode = True
       
         elif self.current_mode.get() == "Select":
+            x, y = self.canvas.canvasx(event.x),self.canvas.canvasy(event.y)
             selection_polygon = Polygon([
                 (self.start_x, self.start_y),
-                (event.x, self.start_y),
-                (event.x, event.y),
-                (self.start_x, event.y)
+                (x, self.start_y),
+                (x, y),
+                (self.start_x, y)
             ])
             for shape in self.shapes:
                 if isinstance(shape["elements"], list):  # Verificar que "element" es una lista
@@ -441,8 +434,6 @@ class ShapeApp:
 
             self.canvas.delete("selection")      
             
-        elif self.current_mode.get() == "Pan":
-            self.canvas.config(cursor="")  # Restaurar cursor predeterminado  
       
 
 

@@ -6,15 +6,30 @@ from PIL import Image, ImageDraw, ImageTk
 #///////////////////////////////////////////////////////   BORRADO Y REDIBUJADO   ////////////////////////////////////////////////////////////////////
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 def redraw_shapes(shapes, canvas):
+    # Dibujar las figuras cargadas
     for shape in shapes:
-        segments = shape["segments"]
-        for segment in segments:
+        shape_type = shape["type"]
+        elements = shape["elements"]
+          
+        for i in range(1,len(elements)):
             canvas.create_line(
-                segment["segment"][0],
-                segment["segment"][1],
-                fill=segment["color"], width=2,
-                capstyle=tk.ROUND, #Extremos redondeados
-                joinstyle=tk.ROUND #Uniones redondeadas
+                (elements[i-1])["coord"], 
+                (elements[i])["coord"], 
+                fill=(elements[i-1])["color"], 
+                width=2, 
+                capstyle=tk.ROUND, # Extremos redondeados
+                joinstyle=tk.ROUND # Uniones redondeadas
+            )
+           
+        # Si es una polilinea dibujo una linea entre el ultimo punto y el primero 
+        if shape_type == "Polyline":
+            canvas.create_line(
+                (elements[len(elements) - 1])["coord"], 
+                (elements[0])["coord"], 
+                fill=(elements[len(elements) - 1])["color"], 
+                width=2, 
+                capstyle=tk.ROUND, # Extremos redondeados
+                joinstyle=tk.ROUND # Uniones redondeadas
             )
             
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
