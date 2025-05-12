@@ -270,10 +270,11 @@ class ShapeApp:
                 
                 
     def drawing(self, event):
-        self.canvas.focus_set() 
+        self.canvas.focus_set()
+         # Agregar los puntos a la lista y dibuja una línea entre el último y el nuevo punto
+        x, y = self.canvas.canvasx(event.x),self.canvas.canvasy(event.y)
         if self.current_mode.get() == "Pencil" and self.draw_mode:
-            # Agregar los puntos a la lista y dibuja una línea entre el último y el nuevo punto
-            x, y = self.canvas.canvasx(event.x),self.canvas.canvasy(event.y)
+           
             self.current_shape.append({"coord": (x, y),"color": self.border_color.get(), "value": self.border_value.get()})
             # Dibujo la linea
             self.canvas.create_line(

@@ -33,12 +33,13 @@ class DrawingView(QGraphicsView):
         self.draw_mode = "Polyline"  # Valor por defecto
         self.current_polygon = []   # Coordenadas del poligono actual
         self.pen = QPen(Qt.black, 2)  # Configuro el lapiz para dibujar
-        self.highlight_color = QColor("red")  # color por defecto para selección
+        self.temp_pen = QPen(Qt.red, 2, Qt.DashLine)
         self.is_drawing = False 
-        self.polygon_item = None
-        self.temp_line = None
         self.drawing_path = None
         self.path_item = None
+        self.drawing_temp_path = None
+        self.temp_path_item = None
+        self.current_coord = None
 
 
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -83,20 +84,21 @@ class DrawingView(QGraphicsView):
             if self.draw_mode == "Freehand":
                 # Dibujo a mano alzada
                 self.is_drawing = True
-                self.current_polygon = []
-                self.current_polygon.append(scene_pos)
                 self.drawing_path = QPainterPath(scene_pos)
                 if self.path_item:
                     self.scene.removeItem(self.path_item)
                 self.path_item = self.scene.addPath(self.drawing_path, self.pen)
             elif self.draw_mode == "Polyline":
                 # Dibujo polilínea
-                self.current_polygon.append(scene_pos)
-                if self.polygon_item:
-                    self.scene.removeItem(self.polygon_item)
-                self.polygon_item = QGraphicsPolygonItem(QPolygonF(self.current_polygon))
-                self.polygon_item.setPen(self.pen)
-                self.scene.addItem(self.polygon_item)
+                if self.path_item == None:
+                    self.drawing_path = QPainterPath(scene_pos)
+                    self.path_item = self.scene.addPath(self.drawing_path, self.pen)
+                else:
+                    self.scene.removeItem(self.temp_path_item)
+                    self.drawing_path.lineTo(scene_pos)
+                    self.path_item.setPath(self.drawing_path)
+                self.temp_path_item = None
+                self.current_coord = scene_pos
             elif self.draw_mode == "Select" and len(self.current_polygon) < 2:
                 self.current_polygon.append(scene_pos)
         else:
@@ -105,27 +107,38 @@ class DrawingView(QGraphicsView):
     def mouseMoveEvent(self, event):
         if self.draw_mode == "Freehand" and self.is_drawing and self.drawing_path:
             scene_pos = self.mapToScene(event.pos())
-            self.current_polygon.append(scene_pos)
             self.drawing_path.lineTo(scene_pos)
             self.path_item.setPath(self.drawing_path)
+        elif self.draw_mode == "Polyline" and self.current_coord:
+            scene_pos = self.mapToScene(event.pos())
+            self.drawing_temp_path = QPainterPath(self.current_coord)
+            self.drawing_temp_path.lineTo(scene_pos)
+            if self.temp_path_item:
+                self.scene.removeItem(self.temp_path_item)
+            self.temp_path_item = self.scene.addPath(self.drawing_temp_path, self.temp_pen)
         else:
             super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event):
-        if event.button() == Qt.LeftButton and self.is_drawing:
-            self.is_drawing = False
-        super().mouseReleaseEvent(event)
+        if event.button() == Qt.LeftButton:
+            if self.draw_mode == "Freehand" and self.is_drawing:
+                self.is_drawing = False
+                self.drawing_path.closeSubpath()
+                self.path_item.setPath(self.drawing_path)
+        else:
+            super().mouseReleaseEvent(event)
 
     def keyPressEvent(self, event):
-        if event.key() == Qt.Key_Return and len(self.current_polygon) >= 3:
-            self.current_polygon.append(self.current_polygon[0])  # cerrar figura
-            if self.polygon_item:
-                self.scene.removeItem(self.polygon_item)
-            final_polygon = QGraphicsPolygonItem(QPolygonF(self.current_polygon))
-            final_polygon.setPen(self.pen)
-            self.scene.addItem(final_polygon)
-            self.polygon_item = None
-            self.current_polygon = []
+        if event.key() == Qt.Key_Return and self.draw_mode == "Polyline" and self.path_item:
+            self.drawing_path.closeSubpath()
+            self.path_item.setPath(self.drawing_path)
+            if self.temp_path_item:
+                self.scene.removeItem(self.temp_path_item)
+            self.path_item = None
+            self.temp_path_item = None
+            self.current_coord = None
+        elif event.key() == Qt.Key_Return and self.draw_mode == "Freehand" and self.path_item:
+            self.path_item = None
         else:
             super().keyPressEvent(event)
     
