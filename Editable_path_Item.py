@@ -8,18 +8,36 @@ class HandleItem(QGraphicsEllipseItem):
         self.setBrush(Qt.red)
         self.setParentItem(parent)
         self.setPos(pos)
-        self.setFlag(self.ItemIsMovable)
-        self.setFlag(self.ItemSendsGeometryChanges)
+        self.setFlag(self.ItemIsMovable, False)  # Desactivar el movimiento automático sino toma cualquier coordenada
+        self.setAcceptedMouseButtons(Qt.LeftButton)
+        self._dragging = False
+        self._last_mouse_pos = None
 
-    def itemChange(self, change, value):
-        if change == self.ItemPositionChange and self.parentItem():
-            self.parentItem().updatePathFromHandles()
-        return super().itemChange(change, value)
+    def mousePressEvent(self, event):
+        self._dragging = True
+        self._last_mouse_pos = event.scenePos()
+        event.accept()
+
+    def mouseMoveEvent(self, event):
+        if self._dragging:
+            new_pos = event.scenePos()
+            delta = new_pos - self._last_mouse_pos
+            self.setPos(self.pos() + delta)
+            self._last_mouse_pos = new_pos
+            if self.parentItem():
+                self.parentItem().updatePathFromHandles()
+        event.accept()
+
+    def mouseReleaseEvent(self, event):
+        self._dragging = False
+        self._last_mouse_pos = None
+        event.accept()
+
 
 class EditablePathItem(QGraphicsPathItem):
     def __init__(self, path, pen=None):
         super().__init__(path)
-        self.pen = pen or QPen(Qt.black, 2)
+        self.pen = pen or QPen(Qt.red, 2)
         self.setPen(self.pen)
         self.handles = []
         self.editable = False
@@ -27,7 +45,7 @@ class EditablePathItem(QGraphicsPathItem):
 
     def createHandlesFromPath(self, path):
         self.handles.clear()
-        for i in range(path.elementCount()):
+        for i in range(path.elementCount()-1):
             pt = path.elementAt(i)
             pos = QPointF(pt.x, pt.y)
             handle = HandleItem(pos, parent=self)

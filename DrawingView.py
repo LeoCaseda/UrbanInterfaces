@@ -1,9 +1,10 @@
 from PyQt5.QtWidgets import (
     QApplication, QGraphicsView, QGraphicsScene, QGraphicsPixmapItem, QGraphicsPolygonItem, 
-    QFileDialog, QGraphicsRectItem, QGraphicsLineItem, QGraphicsPathItem
+    QFileDialog, QGraphicsLineItem, QGraphicsPathItem
 )
-from PyQt5.QtGui import QPixmap, QPolygonF, QPen, QPainter, QPainterPath, QColor
-from PyQt5.QtCore import Qt, QRectF, QLineF, QPointF
+from PyQt5.QtGui import QPixmap, QPen, QPainter, QPainterPath
+from PyQt5.QtCore import Qt, QLineF, QPointF
+from Editable_path_Item import EditablePathItem, HandleItem
 import sys
 
 
@@ -40,6 +41,7 @@ class DrawingView(QGraphicsView):
         self.drawing_temp_path = None
         self.temp_path_item = None
         self.current_coord = None
+        self.editable_mode = False
 
 
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -76,21 +78,21 @@ class DrawingView(QGraphicsView):
     def set_draw_mode(self, mode):
         self.draw_mode = mode
         print(f"Modo de dibujo cambiado a: {mode}")
-    
+
+
     # Se dibuja cuando se detecta la click izquierdo y de acuerdo al modo se procede(se pueden agregar mas modos)
     def mousePressEvent(self, event):
         scene_pos = self.mapToScene(event.pos())
-        if event.button() == Qt.LeftButton:
+        if event.button() == Qt.LeftButton and not self.editable_mode:
             if self.draw_mode == "Freehand":
-                # Dibujo a mano alzada
+                # Dibujo a mano alzada (modo no editable)
                 self.is_drawing = True
                 self.drawing_path = QPainterPath(scene_pos)
                 if self.path_item:
                     self.scene.removeItem(self.path_item)
                 self.path_item = self.scene.addPath(self.drawing_path, self.pen)
             elif self.draw_mode == "Polyline":
-                # Dibujo polilínea
-                if self.path_item == None:
+                if self.path_item is None:
                     self.drawing_path = QPainterPath(scene_pos)
                     self.path_item = self.scene.addPath(self.drawing_path, self.pen)
                 else:
@@ -103,6 +105,23 @@ class DrawingView(QGraphicsView):
                 self.current_polygon.append(scene_pos)
         else:
             super().mousePressEvent(event)
+
+
+    def mouseReleaseEvent(self, event):
+        if event.button() == Qt.LeftButton:
+            if self.draw_mode == "Freehand" and self.is_drawing:
+                self.is_drawing = False
+                self.drawing_path.closeSubpath()
+                self.path_item.setPath(self.drawing_path)
+                last_path = self.path_item.path()
+                self.scene.removeItem(self.path_item)
+                self.editable_item = EditablePathItem(last_path, pen=self.pen)
+                self.scene.addItem(self.editable_item)
+                #self.path_item = editable_item  # actualizar referencia
+                
+        else:
+            super().mouseReleaseEvent(event)
+
 
     def mouseMoveEvent(self, event):
         if self.draw_mode == "Freehand" and self.is_drawing and self.drawing_path:
@@ -119,14 +138,6 @@ class DrawingView(QGraphicsView):
         else:
             super().mouseMoveEvent(event)
 
-    def mouseReleaseEvent(self, event):
-        if event.button() == Qt.LeftButton:
-            if self.draw_mode == "Freehand" and self.is_drawing:
-                self.is_drawing = False
-                self.drawing_path.closeSubpath()
-                self.path_item.setPath(self.drawing_path)
-        else:
-            super().mouseReleaseEvent(event)
 
     def keyPressEvent(self, event):
         if event.key() == Qt.Key_Return and self.draw_mode == "Polyline" and self.path_item:
@@ -134,14 +145,27 @@ class DrawingView(QGraphicsView):
             self.path_item.setPath(self.drawing_path)
             if self.temp_path_item:
                 self.scene.removeItem(self.temp_path_item)
+            last_path = self.path_item.path()
+            self.scene.removeItem(self.path_item)
+            self.editable_item = EditablePathItem(last_path, pen=self.pen)
+            self.scene.addItem(self.editable_item)
             self.path_item = None
             self.temp_path_item = None
             self.current_coord = None
-        elif event.key() == Qt.Key_Return and self.draw_mode == "Freehand" and self.path_item:
+        elif event.key() == Qt.Key_Return and self.draw_mode == "Freehand":
             self.path_item = None
+        elif event.key() == Qt.Key_E:
+            # Reemplazar el path_item con EditablePathItem
+            if not self.editable_mode:
+                self.editable_item.setEditable(True)
+                self.editable_mode = True
+            else:
+                self.editable_item.setEditable(False)
+                self.editable_mode = False
         else:
             super().keyPressEvent(event)
-    
+        
+
     def highlight_lines_in_rect(self, rect):
         for item in self.scene.items():
             if isinstance(item, QGraphicsPolygonItem):
