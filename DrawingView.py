@@ -4,7 +4,7 @@ from PyQt5.QtWidgets import (
 )
 from PyQt5.QtGui import QPixmap, QPen, QPainter, QPainterPath
 from PyQt5.QtCore import Qt, QLineF, QPointF
-from Editable_path_Item import EditablePathItem, HandleItem
+from Editable_path_Item import EditablePathItem
 import sys
 
 
@@ -80,12 +80,11 @@ class DrawingView(QGraphicsView):
         print(f"Modo de dibujo cambiado a: {mode}")
 
 
-    # Se dibuja cuando se detecta la click izquierdo y de acuerdo al modo se procede(se pueden agregar mas modos)
+    # Se dibuja cuando se detecta el click izquierdo y de acuerdo al modo se procede(se pueden agregar mas modos)
     def mousePressEvent(self, event):
         scene_pos = self.mapToScene(event.pos())
         if event.button() == Qt.LeftButton and not self.editable_mode:
             if self.draw_mode == "Freehand":
-                # Dibujo a mano alzada (modo no editable)
                 self.is_drawing = True
                 self.drawing_path = QPainterPath(scene_pos)
                 if self.path_item:
@@ -113,12 +112,10 @@ class DrawingView(QGraphicsView):
                 self.is_drawing = False
                 self.drawing_path.closeSubpath()
                 self.path_item.setPath(self.drawing_path)
-                last_path = self.path_item.path()
+                self.editable_item = EditablePathItem(self.path_item.path(), pen=self.pen)
                 self.scene.removeItem(self.path_item)
-                self.editable_item = EditablePathItem(last_path, pen=self.pen)
                 self.scene.addItem(self.editable_item)
-                #self.path_item = editable_item  # actualizar referencia
-                
+                self.path_item = None  # actualizar referencia
         else:
             super().mouseReleaseEvent(event)
 
@@ -140,14 +137,13 @@ class DrawingView(QGraphicsView):
 
 
     def keyPressEvent(self, event):
-        if event.key() == Qt.Key_Return and self.draw_mode == "Polyline" and self.path_item:
+        if event.key() == Qt.Key_Return and self.draw_mode == "Polyline" and self.path_item.path().elementCount() > 2:
             self.drawing_path.closeSubpath()
             self.path_item.setPath(self.drawing_path)
             if self.temp_path_item:
                 self.scene.removeItem(self.temp_path_item)
-            last_path = self.path_item.path()
+            self.editable_item = EditablePathItem(self.path_item.path(), pen=self.pen)
             self.scene.removeItem(self.path_item)
-            self.editable_item = EditablePathItem(last_path, pen=self.pen)
             self.scene.addItem(self.editable_item)
             self.path_item = None
             self.temp_path_item = None
@@ -155,7 +151,6 @@ class DrawingView(QGraphicsView):
         elif event.key() == Qt.Key_Return and self.draw_mode == "Freehand":
             self.path_item = None
         elif event.key() == Qt.Key_E:
-            # Reemplazar el path_item con EditablePathItem
             if not self.editable_mode:
                 self.editable_item.setEditable(True)
                 self.editable_mode = True

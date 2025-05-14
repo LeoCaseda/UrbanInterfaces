@@ -45,8 +45,8 @@ class EditablePathItem(QGraphicsPathItem):
 
     def createHandlesFromPath(self, path):
         self.handles.clear()
-        for i in range(path.elementCount()-1):
-            pt = path.elementAt(i)
+        for i in range(path.elementCount()-1):  # Podria implementar un paso de 2,3,4,5,n... para no generar tantos handleItem, 
+            pt = path.elementAt(i)              # como problema tenemos la generacion de polilinea
             pos = QPointF(pt.x, pt.y)
             handle = HandleItem(pos, parent=self)
             handle.setVisible(self.editable)
