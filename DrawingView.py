@@ -2,8 +2,8 @@ from PyQt5.QtWidgets import (
     QApplication, QGraphicsView, QGraphicsScene, QGraphicsPixmapItem, QGraphicsPolygonItem, 
     QFileDialog, QGraphicsLineItem, QGraphicsPathItem
 )
-from PyQt5.QtGui import QPixmap, QPen, QPainter, QPainterPath
-from PyQt5.QtCore import Qt, QLineF, QPointF
+from PyQt5.QtGui import QPixmap, QPen, QColor, QPainter, QPainterPath
+from PyQt5.QtCore import Qt, QLineF, QPointF, QRectF
 from Editable_path_Item import EditablePathItem
 import sys
 
@@ -42,6 +42,11 @@ class DrawingView(QGraphicsView):
         self.temp_path_item = None
         self.current_coord = None
         self.editable_mode = False
+        self.shape_path = []
+        
+        self.select_start = None
+        self.select_rect_item = None 
+        self.color = "Black"  
 
 
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -71,16 +76,24 @@ class DrawingView(QGraphicsView):
 
 
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-#///////////////////////////////////////////////////////   CÓDIGO DE DIBUJO   ///////////////////////////////////////////////////////////////////////
+#/////////////////////////////////////////////////////   CÓDIGO DE MANEJO MENU   ////////////////////////////////////////////////////////////////////
 #////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     
     # Seteo el modo de acuerdo al menu "Dibujar"
     def set_draw_mode(self, mode):
         self.draw_mode = mode
         print(f"Modo de dibujo cambiado a: {mode}")
+    
+    def set_draw_color(self, color):
+        self.pen.setColor(QColor(color))   # Cambiar el color
+        self.color = color
 
 
-    # Se dibuja cuando se detecta el click izquierdo y de acuerdo al modo se procede(se pueden agregar mas modos)
+#////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#///////////////////////////////////////////////////////   CÓDIGO DE DIBUJO   ///////////////////////////////////////////////////////////////////////
+#////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+
     def mousePressEvent(self, event):
         scene_pos = self.mapToScene(event.pos())
         if event.button() == Qt.LeftButton and not self.editable_mode:
@@ -100,8 +113,11 @@ class DrawingView(QGraphicsView):
                     self.path_item.setPath(self.drawing_path)
                 self.temp_path_item = None
                 self.current_coord = scene_pos
-            elif self.draw_mode == "Select" and len(self.current_polygon) < 2:
-                self.current_polygon.append(scene_pos)
+            elif self.draw_mode == "Select":
+                self.select_start = scene_pos
+                if self.select_rect_item:
+                    self.scene.removeItem(self.select_rect_item)
+                    self.select_rect_item = None
         else:
             super().mousePressEvent(event)
 
@@ -115,7 +131,23 @@ class DrawingView(QGraphicsView):
                 self.editable_item = EditablePathItem(self.path_item.path(), pen=self.pen)
                 self.scene.removeItem(self.path_item)
                 self.scene.addItem(self.editable_item)
+                self.shape_path.append(self.editable_item)
                 self.path_item = None  # actualizar referencia
+            elif self.draw_mode == "Select" and self.select_start:
+                scene_pos = self.mapToScene(event.pos())
+                selection_rect = QRectF(self.select_start, scene_pos).normalized()
+
+                # Buscar todos los path dentro del rectángulo
+                for item in self.shape_path:
+                    if selection_rect.contains(item.sceneBoundingRect()):
+                        item.pen.setColor(QColor(self.color))
+                        item.setPen(item.pen)
+                                        
+                # Limpiar rectángulo de selección
+                if self.select_rect_item:
+                    self.scene.removeItem(self.select_rect_item)
+                    self.select_rect_item = None
+                self.select_start = None
         else:
             super().mouseReleaseEvent(event)
 
@@ -132,6 +164,12 @@ class DrawingView(QGraphicsView):
             if self.temp_path_item:
                 self.scene.removeItem(self.temp_path_item)
             self.temp_path_item = self.scene.addPath(self.drawing_temp_path, self.temp_pen)
+        elif self.draw_mode == "Select" and self.select_start:
+            scene_pos = self.mapToScene(event.pos())
+            rect = QRectF(self.select_start, scene_pos).normalized()
+            if self.select_rect_item:
+                self.scene.removeItem(self.select_rect_item)
+            self.select_rect_item = self.scene.addRect(rect, self.temp_pen)
         else:
             super().mouseMoveEvent(event)
 
@@ -148,15 +186,14 @@ class DrawingView(QGraphicsView):
             self.path_item = None
             self.temp_path_item = None
             self.current_coord = None
+            self.shape_path.append(self.editable_item)
         elif event.key() == Qt.Key_Return and self.draw_mode == "Freehand":
             self.path_item = None
         elif event.key() == Qt.Key_E:
-            if not self.editable_mode:
-                self.editable_item.setEditable(True)
-                self.editable_mode = True
-            else:
-                self.editable_item.setEditable(False)
-                self.editable_mode = False
+            self.editable_mode = not self.editable_mode
+            for path in self.shape_path:
+                path.setEditable(self.editable_mode)
+            self.setDragMode(QGraphicsView.NoDrag if self.editable_mode else QGraphicsView.ScrollHandDrag)
         else:
             super().keyPressEvent(event)
         

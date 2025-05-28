@@ -1,6 +1,6 @@
-from PyQt5.QtWidgets import QGraphicsPathItem, QGraphicsEllipseItem
+from PyQt5.QtWidgets import QGraphicsPathItem, QGraphicsEllipseItem, QGraphicsLineItem
 from PyQt5.QtGui import QPainterPath, QPen
-from PyQt5.QtCore import QPointF, Qt
+from PyQt5.QtCore import QPointF, Qt, QLineF
 
 class HandleItem(QGraphicsEllipseItem):
     def __init__(self, pos, parent=None):
