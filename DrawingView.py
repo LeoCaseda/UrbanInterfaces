@@ -5,6 +5,7 @@ from PyQt5.QtWidgets import (
 from PyQt5.QtGui import QPixmap, QPen, QColor, QPainter, QPainterPath
 from PyQt5.QtCore import Qt, QLineF, QPointF, QRectF
 from Editable_path_Item import EditablePathItem
+from Shape import Shape
 import sys
 
 
@@ -31,11 +32,20 @@ class DrawingView(QGraphicsView):
         self.scale_factor = 1.15
 
         # Herramientas de dibujo
-        self.draw_mode = "Polyline"  # Valor por defecto
-        self.current_polygon = []   # Coordenadas del poligono actual
+        self_shape_id = 0
+        self.draw_mode = "Freehand"  # Valor por defecto
+        self.is_drawing = False 
+        self.shape = None
+        self.point_list = []
+        
+        
+        
         self.pen = QPen(Qt.black, 2)  # Configuro el lapiz para dibujar
         self.temp_pen = QPen(Qt.red, 2, Qt.DashLine)
-        self.is_drawing = False 
+        
+        
+        
+        
         self.drawing_path = None
         self.path_item = None
         self.drawing_temp_path = None
@@ -82,12 +92,21 @@ class DrawingView(QGraphicsView):
     # Seteo el modo de acuerdo al menu "Dibujar"
     def set_draw_mode(self, mode):
         self.draw_mode = mode
-        print(f"Modo de dibujo cambiado a: {mode}")
     
+    
+    # Hasta nuevo aviso queda sin utilidad porque se deduce el color del valor de borde
     def set_draw_color(self, color):
         self.pen.setColor(QColor(color))   # Cambiar el color
         self.color = color
 
+    def set_edge_value(self, edge):
+        self.edge_value = edge
+        self.pen.setColor(QColor("Black"))
+        self.color = "Black"
+        if (edge >= 0):
+            self.pen.setColor(QColor("Red"))
+            self.color = "Red"
+            
 
 #////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #///////////////////////////////////////////////////////   CÓDIGO DE DIBUJO   ///////////////////////////////////////////////////////////////////////
@@ -99,6 +118,9 @@ class DrawingView(QGraphicsView):
         if event.button() == Qt.LeftButton and not self.editable_mode:
             if self.draw_mode == "Freehand":
                 self.is_drawing = True
+                self.point_list.append(scene_pos, self.color, self.edge_value)
+                # Continuar...
+                
                 self.drawing_path = QPainterPath(scene_pos)
                 if self.path_item:
                     self.scene.removeItem(self.path_item)

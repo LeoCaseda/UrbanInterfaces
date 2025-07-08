@@ -1,5 +1,9 @@
-from PyQt5.QtWidgets import QApplication, QAction, QMainWindow
-from DrawingView import DrawingView as DrawingView
+from PyQt5.QtWidgets import (
+    QApplication, QMainWindow, QAction, QDockWidget,
+    QWidget, QVBoxLayout, QLineEdit, QPushButton, QMenuBar
+)
+from PyQt5.QtCore import Qt
+from DrawingView import DrawingView as DrawingView  # Asegurate de tener esta clase
 import sys
 
 class MainFrame(QMainWindow):
@@ -8,7 +12,11 @@ class MainFrame(QMainWindow):
 
         self.view = DrawingView()
         self.setCentralWidget(self.view)
+
         self.create_menu()
+        self.create_input_box()
+
+        self.setWindowTitle("Shape App")
         self.resize(1200, 900)
 
     def create_menu(self):
@@ -23,25 +31,48 @@ class MainFrame(QMainWindow):
         free_action = QAction("Forma libre", self)
         free_action.triggered.connect(lambda: self.view.set_draw_mode("Freehand"))
         draw_menu.addAction(free_action)
-        
-        select_action = QAction("Seleccion", self)
+
+        select_action = QAction("Selección", self)
         select_action.triggered.connect(lambda: self.view.set_draw_mode("Select"))
         draw_menu.addAction(select_action)
 
-        color_red = QAction("Red", self)
+        color_red = QAction("Rojo", self)
         color_red.triggered.connect(lambda: self.view.set_draw_color("Red"))
         color_menu.addAction(color_red)
 
-        color_black = QAction("Black", self)
+        color_black = QAction("Negro", self)
         color_black.triggered.connect(lambda: self.view.set_draw_color("Black"))
         color_menu.addAction(color_black)
 
+    def create_input_box(self):
+        self.text_dock = QDockWidget("Valor numérico borde", self)
+        self.text_dock.setFeatures(QDockWidget.NoDockWidgetFeatures)
 
+        container = QWidget()
+        layout = QVBoxLayout()
+        layout.setContentsMargins(10, 10, 10, 10)
+        layout.setSpacing(5)
 
+        self.input_value = QLineEdit()
+        self.input_value.setPlaceholderText("Ingrese un número")
+        self.input_value.setFixedWidth(120)
+
+        # Cada vez que cambia el texto, se llama a save_value
+        self.input_value.textChanged.connect(self.save_value)
+
+        layout.addWidget(self.input_value, alignment=Qt.AlignTop)
+        container.setLayout(layout)
+
+        self.text_dock.setWidget(container)
+        self.addDockWidget(Qt.RightDockWidgetArea, self.text_dock)
+     
+    def save_value(self):
+        valor = self.input_value.text()
+        valor_numerico = float(valor)
+        self.view.set_edge_value(valor_numerico)   
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
     window = MainFrame()
-    window.setWindowTitle("Shape App")
     window.show()
     sys.exit(app.exec_())
