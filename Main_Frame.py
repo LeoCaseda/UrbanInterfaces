@@ -3,14 +3,20 @@ from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QLineEdit, QPushButton, QMenuBar
 )
 from PyQt5.QtCore import Qt
-from DrawingView import DrawingView as DrawingView  # Asegurate de tener esta clase
+from DrawingController import DrawingController
+from DrawingView import DrawingView
 import sys
 
 class MainFrame(QMainWindow):
     def __init__(self):
         super().__init__()
 
-        self.view = DrawingView()
+        # Crear controlador y vista usando patrón MVC
+        self.controller = DrawingController()
+        self.view = DrawingView(self.controller)
+        self.controller.set_view(self.view)
+        
+        # Establecer la vista como widget central
         self.setCentralWidget(self.view)
 
         self.create_menu()
@@ -25,23 +31,23 @@ class MainFrame(QMainWindow):
         color_menu = menubar.addMenu("Color")
 
         poly_action = QAction("Polilínea", self)
-        poly_action.triggered.connect(lambda: self.view.set_draw_mode("Polyline"))
+        poly_action.triggered.connect(lambda: self.controller.set_draw_mode("Polyline"))
         draw_menu.addAction(poly_action)
 
         free_action = QAction("Forma libre", self)
-        free_action.triggered.connect(lambda: self.view.set_draw_mode("Freehand"))
+        free_action.triggered.connect(lambda: self.controller.set_draw_mode("Freehand"))
         draw_menu.addAction(free_action)
 
         select_action = QAction("Selección", self)
-        select_action.triggered.connect(lambda: self.view.set_draw_mode("Select"))
+        select_action.triggered.connect(lambda: self.controller.set_draw_mode("Select"))
         draw_menu.addAction(select_action)
 
         color_red = QAction("Rojo", self)
-        color_red.triggered.connect(lambda: self.view.set_draw_color("Red"))
+        color_red.triggered.connect(lambda: self.controller.set_draw_color("Red"))
         color_menu.addAction(color_red)
 
         color_black = QAction("Negro", self)
-        color_black.triggered.connect(lambda: self.view.set_draw_color("Black"))
+        color_black.triggered.connect(lambda: self.controller.set_draw_color("Black"))
         color_menu.addAction(color_black)
 
     def create_input_box(self):
@@ -67,9 +73,14 @@ class MainFrame(QMainWindow):
         self.addDockWidget(Qt.RightDockWidgetArea, self.text_dock)
      
     def save_value(self):
-        valor = self.input_value.text()
-        valor_numerico = float(valor)
-        self.view.set_edge_value(valor_numerico)   
+        try:
+            valor = self.input_value.text()
+            if valor:  # Solo procesar si hay texto
+                valor_numerico = float(valor)
+                self.controller.set_edge_value(valor_numerico)
+        except ValueError:
+            # Ignorar valores no numéricos
+            pass
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)

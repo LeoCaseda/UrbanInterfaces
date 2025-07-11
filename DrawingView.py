@@ -1,226 +1,161 @@
 from PyQt5.QtWidgets import (
-    QApplication, QGraphicsView, QGraphicsScene, QGraphicsPixmapItem, QGraphicsPolygonItem, 
+    QGraphicsView, QGraphicsScene, QGraphicsPixmapItem, QGraphicsPolygonItem,
     QFileDialog, QGraphicsLineItem, QGraphicsPathItem
 )
-from PyQt5.QtGui import QPixmap, QPen, QColor, QPainter, QPainterPath
+from PyQt5.QtGui import QPixmap, QPen, QColor, QPainter
 from PyQt5.QtCore import Qt, QLineF, QPointF, QRectF
-from Editable_path_Item import EditablePathItem
-from Shape import Shape
 import sys
 
 
 class DrawingView(QGraphicsView):
-    def __init__(self):
+    def __init__(self, controller):
         super().__init__()
-
+        self.controller = controller
+        
         # Crear la escena y establecerla
         self.scene = QGraphicsScene()
         self.setScene(self.scene)
-
-        # Herramientas de vista
-        self.file_path = None
-        
-        # Cargar imagen de fondo
-        self.load_background_image()  
         
         # Configurar renderizado y transformación
         self.setRenderHint(QPainter.Antialiasing)
         self.setDragMode(QGraphicsView.ScrollHandDrag)
         self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
         
-        # Escala de zoom
-        self.scale_factor = 1.15
-
-        # Herramientas de dibujo
-        self_shape_id = 0
-        self.draw_mode = "Freehand"  # Valor por defecto
-        self.is_drawing = False 
-        self.shape = None
-        self.point_list = []
-        
-        
-        
-        self.pen = QPen(Qt.black, 2)  # Configuro el lapiz para dibujar
-        self.temp_pen = QPen(Qt.red, 2, Qt.DashLine)
-        
-        
-        
-        
-        self.drawing_path = None
+        # Items temporales de la vista
         self.path_item = None
-        self.drawing_temp_path = None
         self.temp_path_item = None
-        self.current_coord = None
-        self.editable_mode = False
-        self.shape_path = []
+        self.select_rect_item = None
         
-        self.select_start = None
-        self.select_rect_item = None 
-        self.color = "Black"  
-
-
-#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-#////////////////////////////////////////////////////   CÓDIGO DE ZOOM Y PANEO   ////////////////////////////////////////////////////////////////////
-#////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-
+        # Cargar imagen de fondo
+        self.load_background_image()
+    
     def load_background_image(self):
-        self.file_path, _ = QFileDialog.getOpenFileName(
+        """Carga una imagen de fondo"""
+        file_path, _ = QFileDialog.getOpenFileName(
             self, "Seleccionar plano base", "", "Imágenes (*.png *.jpg *.jpeg *.bmp *.gif)"
         )
-        if self.file_path:
-            pixmap = QPixmap(self.file_path)
+        if file_path:
+            pixmap = QPixmap(file_path)
             if not pixmap.isNull():
                 item = QGraphicsPixmapItem(pixmap)
                 item.setZValue(-1)
                 self.scene.addItem(item)
+                self.controller.set_file_path(file_path)
             else:
-                print(f"Error: No se pudo cargar la imagen '{self.file_path}'.")
-
+                print(f"Error: No se pudo cargar la imagen '{file_path}'.")
     
     def wheelEvent(self, event):
-        if event.angleDelta().y() > 0 and QApplication.keyboardModifiers() == Qt.ControlModifier:
-            self.scale(self.scale_factor, self.scale_factor)
-        elif (event.angleDelta().y() < 0 and QApplication.keyboardModifiers() == Qt.ControlModifier):
-            self.scale(1 / self.scale_factor, 1 / self.scale_factor)
-
-
-#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-#/////////////////////////////////////////////////////   CÓDIGO DE MANEJO MENU   ////////////////////////////////////////////////////////////////////
-#////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+        """Maneja el evento de scroll del mouse para zoom"""
+        if self.controller:
+            self.controller.handle_wheel_event(event)
+        else:
+            super().wheelEvent(event)
     
-    # Seteo el modo de acuerdo al menu "Dibujar"
-    def set_draw_mode(self, mode):
-        self.draw_mode = mode
-    
-    
-    # Hasta nuevo aviso queda sin utilidad porque se deduce el color del valor de borde
-    def set_draw_color(self, color):
-        self.pen.setColor(QColor(color))   # Cambiar el color
-        self.color = color
-
-    def set_edge_value(self, edge):
-        self.edge_value = edge
-        self.pen.setColor(QColor("Black"))
-        self.color = "Black"
-        if (edge >= 0):
-            self.pen.setColor(QColor("Red"))
-            self.color = "Red"
-            
-
-#////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-#///////////////////////////////////////////////////////   CÓDIGO DE DIBUJO   ///////////////////////////////////////////////////////////////////////
-#////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-
     def mousePressEvent(self, event):
-        scene_pos = self.mapToScene(event.pos())
-        if event.button() == Qt.LeftButton and not self.editable_mode:
-            if self.draw_mode == "Freehand":
-                self.is_drawing = True
-                self.point_list.append(scene_pos, self.color, self.edge_value)
-                # Continuar...
-                
-                self.drawing_path = QPainterPath(scene_pos)
-                if self.path_item:
-                    self.scene.removeItem(self.path_item)
-                self.path_item = self.scene.addPath(self.drawing_path, self.pen)
-            elif self.draw_mode == "Polyline":
-                if self.path_item is None:
-                    self.drawing_path = QPainterPath(scene_pos)
-                    self.path_item = self.scene.addPath(self.drawing_path, self.pen)
-                else:
-                    self.scene.removeItem(self.temp_path_item)
-                    self.drawing_path.lineTo(scene_pos)
-                    self.path_item.setPath(self.drawing_path)
-                self.temp_path_item = None
-                self.current_coord = scene_pos
-            elif self.draw_mode == "Select":
-                self.select_start = scene_pos
-                if self.select_rect_item:
-                    self.scene.removeItem(self.select_rect_item)
-                    self.select_rect_item = None
+        """Maneja el evento de presionar el mouse"""
+        if self.controller:
+            # Si está en modo editable, permitir que los items manejen el evento primero
+            if self.controller.model.editable_mode:
+                super().mousePressEvent(event)
+                return
+            
+            scene_pos = self.mapToScene(event.pos())
+            self.controller.handle_mouse_press(event, scene_pos)
         else:
             super().mousePressEvent(event)
-
-
+    
     def mouseReleaseEvent(self, event):
-        if event.button() == Qt.LeftButton:
-            if self.draw_mode == "Freehand" and self.is_drawing:
-                self.is_drawing = False
-                self.drawing_path.closeSubpath()
-                self.path_item.setPath(self.drawing_path)
-                self.editable_item = EditablePathItem(self.path_item.path(), pen=self.pen)
-                self.scene.removeItem(self.path_item)
-                self.scene.addItem(self.editable_item)
-                self.shape_path.append(self.editable_item)
-                self.path_item = None  # actualizar referencia
-            elif self.draw_mode == "Select" and self.select_start:
+        """Maneja el evento de liberar el mouse"""
+        if self.controller:
+            # Si está en modo editable, permitir que los items manejen el evento primero
+            if self.controller.model.editable_mode:
+                super().mouseReleaseEvent(event)
+                return
+                
+            if event.button() == Qt.LeftButton:
                 scene_pos = self.mapToScene(event.pos())
-                selection_rect = QRectF(self.select_start, scene_pos).normalized()
-
-                # Buscar todos los path dentro del rectángulo
-                for item in self.shape_path:
-                    if selection_rect.contains(item.sceneBoundingRect()):
-                        item.pen.setColor(QColor(self.color))
-                        item.setPen(item.pen)
-                                        
-                # Limpiar rectángulo de selección
-                if self.select_rect_item:
-                    self.scene.removeItem(self.select_rect_item)
-                    self.select_rect_item = None
-                self.select_start = None
+                self.controller.handle_mouse_release(event, scene_pos)
         else:
             super().mouseReleaseEvent(event)
-
-
+    
     def mouseMoveEvent(self, event):
-        if self.draw_mode == "Freehand" and self.is_drawing and self.drawing_path:
+        """Maneja el evento de mover el mouse"""
+        if self.controller:
+            # Si está en modo editable, permitir que los items manejen el evento primero
+            if self.controller.model.editable_mode:
+                super().mouseMoveEvent(event)
+                return
+                
             scene_pos = self.mapToScene(event.pos())
-            self.drawing_path.lineTo(scene_pos)
-            self.path_item.setPath(self.drawing_path)
-        elif self.draw_mode == "Polyline" and self.current_coord:
-            scene_pos = self.mapToScene(event.pos())
-            self.drawing_temp_path = QPainterPath(self.current_coord)
-            self.drawing_temp_path.lineTo(scene_pos)
-            if self.temp_path_item:
-                self.scene.removeItem(self.temp_path_item)
-            self.temp_path_item = self.scene.addPath(self.drawing_temp_path, self.temp_pen)
-        elif self.draw_mode == "Select" and self.select_start:
-            scene_pos = self.mapToScene(event.pos())
-            rect = QRectF(self.select_start, scene_pos).normalized()
-            if self.select_rect_item:
-                self.scene.removeItem(self.select_rect_item)
-            self.select_rect_item = self.scene.addRect(rect, self.temp_pen)
+            self.controller.handle_mouse_move(event, scene_pos)
         else:
             super().mouseMoveEvent(event)
-
-
+    
     def keyPressEvent(self, event):
-        if event.key() == Qt.Key_Return and self.draw_mode == "Polyline" and self.path_item.path().elementCount() > 2:
-            self.drawing_path.closeSubpath()
-            self.path_item.setPath(self.drawing_path)
-            if self.temp_path_item:
-                self.scene.removeItem(self.temp_path_item)
-            self.editable_item = EditablePathItem(self.path_item.path(), pen=self.pen)
-            self.scene.removeItem(self.path_item)
-            self.scene.addItem(self.editable_item)
-            self.path_item = None
-            self.temp_path_item = None
-            self.current_coord = None
-            self.shape_path.append(self.editable_item)
-        elif event.key() == Qt.Key_Return and self.draw_mode == "Freehand":
-            self.path_item = None
-        elif event.key() == Qt.Key_E:
-            self.editable_mode = not self.editable_mode
-            for path in self.shape_path:
-                path.setEditable(self.editable_mode)
-            self.setDragMode(QGraphicsView.NoDrag if self.editable_mode else QGraphicsView.ScrollHandDrag)
+        """Maneja el evento de presionar una tecla"""
+        if self.controller:
+            handled = self.controller.handle_key_press(event)
+            if not handled:
+                super().keyPressEvent(event)
         else:
             super().keyPressEvent(event)
-        
-
-    def highlight_lines_in_rect(self, rect):
+    
+    def create_path_item(self, path, pen):
+        """Crea un item de path en la escena"""
+        self.path_item = self.scene.addPath(path, pen)
+        return self.path_item
+    
+    def update_path_item(self, path):
+        """Actualiza el path item actual"""
+        if self.path_item:
+            self.path_item.setPath(path)
+    
+    def create_temp_path_item(self, path, pen):
+        """Crea un item de path temporal"""
+        if self.temp_path_item:
+            self.scene.removeItem(self.temp_path_item)
+        self.temp_path_item = self.scene.addPath(path, pen)
+        return self.temp_path_item
+    
+    def remove_temp_path_item(self):
+        """Elimina el item de path temporal"""
+        if self.temp_path_item:
+            self.scene.removeItem(self.temp_path_item)
+            self.temp_path_item = None
+    
+    def create_selection_rect(self, rect, pen):
+        """Crea un rectángulo de selección"""
+        if self.select_rect_item:
+            self.scene.removeItem(self.select_rect_item)
+        self.select_rect_item = self.scene.addRect(rect, pen)
+        return self.select_rect_item
+    
+    def remove_selection_rect(self):
+        """Elimina el rectángulo de selección"""
+        if self.select_rect_item:
+            self.scene.removeItem(self.select_rect_item)
+            self.select_rect_item = None
+    
+    def remove_path_item(self):
+        """Elimina el item de path actual"""
+        if self.path_item:
+            self.scene.removeItem(self.path_item)
+            self.path_item = None
+    
+    def add_editable_item(self, editable_item):
+        """Añade un item editable a la escena"""
+        self.scene.addItem(editable_item)
+    
+    def apply_zoom(self, scale_factor):
+        """Aplica zoom a la vista"""
+        self.scale(scale_factor, scale_factor)
+    
+    def set_drag_mode(self, mode):
+        """Establece el modo de arrastre"""
+        self.setDragMode(mode)
+    
+    def highlight_lines_in_rect(self, rect, highlight_color):
+        """Resalta las líneas dentro del rectángulo"""
         for item in self.scene.items():
             if isinstance(item, QGraphicsPolygonItem):
                 polygon = item.polygon()
@@ -228,7 +163,7 @@ class DrawingView(QGraphicsView):
                     p1, p2 = polygon[i], polygon[i + 1]
                     if rect.contains(p1) and rect.contains(p2):
                         line_item = QGraphicsLineItem(QLineF(p1, p2))
-                        line_item.setPen(QPen(self.highlight_color, 2))
+                        line_item.setPen(QPen(highlight_color, 2))
                         self.scene.addItem(line_item)
 
             elif isinstance(item, QGraphicsPathItem):
@@ -239,20 +174,11 @@ class DrawingView(QGraphicsView):
                     p1, p2 = QPointF(e1.x, e1.y), QPointF(e2.x, e2.y)
                     if rect.contains(p1) and rect.contains(p2):
                         line_item = QGraphicsLineItem(QLineF(p1, p2))
-                        line_item.setPen(QPen(self.highlight_color, 2))
+                        line_item.setPen(QPen(highlight_color, 2))
                         self.scene.addItem(line_item)
 
             elif isinstance(item, QGraphicsLineItem):
                 line = item.line()
                 if rect.contains(line.p1()) and rect.contains(line.p2()):
-                    pen = QPen(self.highlight_color, 2)
+                    pen = QPen(highlight_color, 2)
                     item.setPen(pen)
-
-
-# Punto de entrada principal
-if __name__ == "__main__":
-    app = QApplication(sys.argv)
-    view = DrawingView()
-    view.setWindowTitle("Shape App")
-    view.show()
-    sys.exit(app.exec_())
