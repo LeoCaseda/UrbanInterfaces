@@ -34,7 +34,7 @@ class CustomInterface():
         self.border_color = "black"  # Color de borde por defecto
         
         
-        self.root.resizable(False, False)
+        #self.root.resizable(False, False)
         
         # Establecer el logo
         self.set_window_logo("logo_interfases.ico")  # Cambia esto a la ruta de tu imagen
