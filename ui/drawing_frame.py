@@ -5,6 +5,7 @@ from PyQt5.QtGui import QIcon
 
 from core.drawing_view import DrawingView
 from core.data_manager import save_project, load_project
+import os
 
 class Drawing_Frame(QMainWindow):
     
@@ -19,6 +20,10 @@ class Drawing_Frame(QMainWindow):
         # --- State ---
         self.settings = QSettings("ProyectoSimulacion", "DrawingApp")
         self.undo_stack = None  # placeholder for future QUndoStack
+        icon_path = os.path.join(os.path.dirname(__file__), "..", "logo_interfases.ico")
+        icon_path = os.path.abspath(icon_path)
+        if os.path.exists(icon_path):
+            self.setWindowIcon(QIcon(icon_path))
 
         # --- UI: Menus, Toolbars, Docks, Status ---
         self.create_options_menu()

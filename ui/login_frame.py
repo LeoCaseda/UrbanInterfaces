@@ -1,8 +1,10 @@
 from PyQt5.QtWidgets import QWidget, QVBoxLayout, QPushButton, QLabel, QMessageBox, QApplication
 from PyQt5.QtCore import Qt, pyqtSignal
+from PyQt5.QtGui import QIcon
 from .main_frame import Main_Frame
 from .drawing_frame import Drawing_Frame
 from core.rules_loader import load_rules
+import os
 
 class Login_Frame(QWidget):
     loggedIn = pyqtSignal()
@@ -19,6 +21,10 @@ class Login_Frame(QWidget):
         layout.setAlignment(Qt.AlignCenter)
 
         lbl_titulo = QLabel("Proyecto de Simulación Ambiental")
+        icon_path = os.path.join(os.path.dirname(__file__), "..", "logo_interfases.ico")
+        icon_path = os.path.abspath(icon_path)
+        if os.path.exists(icon_path):
+            self.setWindowIcon(QIcon(icon_path))
         lbl_titulo.setAlignment(Qt.AlignCenter)
         lbl_titulo.setStyleSheet("font-size:18px; font-weight:bold; color:#1f4e9d;")
 

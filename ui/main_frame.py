@@ -49,7 +49,8 @@ class Main_Frame(QWidget):
 
         self.rules = rules or {"threshold": 4.0}
         self.setWindowTitle("Interfaz de Simulación")
-        icon_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "assets", "icons", "logo_interfases.jpg")
+        icon_path = os.path.join(os.path.dirname(__file__), "..", "logo_interfases.ico")
+        icon_path = os.path.abspath(icon_path)
         if os.path.exists(icon_path):
             self.setWindowIcon(QIcon(icon_path))
         self.resize(1400, 780)
