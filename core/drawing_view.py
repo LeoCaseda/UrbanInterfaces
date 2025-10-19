@@ -7,7 +7,7 @@ from PyQt5.QtGui import QPixmap, QPen, QColor, QPainter, QPainterPath
 from PyQt5.QtCore import Qt, QLineF, QPointF, QRectF, pyqtSignal, QPoint
 from .editable_path_item_2 import EditablePathItem, HandleItem
 
-
+from ui.load_frame import FactorDialog
 
 class DrawingView(QGraphicsView):
     
@@ -219,6 +219,8 @@ class DrawingView(QGraphicsView):
         if self.draw_mode == "Polyline" and self.editable_item is not None:
             if event.key() in (Qt.Key_Return, Qt.Key_Enter):
                 self.editable_item.close(self.pen)
+                dlg = FactorDialog(parent=self.window())
+                dlg.exec_()
                 # TIP: no pongas None acá si querés seguir editando la forma cerrada
                 return
             elif event.key() == Qt.Key_E:
