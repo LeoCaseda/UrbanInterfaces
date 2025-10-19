@@ -28,4 +28,4 @@ ProyectoSimulacion/
 - `core/` contiene lógica de negocio (simulación, reglas, persistencia).
 - `ui/` contiene todas las pantallas PyQt5.
 - `assets/` queda reservado para íconos e imágenes.
-- El código mantiene tus clases y comportamiento original, con pequeñas mejoras de robustez.
+
