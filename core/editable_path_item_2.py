@@ -294,3 +294,5 @@ def _project_point_on_segment(p: QPointF, a: QPointF, b: QPointF) -> QPointF:
 
 
 
+
+
