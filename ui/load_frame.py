@@ -12,7 +12,7 @@ from PyQt5.QtWidgets import (
 
 # Importá tu clase de validación (como en tu Tkinter)
 try:
-    from validacion import Validacion
+    from .validacion import Validacion
 except Exception:
     Validacion = None  # si no está disponible, aviso al usuario al guardar
 
