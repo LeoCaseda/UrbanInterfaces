@@ -1,4 +1,3 @@
-# load_app_qt.py
 # -*- coding: utf-8 -*-
 import sys
 from PyQt5.QtCore import QTimer
@@ -50,33 +49,33 @@ class FactorDialog(QDialog):
 
         # --- Ventana ---
         self.setWindowTitle("Ingreso de datos de interface")
-        self.setWindowFlag(Qt.WindowCloseButtonHint, True)   # mostramos la X, pero la bloqueamos en closeEvent
-        self.setFixedSize(480, 640)                          # tamaño fijo y prolijo
-        self.setWindowIcon(QIcon())                          # podés poner tu ícono aquí
+        self.setWindowFlag(Qt.WindowCloseButtonHint, True)  # mostramos la X, pero la bloqueamos en closeEvent
+        self.setFixedSize(480, 640)  # tamaño fijo y prolijo
+        self.setWindowIcon(QIcon())  # podés poner tu ícono aquí
 
         # --- Estilos (QSS) ---
         self.setStyleSheet("""
             QDialog {
-                background: #0f172a;                 /* slate-900 */
+                background: #0f172a;            /* slate-900 */
             }
             QLabel#Title {
-                color: #e2e8f0;                      /* slate-200 */
+                color: #e2e8f0;                /* slate-200 */
                 font-size: 20px;
                 font-weight: 700;
                 letter-spacing: 0.3px;
             }
             QLabel#Subtitle {
-                color: #94a3b8;                      /* slate-400 */
+                color: #94a3b8;                /* slate-400 */
                 font-size: 12.5px;
             }
             QLabel {
-                color: #e2e8f0;                      /* slate-200 */
+                color: #e2e8f0;                /* slate-200 */
                 font-size: 14px;
             }
             QLineEdit, QComboBox, QDoubleSpinBox {
-                background: #111827;                 /* gray-900 */
-                color: #e5e7eb;                      /* gray-200 */
-                border: 1px solid #334155;           /* slate-700 */
+                background: #111827;            /* gray-900 */
+                color: #e5e7eb;                /* gray-200 */
+                border: 1px solid #334155;      /* slate-700 */
                 border-radius: 10px;
                 padding: 6px 8px;
             }
@@ -89,21 +88,21 @@ class FactorDialog(QDialog):
                 font-weight: 600;
             }
             QPushButton#Primary {
-                background: #2563eb;                 /* blue-600 */
+                background: #2563eb;            /* blue-600 */
                 color: white;
-                border: 1px solid #1d4ed8;           /* blue-700 */
+                border: 1px solid #1d4ed8;      /* blue-700 */
             }
             QPushButton#Primary:hover {
                 background: #1d4ed8;
             }
             QPushButton#Ghost {
                 background: transparent;
-                color: #93c5fd;                      /* blue-300 */
+                color: #93c5fd;                /* blue-300 */
                 border: 1px dashed #334155;
             }
             QFrame#Card {
-                background: #0b1220;                 /* oscurecido */
-                border: 1px solid #1f2937;           /* gray-800 */
+                background: #0b1220;            /* oscurecido */
+                border: 1px solid #1f2937;      /* gray-800 */
                 border-radius: 16px;
             }
             QToolTip {
@@ -141,8 +140,8 @@ class FactorDialog(QDialog):
 
         # Campos
         self.tipo_factor = QComboBox()
-        self.tipo_factor.addItems(["Fisico", "Simbolico", "Cultural"])
-        self.tipo_factor.setCurrentText("Fisico")
+        self.tipo_factor.addItems(["Fisicos", "Sociales", "Simbolicos", "Compuestos"])
+        self.tipo_factor.setCurrentText("Fisicos") # <-- CORREGIDO (era "Fisico")
         self.tipo_factor.setToolTip("Seleccioná el tipo general del factor")
 
         # --------- Componente (con encabezados no seleccionables) ----------
@@ -150,76 +149,18 @@ class FactorDialog(QDialog):
         self.componente.setToolTip("Elegí el componente (1 a 32)")
 
         model = QStandardItemModel(self.componente)
-
-        def add_header(texto: str):
-            it = QStandardItem(texto)
-            it.setFlags(Qt.NoItemFlags)           # No seleccionable ni habilitable
-            f = QFont()
-            f.setBold(True)                       # Negrita para verse como título
-            it.setFont(f)
-            model.appendRow(it)
-
-        def add_item(texto: str):
-            it = QStandardItem(texto)
-            it.setFlags(Qt.ItemIsSelectable | Qt.ItemIsEnabled)
-            model.appendRow(it)
-
-        # --- Cargar datos ---
-        add_header("Físicos")
-        add_item("  1 - TRAZADO")
-        add_item("  2 - PARCELARIO")
-        add_item("  3 - DENSIDAD EDILICIA")
-        add_item("  4 - TIPOLOGÍA EDILICIA")
-        add_item("  5 - AREAS ESPECIALES")
-        add_item("  6 - INFRAEST. URBANA PROD.")
-        add_item("  7 - VERDE URBANO")
-        add_item("  8 - CORREDORES VERDES")
-        add_item("  9 - ESPACIOS VERDES")
-        add_item("  10 - INFRAESTRUCTURA DE")
-        add_item("  11 - SERVICIOS")
-        add_item("  12 - ESPACIO PÚBLICO")
-        add_item("  13 - MEDIO NATURAL")
-        add_item("  14 - SERVICIOS URBANOS")
-        add_item("  15 - FLUJO VEHICULAR")
-        add_item("  16 - NORMATIVA")
-        add_item("  17 - ARTE URBANO")
-
-        add_header("Sociales")
-        add_item("  18 - POBLACION/DENSIDAD")
-        add_item("  19 - POBLACION/NSE")
-        add_item("  20 - APOB/AMBIENTE SOCIAL")
-        add_item("  21 - ACTIV. EN EL ESPACIO PUB.")
-        add_item("  22 - EQUIPAMIENTO")
-        add_item("  23 - COMERCIO")
-        add_item("  24 - USO DEL SUELO")
-        add_item("  25 - FLUJO PEATONAL")
-        add_item("  26 - FLUJO PEATONAL ESTAC.")
-
-        add_header("Simbólicos")
-        add_item("  27 - SIMBOLISMO ESPACIO PÚB.")
-        add_item("  28 - SIMBOLISMO ACTIVIDADES")
-        add_item("  29 - SIMBOLISMO EDIFICIOS")
-
-        add_header("Compuestos")
-        add_item("  30 - CONFORT AMBIENTAL")
-        add_item("  31 - ACCESIBILIDAD")
-        add_item("  32 - VALOR DEL SUELO")
-
         self.componente.setModel(model)
 
-        # Seleccionar por defecto el primer ítem real (no encabezado)
-        # Busca la primera fila habilitada/seleccionable
-        def first_selectable_row(m: QStandardItemModel) -> int:
-            for r in range(m.rowCount()):
-                it = m.item(r)
-                if it and (it.flags() & Qt.ItemIsEnabled) and (it.flags() & Qt.ItemIsSelectable):
-                    return r
-            return -1
 
-        idx = first_selectable_row(model)
-        if idx >= 0:
-            self.componente.setCurrentIndex(idx)
+        # --- Cargar datos dinámicamente ---
+        # Conectar la señal para que se actualice cuando el usuario cambia el "Tipo de factor"
+        self.tipo_factor.currentTextChanged.connect(self._actualizar_componentes)
+        
+        # Cargar los datos iniciales basados en la selección por defecto ("Fisicos")
+        self._actualizar_componentes(self.tipo_factor.currentText())
 
+
+        # --- El resto de los campos ---
         self.nombre_factor = QLineEdit()
         self.nombre_factor.setPlaceholderText("Ej: Equipamiento barrial")
         self.nombre_factor.setToolTip("Nombre descriptivo del factor")
@@ -228,14 +169,14 @@ class FactorDialog(QDialog):
         rng_min, rng_max, step = 0.0, 7.00, 0.1
 
         def mk_spin(tooltip):
-            w = SelectAllDoubleSpinBox()   # <-- en vez de QDoubleSpinBox()
+            w = SelectAllDoubleSpinBox()  # <-- en vez de QDoubleSpinBox()
             w.setRange(rng_min, rng_max)
             w.setSingleStep(step)
             w.setDecimals(2)
             w.setToolTip(tooltip)
             w.setButtonSymbols(QDoubleSpinBox.NoButtons)
             w.setAlignment(Qt.AlignRight)
-            w.setFocusPolicy(Qt.StrongFocus)   # Tab o clic dan foco y seleccionan 0.00
+            w.setFocusPolicy(Qt.StrongFocus)  # Tab o clic dan foco y seleccionan 0.00
             # (opcional) para evitar cambios mientras tipeás, si quieres:
             # w.setKeyboardTracking(False)
             return w
@@ -319,11 +260,91 @@ class FactorDialog(QDialog):
             "Esta ventana no permite salir sin guardar. Completá y presioná «Guardar Factor»."
         )
 
+    def _first_selectable_row(self, m: QStandardItemModel) -> int:
+        """Busca la primera fila habilitada/seleccionable en un modelo."""
+        for r in range(m.rowCount()):
+            it = m.item(r)
+            if it and (it.flags() & Qt.ItemIsEnabled) and (it.flags() & Qt.ItemIsSelectable):
+                return r
+        return -1
+
+    def _actualizar_componentes(self, tipo_seleccionado: str):
+        """
+        Limpia y rellena el QComboBox 'componente' basado en el 'tipo_factor' seleccionado.
+        """
+        model = self.componente.model()
+        model.clear()
+
+        # --- Helpers para agregar ítems ---
+        def add_header(texto: str):
+            it = QStandardItem(texto)
+            it.setFlags(Qt.NoItemFlags)  # No seleccionable ni habilitable
+            f = QFont()
+            f.setBold(True)  # Negrita para verse como título
+            it.setFont(f)
+            model.appendRow(it)
+
+        def add_item(texto: str):
+            it = QStandardItem(texto)
+            it.setFlags(Qt.ItemIsSelectable | Qt.ItemIsEnabled)
+            model.appendRow(it)
+
+        # --- Lógica de población ---
+        if tipo_seleccionado == "Fisicos":
+            add_header("Físicos")
+            add_item("  1 - TRAZADO")
+            add_item("  2 - PARCELARIO")
+            add_item("  3 - DENSIDAD EDILICIA")
+            add_item("  4 - TIPOLOGÍA EDILICIA")
+            add_item("  5 - AREAS ESPECIALES")
+            add_item("  6 - INFRAEST. URBANA PROD.")
+            add_item("  7 - VERDE URBANO")
+            add_item("  8 - CORREDORES VERDES")
+            add_item("  9 - ESPACIOS VERDES")
+            add_item("  10 - INFRAESTRUCTURA DE")
+            add_item("  11 - SERVICIOS")
+            add_item("  12 - ESPACIO PÚBLICO")
+            add_item("  13 - MEDIO NATURAL")
+            add_item("  14 - SERVICIOS URBANOS")
+            add_item("  15 - FLUJO VEHICULAR")
+            add_item("  16 - NORMATIVA")
+            add_item("  17 - ARTE URBANO")
+
+        elif tipo_seleccionado == "Sociales":
+            add_header("Sociales")
+            add_item("  18 - POBLACION/DENSIDAD")
+            add_item("  19 - POBLACION/NSE")
+            add_item("  20 - APOB/AMBIENTE SOCIAL")
+            add_item("  21 - ACTIV. EN EL ESPACIO PUB.")
+            add_item("  22 - EQUIPAMIENTO")
+            add_item("  23 - COMERCIO")
+            add_item("  24 - USO DEL SUELO")
+            add_item("  25 - FLUJO PEATONAL")
+            add_item("  26 - FLUJO PEATONAL ESTAC.")
+
+        elif tipo_seleccionado == "Simbolicos":
+            add_header("Simbólicos")
+            add_item("  27 - SIMBOLISMO ESPACIO PÚB.")
+            add_item("  28 - SIMBOLISMO ACTIVIDADES")
+            add_item("  29 - SIMBOLISMO EDIFICIOS")
+
+        elif tipo_seleccionado == "Compuestos":
+            add_header("Compuestos")
+            add_item("  30 - CONFORT AMBIENTAL")
+            add_item("  31 - ACCESIBILIDAD")
+            add_item("  32 - VALOR DEL SUELO")
+
+        # Seleccionar por defecto el primer ítem real (no encabezado)
+        idx = self._first_selectable_row(model)
+        if idx >= 0:
+            self.componente.setCurrentIndex(idx)
+
+
     def _collect_data(self):
         # recolectar datos en los mismos nombres que usás
         propiedades = {
             "tipo_factor": self.tipo_factor.currentText(),
-            "componente": self.componente.currentText(),
+            "componente": self.componente.currentText().strip(), # .strip() para sacar espacios
             "nombre_factor": self.nombre_factor.text().strip(),
             "diversidad": float(self.diversidad.value()),
             "masa_critica": float(self.masa_critica.value()),
@@ -375,7 +396,7 @@ class FactorDialog(QDialog):
             # Estilo aplicado DIRECTO al botón (fiable en Windows)
             ok_btn.setStyleSheet("""
             QPushButton {
-                background-color: #2563eb;   /* blue-600 */
+                background-color: #2563eb;  /* blue-600 */
                 color: white;
                 border: 1px solid #1d4ed8;
                 border-radius: 10px;
