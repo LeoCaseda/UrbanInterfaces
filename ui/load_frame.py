@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 import sys
 from PyQt5.QtCore import QTimer
 from PyQt5.QtCore import Qt
@@ -247,18 +246,65 @@ class FactorDialog(QDialog):
     # Bloquear cierre como en tu Tkinter
     def closeEvent(self, event):
         if not self._saved:
-            QMessageBox.information(self, "Información",
-                                    "No puedes cerrar esta ventana hasta guardar el factor.")
+            # ANTES: QMessageBox.information(self, "Información", ...)
+            self._show_styled_message_box(
+                "Información",
+                "No puedes cerrar esta ventana hasta guardar el factor."
+            )
             event.ignore()
         else:
             super().closeEvent(event)
 
     def _on_cancel_clicked(self):
-        QMessageBox.information(
-            self,
+        # ANTES: QMessageBox.information(self, "Información", ...)
+        self._show_styled_message_box(
             "Información",
             "Esta ventana no permite salir sin guardar. Completá y presioná «Guardar Factor»."
         )
+
+    def _show_styled_message_box(self, title: str, text: str, icon: QMessageBox.Icon = QMessageBox.Information):
+        """Muestra un QMessageBox con el estilo oscuro de la UI."""
+        msg = QMessageBox(self)
+        msg.setIcon(icon)
+        msg.setWindowTitle(title)
+        msg.setText(text)
+
+        # 1. Importar QStyleFactory (necesario para Fusion)
+        from PyQt5.QtWidgets import QStyleFactory
+        
+        # 2. Aplicar el estilo de Fusion (esencial para que QSS funcione bien)
+        msg.setStyle(QStyleFactory.create("Fusion"))
+
+        # 3. Aplicar QSS al fondo del diálogo y al texto
+        msg.setStyleSheet("""
+            QMessageBox {
+                background-color: #0f172a; /* slate-900 */
+            }
+            QLabel {
+                color: #e2e8f0;            /* slate-200 */
+                font-size: 14px;
+            }
+        """)
+
+        # 4. Estilizar el botón "OK" (o el botón por defecto para el ícono)
+        # Usamos Ok como default para .Information, .Warning, .Critical
+        ok_btn = msg.addButton(QMessageBox.Ok)
+        ok_btn.setStyleSheet("""
+            QPushButton {
+                background-color: #2563eb;  /* blue-600 */
+                color: white;
+                border: 1px solid #1d4ed8;
+                border-radius: 10px;
+                padding: 8px 14px;
+                font-weight: 600;
+                min-width: 60px; /* Ancho mínimo */
+            }
+            QPushButton:hover  { background-color: #1d4ed8; }
+            QPushButton:pressed{ background-color: #2563eb; }
+        """)
+
+        msg.exec_()
+
 
     def _first_selectable_row(self, m: QStandardItemModel) -> int:
         """Busca la primera fila habilitada/seleccionable en un modelo."""
@@ -372,7 +418,8 @@ class FactorDialog(QDialog):
                     return
             else:
                 v = Validacion()
-                ok = v.validar_campos(
+                # 1. Llamamos a la validación
+                validation_result = v.validar_campos(
                     str(props["nombre_factor"]),
                     str(props["diversidad"]),
                     str(props["masa_critica"]),
@@ -381,9 +428,16 @@ class FactorDialog(QDialog):
                     str(props["coef_crecimiento"]),
                     str(props["coef_mantenimiento"]),
                 )
-                if not ok:
-                    # Si tu Validacion muestra messageboxes, quizá ya informó; igual paro acá.
-                    return
+                
+                # 2. Comprobamos el resultado. Si NO es True, es un string de error.
+                if validation_result is not True:
+                    # 3. Mostramos el error con NUESTRO estilo
+                    self._show_styled_message_box(
+                        "Error de Validación",
+                        validation_result,  # <-- El mensaje de error de la clase Validacion
+                        QMessageBox.Warning
+                    )
+                    return # Detenemos el guardado
 
             # ── Mensaje de éxito con botón OK bien visible ──
             msg = QMessageBox(self)
@@ -426,7 +480,12 @@ class FactorDialog(QDialog):
             self.accept()  # cierra el diálogo
 
         except Exception as e:
-            QMessageBox.critical(self, "Error", f"Ocurrió un error al guardar:\n{e}")
+            # ANTES: QMessageBox.critical(self, "Error", f"Ocurrió un error al guardar:\n{e}")
+            self._show_styled_message_box(
+                "Error",
+                f"Ocurrió un error al guardar:\n{e}",
+                QMessageBox.Critical
+            )
 
 # Ejemplo de uso autónomo
 def on_saved(propiedades: dict):

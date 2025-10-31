@@ -1,39 +1,27 @@
-from tkinter import messagebox
-
 class Validacion:
     
     def validar_campos(self, nombre_factor, diversidad, masa_critica, orden, calidad, coef_crecimiento, coef_mantenimiento):
-        """Valida que todos los campos del formulario estén llenos y que los valores sean correctos."""
+        """
+        Valida que todos los campos del formulario.
+        Retorna True si es válido, o un string con el mensaje de error si no lo es.
+        """
         
         # Verificación de campos vacíos
         if not nombre_factor.strip():
-            messagebox.showerror("Error", "El nombre del factor no puede estar vacío.")
-            return False
+            return "El nombre del factor no puede estar vacío."
         if not diversidad.strip():
-            messagebox.showerror("Error", "La diversidad no puede estar vacía.")
-            return False
+            return "La diversidad no puede estar vacía."
         if not masa_critica.strip():
-            messagebox.showerror("Error", "La masa crítica no puede estar vacía.")
-            return False
+            return "La masa crítica no puede estar vacía."
         if not orden.strip():
-            messagebox.showerror("Error", "El orden no puede estar vacío.")
-            return False
+            return "El orden no puede estar vacío."
         if not calidad.strip():
-            messagebox.showerror("Error", "La calidad no puede estar vacía.")
-            return False
+            return "La calidad no puede estar vacía."
         if not coef_crecimiento.strip():
-            messagebox.showerror("Error", "El coeficiente de crecimiento no puede estar vacío.")
-            return False
+            return "El coeficiente de crecimiento no puede estar vacío."
         if not coef_mantenimiento.strip():
-            messagebox.showerror("Error", "El coeficiente de mantenimiento no puede estar vacío.")
-            return False
+            return "El coeficiente de mantenimiento no puede estar vacío."
 
-
-        # Verificación de que el nombre del factor sea alfabético
-        if not nombre_factor.isalpha():
-            messagebox.showerror("Error", "El nombre del factor solo puede contener caracteres alfabéticos.")
-            return False
-        
         # Verificación de que los valores numéricos sean válidos
         try:
             float(diversidad)
@@ -43,7 +31,9 @@ class Validacion:
             float(coef_crecimiento)
             float(coef_mantenimiento)
         except ValueError:
-            messagebox.showerror("Error", "Todos los valores numéricos deben ser válidos.")
-            return False
+            return "Todos los valores numéricos (diversidad, orden, etc.) deben ser válidos."
 
-        return True
+        # NOTA: Quité la validación .isalpha() porque "Equipamiento barrial" 
+        # (tu ejemplo) fallaría. La validación de "no vacío" es la más importante.
+
+        return True # Si todo está bien, retorna True
