@@ -1,6 +1,6 @@
 from PyQt5.QtCore import QRectF, pyqtSignal, QPointF, Qt
 from PyQt5.QtGui import QPainterPath, QPen, QBrush, QColor
-from PyQt5.QtWidgets import QGraphicsObject, QGraphicsPathItem
+from PyQt5.QtWidgets import QGraphicsObject, QGraphicsPathItem, QColorDialog
 
 # ========================= HandleItem (nodo editable) =========================
 class HandleItem(QGraphicsObject):
@@ -85,18 +85,32 @@ class SegmentItem(QGraphicsPathItem):
         self.setPath(p)
 
     def _update_pen(self):
-        # El pen del tramo SIEMPRE se toma del handle origen (h1)
-        self.setPen(self._h1.penToNext())
+        pen = self._h1.penToNext()
+        pen.setCapStyle(Qt.RoundCap)
+        pen.setJoinStyle(Qt.RoundJoin)
+        self.setPen(pen)
 
     def mouseDoubleClickEvent(self, event):
         # Insertar punto en este tramo al hacer doble-click (si el padre lo permite)
         parent = self.parentItem()
-        if hasattr(parent, "_on_segment_double_clicked"):
+        if hasattr(parent, "_on_segment_double_clicked") and self._h1.isVisible():
             scene_p = self.mapToScene(event.pos())
             parent._on_segment_double_clicked(self, scene_p)
             event.accept()
             return
         super().mouseDoubleClickEvent(event)
+    
+    def mousePressEvent(self, event):
+        if event.button() == Qt.RightButton and self._h1.isVisible():
+            col = QColorDialog.getColor(self.pen().color(), None, "Elegí el color de este tramo")
+            if col.isValid():
+                p = self._h1.penToNext()
+                p.setColor(col)
+                p.setWidthF(max(1.0, p.widthF()))
+                self._h1.setPenToNext(p)  # esto ya disparará _update_pen
+            event.accept()
+            return
+        super().mousePressEvent(event)
     
     @property
     def handles(self):
@@ -114,6 +128,7 @@ class EditablePathItem(QGraphicsObject):
         self._handles = []   # type: list[HandleItem]
         self._segments = []  # type: list[SegmentItem]
         self._closed = False
+        self._editing = False  # <-- estado interno
         
         self._default_pen = QPen(pen)  # pen por defecto para tramos nuevos
         
@@ -124,8 +139,6 @@ class EditablePathItem(QGraphicsObject):
         # este item no pinta contenido propio (solo hijos)
         self.setFlag(self.GraphicsItemFlag.ItemHasNoContents, True)
 
-        # guarda el "pen por defecto" que usaste para arrancar
-        self._default_pen = QPen(pen)
 
     # --- QGraphicsObject requeridos (no dibuja contenido propio) ---
     def boundingRect(self) -> QRectF:
@@ -153,10 +166,10 @@ class EditablePathItem(QGraphicsObject):
             return None
 
         h_new = HandleItem(pt, radius=4.0, parent=self, pen_to_next=self._default_pen)
+        
         # hereda estado de edición actual (por si está oculto)
         if self._handles:
             h_new.setEditable(self._handles[0].isVisible())
-
         if self._handles:
             h_last = self._handles[-1]
             # El color del tramo h_last -> h_new viene del handle origen:
