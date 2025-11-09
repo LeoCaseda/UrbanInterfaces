@@ -1,10 +1,35 @@
+import sys
 from PyQt5.QtWidgets import (QMainWindow, QAction, QDockWidget, QWidget, QVBoxLayout, QLineEdit, 
-    QToolBar, QActionGroup, QFormLayout, QLabel, QSlider, QComboBox, QDoubleSpinBox, QPushButton, QFileDialog, QMessageBox)
+    QToolBar, QActionGroup, QFormLayout, QLabel, QSlider, QComboBox, QDoubleSpinBox, 
+    QPushButton, QFileDialog, QMessageBox, QStyleFactory, QApplication, QGraphicsView)
 from PyQt5.QtCore import Qt, QSettings, pyqtSignal
 from PyQt5.QtGui import QIcon
 
-from core.drawing_view import DrawingView
-from core.data_manager import save_project, load_project
+# --- Importaciones Reales del Proyecto ---
+try:
+    from core.drawing_view import DrawingView
+    from core.data_manager import save_project, load_project
+except ImportError:
+    print("Advertencia: No se pudieron importar los módulos 'core'. Usando simuladores (stubs).")
+    # --- Stubs Mínimos para que el editor no marque error ---
+    if 'DrawingView' not in locals(): 
+        DrawingView = QGraphicsView 
+        DrawingView.load_background_image = lambda self: print("Sim: Cargar imagen de fondo")
+        DrawingView.set_edge_value = lambda self, v: print(f"Sim: set_edge_value {v}")
+        DrawingView.get_zoom_percent = lambda self: 100.0
+        DrawingView.zoom_in_at_cursor = lambda self: print("Sim: Zoom In")
+        DrawingView.zoom_out_at_cursor = lambda self: print("Sim: Zoom Out")
+        DrawingView.zoom_to_percent_at = lambda self, v: print(f"Sim: Zoom a {v}%")
+        DrawingView.set_pan_mode = lambda self, v: print(f"Sim: Pan Mode {v}")
+        DrawingView.set_draw_mode = lambda self, v: print(f"Sim: Draw Mode {v}")
+        DrawingView.set_pen_width = lambda self, v: print(f"Sim: Pen Width {v}")
+        DrawingView.set_draw_color = lambda self, v: print(f"Sim: Draw Color {v}")
+        DrawingView.load_background_image_from_path = lambda self, p: print(f"Sim: Cargar desde {p}")
+        DrawingView.cursorMoved = pyqtSignal(float, float)
+
+    if 'save_project' not in locals(): save_project = lambda data, path: print(f"Sim: Guardar {path}")
+    if 'load_project' not in locals(): load_project = lambda path: {"background_image": "sim/path.jpg"}
+
 import os
 
 class Drawing_Frame(QMainWindow):
@@ -13,13 +38,17 @@ class Drawing_Frame(QMainWindow):
     
     def __init__(self, rules=None, parent = None):
         super().__init__(parent)
+        
+        self.setStyle(QStyleFactory.create("Fusion"))
+        self.setObjectName("DrawingFrame")
+        
         self.rules = rules or {}
         self.view = DrawingView()
         self.setCentralWidget(self.view)
 
         # --- State ---
         self.settings = QSettings("ProyectoSimulacion", "DrawingApp")
-        self.undo_stack = None  # placeholder for future QUndoStack
+        self.undo_stack = None
         icon_path = os.path.join(os.path.dirname(__file__), "..", "logo_interfases.ico")
         icon_path = os.path.abspath(icon_path)
         if os.path.exists(icon_path):
@@ -32,13 +61,13 @@ class Drawing_Frame(QMainWindow):
         self.create_statusbar()
         self.create_input_box()
         
-        
         self._apply_tool("Polyline", source="init")
-        self.setWindowTitle("Shape App")
+        
+        self.setWindowTitle("Editor de Proyecto")
         self.resize(1200, 900)
-
-        # --- Restore layout ---
         self._restore_window_state()
+        
+        self._apply_styles()
 
     def create_options_menu(self):
         menubar = self.menuBar()
@@ -60,12 +89,16 @@ class Drawing_Frame(QMainWindow):
         act_open = menu.addAction("Abrir proyecto...")
         act_open.triggered.connect(self._open_project_dialog)
 
-
     def create_input_box(self):
         self.text_dock = QDockWidget("Valor numérico borde", self)
-        self.text_dock.setFeatures(QDockWidget.NoDockWidgetFeatures)
+        self.text_dock.setFeatures(QDockWidget.NoDockWidgetFeatures) 
+        self.text_dock.setObjectName("InputDock") # ID para QSS
+        
+        
+        self.text_dock.setObjectName("DockValorBorde")
 
         container = QWidget()
+        container.setObjectName("DockContainer") # ID para fondo
         layout = QVBoxLayout()
         layout.setContentsMargins(10, 10, 10, 10)
         layout.setSpacing(5)
@@ -73,10 +106,10 @@ class Drawing_Frame(QMainWindow):
         self.input_value = QLineEdit()
         self.input_value.setPlaceholderText("Ingrese un número")
         self.input_value.setFixedWidth(120)
-
         self.input_value.textChanged.connect(self.save_value)
 
         layout.addWidget(self.input_value, alignment=Qt.AlignTop)
+        layout.addStretch() 
         container.setLayout(layout)
 
         self.text_dock.setWidget(container)
@@ -90,15 +123,15 @@ class Drawing_Frame(QMainWindow):
             valor_numerico = float(text)
             self.view.set_edge_value(valor_numerico)
         except ValueError:
-            # opcional: feedback visual, pero evitamos romper la UI
             pass
-
 
     # ---------------------------- Toolbars ----------------------------
     def create_toolbars(self):
         # Tools toolbar
         tb_tools = QToolBar("Herramientas", self)
         tb_tools.setMovable(True)
+       
+        tb_tools.setObjectName("ToolbarHerramientas")
         self.addToolBar(Qt.TopToolBarArea, tb_tools)
 
         self.tools_group = QActionGroup(self)
@@ -113,10 +146,8 @@ class Drawing_Frame(QMainWindow):
             self.tools_group.addAction(a)
             tb_tools.addAction(a)
 
-        # Default tool
         self.act_select.setChecked(True)
         
-        # Connect tool changes
         for action, name in (
             (self.act_select, "Selección"),
             (self.act_poly,   "Polilínea"),
@@ -127,15 +158,16 @@ class Drawing_Frame(QMainWindow):
                 lambda checked, n=name: checked and self._apply_tool(n, source="toolbar")
             )
 
-
         # Zoom toolbar
         tb_zoom = QToolBar("Zoom", self)
         tb_zoom.setMovable(True)
+       
+        tb_zoom.setObjectName("ToolbarZoom")
         self.addToolBar(Qt.TopToolBarArea, tb_zoom)
 
-        self.act_zoom_in  = QAction("Zoom +", self)
-        self.act_zoom_out = QAction("Zoom -", self)
-        self.act_zoom_fit = QAction("100%", self)
+        self.act_zoom_in   = QAction("Zoom +", self)
+        self.act_zoom_out  = QAction("Zoom -", self)
+        self.act_zoom_fit  = QAction("100%", self)
 
         tb_zoom.addAction(self.act_zoom_out)
         tb_zoom.addAction(self.act_zoom_in)
@@ -148,6 +180,8 @@ class Drawing_Frame(QMainWindow):
         # Edit toolbar (placeholders for future undo/redo)
         tb_edit = QToolBar("Edición", self)
         tb_edit.setMovable(True)
+        
+        tb_edit.setObjectName("ToolbarEdicion")
         self.addToolBar(Qt.TopToolBarArea, tb_edit)
 
         self.act_undo = QAction("Deshacer", self)
@@ -164,34 +198,33 @@ class Drawing_Frame(QMainWindow):
         self.act_hand.setShortcut("H")
         self.act_zoom_in.setShortcut("Ctrl++")
         self.act_zoom_out.setShortcut("Ctrl+-")
-        self.act_zoom_fit.setShortcut("Ctrl+1")  # 100%
-        # Fit to view could be Ctrl+0 if implemented; we keep Ctrl+1 for 100%
+        self.act_zoom_fit.setShortcut("Ctrl+1")
 
     # ---------------------------- Docks ----------------------------
     def create_docks(self):
-        # --- Dock de Propiedades (único) ---
         self.props_dock = QDockWidget("Propiedades", self)
+       
+        self.props_dock.setObjectName("DockPropiedades")
         self.props_dock.setAllowedAreas(Qt.LeftDockWidgetArea | Qt.RightDockWidgetArea)
 
         panel = QWidget()
+        panel.setObjectName("DockContainer") # ID para fondo
         v = QVBoxLayout(panel)
         v.setContentsMargins(10, 10, 10, 10)
         v.setSpacing(8)
 
         form = QFormLayout()
         form.setLabelAlignment(Qt.AlignRight)
+        form.setRowWrapPolicy(QFormLayout.WrapAllRows) # Ayuda al layout
 
-        # Herramienta (Select / Polyline / Freehand / Pan)
         self.cmb_tool = QComboBox()
         self.cmb_tool.addItems(["Selección", "Polilínea", "Forma libre", "Mano/Pan"])
         form.addRow("Herramienta:", self.cmb_tool)
 
-        # Color
         self.cmb_color = QComboBox()
-        self.cmb_color.addItems(["Negro", "Rojo"])
+        self.cmb_color.addItems(["Negro", "Rojo"]) # Puedes añadir más colores
         form.addRow("Color:", self.cmb_color)
 
-        # Grosor
         self.sp_width = QDoubleSpinBox()
         self.sp_width.setRange(0.5, 20.0)
         self.sp_width.setSingleStep(0.5)
@@ -199,16 +232,15 @@ class Drawing_Frame(QMainWindow):
         form.addRow("Grosor:", self.sp_width)
 
         v.addLayout(form)
+        v.addStretch() # Empuja el formulario hacia arriba
 
         self.props_dock.setWidget(panel)
         self.addDockWidget(Qt.RightDockWidgetArea, self.props_dock)
 
-        # --- Conexiones lógicas ---
         self.cmb_tool.currentIndexChanged.connect(self._on_tool_changed)
         self.cmb_color.currentIndexChanged.connect(self._on_color_changed)
         self.sp_width.valueChanged.connect(self.view.set_pen_width)
 
-        # Permitir tabbed docks/animated (si más adelante agregás otros)
         self.setDockOptions(self.dockOptions() | QMainWindow.AllowTabbedDocks | QMainWindow.AnimatedDocks)
 
     # ---------------------------- Status bar ----------------------------
@@ -230,13 +262,11 @@ class Drawing_Frame(QMainWindow):
         self._update_zoom_label(self.view.get_zoom_percent())
         self.view.cursorMoved.connect(self._update_coords)
 
-
     def _update_coords(self, x: float, y: float):
         self.lbl_coords.setText(f"x: {x:.1f} , y: {y:.1f}")
 
     def _update_zoom_label(self, percent: float):
         self.lbl_zoom.setText(f"{percent:.0f}%")
-        # Avoid feedback loops: only set if different
         val = int(percent)
         if abs(self.slider_zoom.value() - val) >= 1:
             self.slider_zoom.blockSignals(True)
@@ -244,19 +274,15 @@ class Drawing_Frame(QMainWindow):
             self.slider_zoom.blockSignals(False)
 
     def _adjust_zoom(self, factor: float):
-        # Leer zoom actual desde la vista (no desde la etiqueta)
         try:
             cur = self.view.get_zoom_percent()
         except Exception:
             cur = 100.0
         newp = max(10.0, min(400.0, cur * factor))
-        self.view.zoom_to_percent(newp)
-        # Actualizar label/slider explícitamente
+        self.view.zoom_to_percent_at(newp)
         self._update_zoom_label(newp)
 
-    
     def _apply_tool(self, tool_name: str, source: str = "combo"):
-        # 1) Aplica en la vista
         if tool_name == "Selección":
             self.view.set_pan_mode(False)
             self.view.set_draw_mode("Select")
@@ -269,7 +295,6 @@ class Drawing_Frame(QMainWindow):
         elif tool_name == "Mano/Pan":
             self.view.set_pan_mode(True)
 
-        # 2) Sincroniza toolbar
         def _set_checked_safely(action, checked):
             old = action.blockSignals(True)
             action.setChecked(checked)
@@ -284,7 +309,6 @@ class Drawing_Frame(QMainWindow):
         for name, act in mapping.items():
             _set_checked_safely(act, name == tool_name)
 
-        # 3) Si el cambio vino de toolbar o init, actualizamos el combo
         if source in ("toolbar", "init"):
             idx = self.cmb_tool.findText(tool_name)
             if idx >= 0:
@@ -292,18 +316,14 @@ class Drawing_Frame(QMainWindow):
                 self.cmb_tool.setCurrentIndex(idx)
                 self.cmb_tool.blockSignals(old)
 
-
-    
     def _on_tool_changed(self, idx: int):
         txt = self.cmb_tool.currentText()
         self._apply_tool(txt, source="combo")
-
 
     def _on_color_changed(self, idx: int):
         txt = self.cmb_color.currentText()
         color = "Black" if txt == "Negro" else "Red"
         self.view.set_draw_color(color)
-
 
     # ---------------------------- Settings save/restore ----------------------------
     def _restore_window_state(self):
@@ -324,13 +344,12 @@ class Drawing_Frame(QMainWindow):
             return
         data = {
             "background_image": getattr(self.view, "file_path", None),
-            # TODO: agregar shapes/propiedades cuando tengas serialización
         }
         try:
             save_project(data, path)
-            QMessageBox.information(self, "Proyecto", "Proyecto guardado correctamente.")
+            self._show_styled_message_box("Proyecto", "Proyecto guardado correctamente.")
         except Exception as e:
-            QMessageBox.critical(self, "Error", f"No se pudo guardar el proyecto:\\n{e}")
+            self._show_styled_message_box("Error", f"No se pudo guardar el proyecto:\n{e}", QMessageBox.Critical)
 
     def _open_project_dialog(self):
         path, _ = QFileDialog.getOpenFileName(self, "Abrir proyecto", "", "Proyecto (*.json)")
@@ -341,14 +360,214 @@ class Drawing_Frame(QMainWindow):
             bg = data.get("background_image")
             if bg:
                 self.view.load_background_image_from_path(bg)
-            QMessageBox.information(self, "Proyecto", "Proyecto cargado correctamente.")
+            self._show_styled_message_box("Proyecto", "Proyecto cargado correctamente.")
         except Exception as e:
-            QMessageBox.critical(self, "Error", f"No se pudo abrir el proyecto:\\n{e}")
+            self._show_styled_message_box("Error", f"No se pudo abrir el proyecto:\n{e}", QMessageBox.Critical)
+
+    def _show_styled_message_box(self, title: str, text: str, icon: QMessageBox.Icon = QMessageBox.Information):
+        msg = QMessageBox(self)
+        msg.setIcon(icon)
+        msg.setWindowTitle(title)
+        msg.setText(text)
+        
+        msg.setStyle(QStyleFactory.create("Fusion"))
+        msg.setStyleSheet("""
+            QMessageBox {
+                background-color: #0f172a; /* slate-900 */
+            }
+            QLabel {
+                color: #e2e8f0;       /* slate-200 */
+                font-size: 14px;
+            }
+        """)
+
+        ok_btn = msg.addButton(QMessageBox.Ok)
+        ok_btn.setStyleSheet("""
+            QPushButton {
+                background-color: #2563eb;  /* blue-600 */
+                color: white;
+                border: 1px solid #1d4ed8;
+                border-radius: 10px;
+                padding: 8px 14px;
+                font-weight: 600;
+                min-width: 60px; /* Ancho mínimo */
+            }
+            QPushButton:hover  { background-color: #1d4ed8; }
+            QPushButton:pressed{ background-color: #2563eb; }
+        """)
+        msg.exec_()
     
     
     def closeEvent(self, event):
-        # En vez de cerrar la app, sólo ocultamos y avisamos al controlador
+        self.settings.setValue("geometry", self.saveGeometry())
+        self.settings.setValue("state", self.saveState())
+        
         self.hide()
         self.closed.emit()
         event.accept()
+
+    def _apply_styles(self):
+        self.setStyleSheet("""
+            QMainWindow#DrawingFrame {
+                background: #0f172a; /* slate-900 */
+            }
+            
+            /* --- Menú Superior (de rules_loader) --- */
+            QMenuBar {
+                background-color: #0f172a; /* slate-900 */
+                color: #e2e8f0; /* slate-200 */
+                border-bottom: 1px solid #334155; /* slate-700 */
+            }
+            QMenuBar::item {
+                background: transparent;
+                padding: 4px 10px;
+                border-radius: 4px;
+            }
+            QMenuBar::item:selected {
+                background-color: #1e293b; /* slate-800 */
+            }
+            QMenu {
+                background-color: #1e293b; /* slate-800 */
+                color: #e2e8f0; /* slate-200 */
+                border: 1px solid #334155; /* slate-700 */
+                padding: 4px;
+            }
+            QMenu::item {
+                padding: 6px 24px;
+                border-radius: 4px;
+            }
+            QMenu::item:selected {
+                background-color: #2563eb; /* blue-600 */
+                color: white;
+            }
+            QMenu::separator {
+                height: 1px;
+                background: #334155; /* slate-700 */
+                margin: 4px 0px;
+            }
+            
+            /* --- Barras de Herramientas (QToolBar) --- */
+            QToolBar {
+                background: #0f172a; /* slate-900 */
+                border-bottom: 1px solid #334155; /* slate-700 */
+                padding: 4px;
+                spacing: 4px;
+            }
+            /* Botones de la barra de herramientas */
+            QToolButton {
+                padding: 6px 8px;
+                border-radius: 6px;
+                background: transparent;
+                color: #e2e8f0; /* slate-200 */
+                font-weight: 500;
+            }
+            QToolButton:hover {
+                background: #1e293b; /* slate-800 */
+            }
+            QToolButton:checked {
+                background: #2563eb; /* blue-600 */
+                color: white;
+            }
+            QToolButton:disabled {
+                color: #475569; /* slate-600 */
+            }
+            
+            /* --- Paneles Flotantes (QDockWidget) --- */
+            QDockWidget {
+                color: #e2e8f0; /* slate-200 */
+                font-weight: 600;
+            }
+            QDockWidget::title {
+                background: #1e293b; /* slate-800 */
+                color: #e2e8f0;
+                padding: 6px 10px;
+                border-radius: 0px;
+                border-bottom: 1px solid #334155; /* slate-700 */
+            }
+            /* Contenido de los Docks */
+            QDockWidget QWidget#DockContainer {
+                background: #0b1220; /* Más oscuro */
+                border: 0px;
+            }
+            
+            /* --- Barra de Estado (QStatusBar) --- */
+            QStatusBar {
+                background: #0f172a;
+                border-top: 1px solid #334155; /* slate-700 */
+                color: #94a3b8; /* slate-400 */
+                font-size: 12px;
+            }
+            QStatusBar QLabel {
+                color: #94a3b8; /* slate-400 */
+                font-size: 12px;
+                padding: 0 5px;
+            }
+            
+            /* --- Slider (QSlider) --- */
+            QSlider::groove:horizontal {
+                border: 1px solid #334155; /* slate-700 */
+                background: #1e293b; /* slate-800 */
+                height: 8px;
+                border-radius: 4px;
+                margin: 2px 0;
+            }
+            QSlider::handle:horizontal {
+                background: #e2e8f0; /* slate-200 */
+                border: 1px solid #94a3b8; /* slate-400 */
+                width: 14px;
+                margin: -4px 0; /* Centra el handle */
+                border-radius: 7px;
+            }
+            QSlider::add-page:horizontal {
+                background: #1e293b; /* slate-800 */
+            }
+            QSlider::sub-page:horizontal {
+                background: #2563eb; /* blue-600 */
+                border-radius: 4px;
+            }
+            
+            /* --- Lienzo (QGraphicsView) --- */
+            QGraphicsView {
+                background-color: #0b1220; /* Fondo del lienzo */
+                border: 1px solid #334155; /* slate-700 */
+                border-radius: 0px;
+            }
+            
+            /* --- Estilos Globales de Controles --- */
+            QLabel {
+                color: #e2e8f0; /* slate-200 */
+                font-size: 14px;
+            }
+            /* Etiquetas de Formularios (en Docks) */
+            QFormLayout QLabel {
+                color: #cbd5e1; /* slate-300 */
+                font-size: 13px;
+                font-weight: 500;
+                padding-top: 4px;
+            }
+
+            QLineEdit, QComboBox, QDoubleSpinBox {
+                background: #111827; /* gray-900 */
+                color: #e5e7eb; /* gray-200 */
+                border: 1px solid #334155; /* slate-700 */
+                border-radius: 8px;
+                padding: 6px 8px;
+                font-size: 13px;
+            }
+            QComboBox::drop-down { border: 0px; }
+            
+            QComboBox QAbstractItemView {
+                background: #1e293b; /* slate-800 */
+                color: #e5e7eb;
+                border: 1px solid #334155; /* slate-700 */
+                selection-background-color: #2563eb; /* blue-600 */
+            }
+            
+            /* --- Tooltips --- */
+            QToolTip {
+                background: #111827;
+                color: #e5e7eb;
+                border: 1px solid #374151;
+            }
+        """)
 
