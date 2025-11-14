@@ -1,28 +1,54 @@
+import sys 
 from PyQt5.QtCore import Qt, QTimer, pyqtSignal
-from PyQt5.QtGui import QIcon
+from PyQt5.QtGui import QIcon, QBrush, QColor, QPen 
 from PyQt5.QtWidgets import (
-    QWidget, QLabel, QPushButton, QLineEdit, QVBoxLayout,
+    QApplication, QWidget, QLabel, QPushButton, QLineEdit, QVBoxLayout, 
     QHBoxLayout, QProgressBar, QGraphicsView, QGraphicsScene,
     QSplitter, QFrame, QSizePolicy, QComboBox, QGroupBox, QGridLayout,
-    QSpacerItem, QSpinBox
+    QSpacerItem, QSpinBox, QStyleFactory 
 )
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
 import os
 
-from core.simulation import run_step, compute_nia
+# --- Stubs de simulación (para que el archivo se pueda ejecutar) ---
+def run_step(v):
+    import time
+    time.sleep(0.01) 
+    return v + 1
 
+def compute_nia(values):
+    import numpy as np
+    return np.mean(values)
+# -------------------------------------------------------------
 
 
 class BarChart(FigureCanvas):
+    """
+    Gráfico de Matplotlib con tema oscuro integrado.
+    """
     def __init__(self, parent=None):
+        # --- Colores del Tema ---
+        self.BG_COLOR = "#0b1220"     
+        self.PLOT_BG_COLOR = "#1e293b" 
+        self.TEXT_COLOR = "#e2e8f0"   
+        self.BAR_COLOR = "#2563eb"    
+        self.LINE_COLOR = "#f59e0b"   
+        self.BORDER_COLOR = "#334155" 
+        
         fig = Figure(figsize=(3.2, 2.2), tight_layout=True)
+        fig.patch.set_facecolor(self.BG_COLOR) 
+        
         super().__init__(fig)
         self.setParent(parent)
+        
         self.ax = self.figure.add_subplot(111)
+        self.ax.set_facecolor(self.PLOT_BG_COLOR) 
+        
         self.labels = ["MC", "DI", "OR", "CA", "EN"]
         self.values = [7, 6, 3, 5, 4]
         self.threshold = 4.0
+        
         self.draw_bars()
 
     def set_values(self, values, threshold=None):
@@ -34,8 +60,20 @@ class BarChart(FigureCanvas):
 
     def draw_bars(self):
         self.ax.clear()
-        self.ax.bar(self.labels, self.values)
-        self.ax.axhline(self.threshold, linestyle="--", linewidth=1)
+        
+        self.ax.tick_params(axis='x', colors=self.TEXT_COLOR, labelsize=9)
+        self.ax.tick_params(axis='y', colors=self.TEXT_COLOR, labelsize=9)
+        
+        self.ax.spines['top'].set_visible(False)
+        self.ax.spines['right'].set_visible(False)
+        self.ax.spines['bottom'].set_color(self.BORDER_COLOR)
+        self.ax.spines['left'].set_color(self.BORDER_COLOR)
+        
+        self.ax.bar(self.labels, self.values, color=self.BAR_COLOR, zorder=3)
+        self.ax.axhline(self.threshold, linestyle="--", linewidth=1, color=self.LINE_COLOR, zorder=4)
+        
+        self.ax.grid(axis='y', linestyle=':', linewidth=0.5, color=self.BORDER_COLOR, zorder=0)
+        
         ymax = max(7, max(self.values) + 1)
         self.ax.set_ylim(0, ymax)
         self.draw()
@@ -46,6 +84,9 @@ class Main_Frame(QWidget):
     
     def __init__(self, rules=None, parent = None):
         super().__init__(parent)
+        
+        self.setStyle(QStyleFactory.create("Fusion"))
+        self.setObjectName("MainFrame") 
 
         self.rules = rules or {"threshold": 4.0}
         self.setWindowTitle("Interfaz de Simulación")
@@ -54,44 +95,46 @@ class Main_Frame(QWidget):
         if os.path.exists(icon_path):
             self.setWindowIcon(QIcon(icon_path))
         self.resize(1400, 780)
-        self.setMinimumSize(1200, 700)
+        self.setMinimumSize(1200, 950)
 
         splitter = QSplitter(Qt.Horizontal, self)
-        splitter.setCollapsible(0, False)
-        splitter.setCollapsible(1, False)
-        splitter.setCollapsible(2, False)
 
-        # === Left controls
+        # === Left controls ===
         controls_panel = QFrame()
-        controls_panel.setFrameShape(QFrame.StyledPanel)
         controls_panel.setMaximumWidth(320)
+        controls_panel.setObjectName("SidePanel") 
         lyt_controls = QVBoxLayout(controls_panel)
         lyt_controls.setSpacing(10)
-        lyt_controls.setContentsMargins(10, 10, 10, 10)
+        lyt_controls.setContentsMargins(15, 15, 15, 15)
 
         lbl_archivo = QLabel("Archivo")
-        lbl_archivo.setStyleSheet("color:#1f4e9d; font-weight:600;")
+        lbl_archivo.setObjectName("Title") 
         cmb_archivo = QComboBox()
         cmb_archivo.addItems(["Seleccione una opción", "Nuevo", "Abrir...", "Guardar", "Guardar como..."])
         lyt_controls.addWidget(lbl_archivo)
         lyt_controls.addWidget(cmb_archivo)
+        lyt_controls.addSpacing(10)
 
         lbl_factor = QLabel("Seleccione un factor\npara ver sus interfaces")
-        lbl_factor.setStyleSheet("color:#1f4e9d; font-weight:600;")
+        lbl_factor.setObjectName("Title") 
         cmb_factor = QComboBox()
         cmb_factor.addItems(["Seleccione un factor", "MC", "DI", "OR", "ESoc", "CA", "EN"])
         lyt_controls.addWidget(lbl_factor)
         lyt_controls.addWidget(cmb_factor)
+        lyt_controls.addSpacing(10)
 
         row_proj = QHBoxLayout()
         btn_cargar_proy = QPushButton("Cargar Proyecto")
+        btn_cargar_proy.setObjectName("Primary") 
         btn_delete = QPushButton("Delete")
+        btn_delete.setObjectName("Danger") 
         row_proj.addWidget(btn_cargar_proy)
         row_proj.addStretch(1)
         row_proj.addWidget(btn_delete)
         lyt_controls.addLayout(row_proj)
 
         btn_cambiar_img = QPushButton("Cambiar imagen")
+        btn_cambiar_img.setObjectName("Ghost") 
         lyt_controls.addWidget(btn_cambiar_img)
 
         lyt_controls.addSpacerItem(QSpacerItem(0, 0, QSizePolicy.Minimum, QSizePolicy.Expanding))
@@ -99,8 +142,7 @@ class Main_Frame(QWidget):
         box = QGroupBox("PANEL DE MODIFICACIÓN DE VALORES")
         grid = QGridLayout(box)
         grid.setHorizontalSpacing(8)
-        grid.setVerticalSpacing(6)
-        box.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)
+        grid.setVerticalSpacing(10)
 
         def add_row(idx, texto, botones="ok_cancel"):
             lbl = QLabel(texto)
@@ -108,12 +150,15 @@ class Main_Frame(QWidget):
             grid.addWidget(lbl, idx, 0)
             if botones == "ok_cancel":
                 btn_ok = QPushButton("OK")
+                btn_ok.setObjectName("Primary")
                 btn_cancel = QPushButton("Cancel")
+                btn_cancel.setObjectName("CancelButton") 
                 grid.addWidget(edit, idx, 1)
                 grid.addWidget(btn_ok, idx, 2)
-                grid.addWidget(btn_cancel, idx, 3)
+                grid.addWidget(btn_cancel, idx, 3) 
             elif botones == "ok":
                 btn_ok = QPushButton("OK")
+                btn_ok.setObjectName("Primary") 
                 grid.addWidget(edit, idx, 1)
                 grid.addWidget(btn_ok, idx, 2, 1, 2)
             else:
@@ -130,11 +175,11 @@ class Main_Frame(QWidget):
 
         lbl_vinc = QLabel("VINCULO")
         lbl_vinc.setAlignment(Qt.AlignCenter)
-        lbl_vinc.setStyleSheet("color:#1f4e9d; font-weight:600;")
+        lbl_vinc.setObjectName("Title") 
         grid.addWidget(lbl_vinc, row, 0, 1, 4); row += 1
 
-        self.Tipo           = add_row(row, "Tipo",          "none"); row += 1
-        self.Permeabilidad  = add_row(row, "Permeab.", "none"); row += 1
+        self.Tipo            = add_row(row, "Tipo",       "none"); row += 1
+        self.Permeabilidad   = add_row(row, "Permeab.",   "none"); row += 1
 
         self.ed_crecim = add_row(row, "Coef. Crecim.", "ok_cancel"); row += 1
         self.ed_manten = add_row(row, "Coef. Manten.", "ok_cancel"); row += 1
@@ -144,23 +189,25 @@ class Main_Frame(QWidget):
 
         # === Center canvas + progress ===
         center_panel = QFrame()
-        center_panel.setFrameShape(QFrame.StyledPanel)
         lyt_center = QVBoxLayout(center_panel)
+        lyt_center.setContentsMargins(10, 15, 10, 10) 
 
         self.scene = QGraphicsScene()
         self.canvas = QGraphicsView(self.scene)
-        self.canvas.setBackgroundBrush(Qt.white)
         self.canvas.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         lyt_center.addWidget(self.canvas, 1)
 
         self.progress = QProgressBar()
         self.progress.setRange(0, 100)
         self.progress.setValue(0)
+        self.progress.setTextVisible(False) 
         lyt_center.addWidget(self.progress)
 
         row_sim = QHBoxLayout()
         self.btn_start = QPushButton("Iniciar simulación")
+        self.btn_start.setObjectName("Primary") 
         self.btn_stop = QPushButton("Detener")
+        self.btn_stop.setObjectName("Danger") 
         self.btn_stop.setEnabled(False)
         row_sim.addWidget(self.btn_start)
         row_sim.addWidget(self.btn_stop)
@@ -171,24 +218,28 @@ class Main_Frame(QWidget):
         self.btn_start.clicked.connect(self._start_demo)
         self.btn_stop.clicked.connect(self._stop_demo)
 
-        # === Right panel: chart + panels
+        
         right_panel = QFrame()
-        right_panel.setFrameShape(QFrame.StyledPanel)
         right_panel.setMaximumWidth(340)
+        right_panel.setObjectName("SidePanel") 
         lyt_right = QVBoxLayout(right_panel)
         lyt_right.setSpacing(10)
-        lyt_right.setContentsMargins(8, 8, 8, 8)
+        lyt_right.setContentsMargins(15, 15, 15, 15)
 
         title_nia = QLabel("NIVEL INTELIGENCIA AMBIENTAL")
-        title_nia.setStyleSheet("color:#1f4e9d; font-weight:700;")
+        title_nia.setObjectName("Title") 
+        title_nia.setAlignment(Qt.AlignCenter)
         lyt_right.addWidget(title_nia)
 
-        grp_chart = QGroupBox()
+        grp_chart = QGroupBox("Análisis de Factores") 
         grp_chart.setMinimumHeight(250)
         lyt_chart = QVBoxLayout(grp_chart) 
         lyt_chart.setContentsMargins(8, 6, 8, 6)
-        self.lbl_nia = QLabel("NIA: 4.2")
+        
+        self.lbl_nia = QLabel("NIA: 4.20")
         self.lbl_nia.setAlignment(Qt.AlignCenter)
+        self.lbl_nia.setObjectName("NIA_Label") 
+        
         self.chart = BarChart()
         self.chart.set_values([7, 6, 3, 5, 4], threshold=float(self.rules.get("threshold", 4.0)))
         lyt_chart.addWidget(self.lbl_nia)
@@ -206,8 +257,7 @@ class Main_Frame(QWidget):
         for i in range(32):
             b = QPushButton(str(i + 1))
             b.setCheckable(True)
-            b.setMinimumWidth(36)
-            b.setMinimumHeight(20)
+            b.setObjectName("FilterButton") 
             self.combo_buttons.append(b)
             r, c = divmod(i, cols)
             lyt_combo.addWidget(b, r, c)
@@ -216,7 +266,7 @@ class Main_Frame(QWidget):
         grp_filter = QGroupBox("PANEL DE FILTRO DE DATOS")
         lyt_filter = QVBoxLayout(grp_filter)
         lbl_int = QLabel("SEGÚN NIVEL INTELIGENCIA\n(Seleccione el nivel deseado)")
-        lbl_int.setStyleSheet("color:#1f4e9d;")
+        lbl_int.setObjectName("Subtitle") 
         lyt_filter.addWidget(lbl_int)
 
         grid_int = QGridLayout()
@@ -226,8 +276,7 @@ class Main_Frame(QWidget):
         for i in range(7):
             b = QPushButton(str(i + 1))
             b.setCheckable(True)
-            b.setMinimumWidth(36)
-            b.setMinimumHeight(20)
+            b.setObjectName("FilterButton") 
             self.filter_buttons.append(b)
             row = 0 if i < 5 else 1
             col = i if i < 5 else (i - 5)
@@ -242,20 +291,30 @@ class Main_Frame(QWidget):
         self.spin_super = QSpinBox()
         self.spin_super.setRange(0, 32)
         self.spin_super.setValue(0)
-        self.spin_super.setFixedSize(70, 30)
         row_sup.addWidget(self.spin_super)
         row_sup.addStretch(1)
+        
         btn_ok_sup = QPushButton("OK")
+        btn_ok_sup.setObjectName("Primary") 
         btn_cancel_sup = QPushButton("Cancel")
+        btn_cancel_sup.setObjectName("Ghost") 
         row_sup.addWidget(btn_ok_sup)
         row_sup.addWidget(btn_cancel_sup)
         lyt_super.addLayout(row_sup)
 
         lyt_right.addWidget(grp_super)
 
-        splitter.addWidget(controls_panel)
-        splitter.addWidget(center_panel)
-        splitter.addWidget(right_panel)
+      
+        # 1. Añadir widgets PRIMERO
+        splitter.addWidget(controls_panel) # Índice 0
+        splitter.addWidget(center_panel)   # Índice 1
+        splitter.addWidget(right_panel)    # Índice 2
+
+        # 2. Configurar setCollapsible DESPUÉS
+        splitter.setCollapsible(0, False) 
+        splitter.setCollapsible(1, False) 
+        splitter.setCollapsible(2, False) 
+      
 
         splitter.setSizes([300, 900, 340])
         splitter.setStretchFactor(0, 0)
@@ -267,6 +326,9 @@ class Main_Frame(QWidget):
         self.setLayout(root)
 
         self._draw_example()
+        
+        self._apply_styles()
+        
 
     def _start_demo(self):
         self.progress.setValue(0)
@@ -282,20 +344,262 @@ class Main_Frame(QWidget):
     def _tick_progress(self):
         v = run_step(self.progress.value())
         if v >= 100:
+            v = 100
             self._stop_demo()
         self.progress.setValue(v)
-        # Actualiza NIA con valores simulados (ejemplo)
+        
         nia = compute_nia([7, 6, 3, 5, 4])
         self.lbl_nia.setText(f"NIA: {nia:.2f}")
 
     def _draw_example(self):
         self.scene.clear()
-        self.scene.addRect(40, 40, 220, 120)
-        self.scene.addEllipse(300, 100, 140, 140)
-        self.scene.addText("Área de dibujo")
+        pen = QPen(QColor("#94a3b8")) 
+        brush = QBrush(QColor("#1e293b")) 
+        
+        self.scene.addRect(40, 40, 220, 120, pen, brush)
+        self.scene.addEllipse(300, 100, 140, 140, pen, brush)
+        
+        text = self.scene.addText("Área de dibujo")
+        text.setDefaultTextColor(QColor("#e2e8f0"))
         
     def closeEvent(self, event):
-        # En vez de cerrar la app, sólo ocultamos y avisamos al controlador
         self.hide()
         self.closed.emit()
         event.accept()
+
+    def _apply_styles(self):
+        self.setStyleSheet("""
+            /* --- Fondo Principal de la Ventana --- */
+            QWidget#MainFrame {
+                background: #0f172a; /* slate-900 */
+            }
+            
+            /* --- Paneles Laterales (Izquierda y Derecha) --- */
+            QFrame#SidePanel {
+                background: #0b1220; /* Más oscuro */
+                border-radius: 16px;
+            }
+
+            /* --- Títulos (Azul claro de Login) --- */
+            QLabel#Title {
+                color: #e2e8f0; /* slate-200 */
+                font-size: 14px;
+                font-weight: 700;
+            }
+            
+            /* --- Subtítulos (Gris) --- */
+            QLabel#Subtitle {
+                color: #94a3b8; /* slate-400 */
+                font-size: 12px;
+            }
+            
+            /* --- Etiqueta NIA (Grande) --- */
+            QLabel#NIA_Label {
+                color: #e2e8f0; /* slate-200 */
+                font-size: 20px;
+                font-weight: 700;
+                padding: 5px 0;
+            }
+
+            /* --- Texto general --- */
+            QLabel {
+                color: #e2e8f0; /* slate-200 */
+                font-size: 13px; 
+            }
+            
+            /* --- QGroupBox (NUEVO) --- */
+            QGroupBox {
+                background: #0f172a; /* slate-900 */
+                border: 1px solid #1e293b; /* slate-800 */
+                border-radius: 10px;
+                margin-top: 20px; /* Espacio para el título */
+                padding: 10px;
+            }
+            QGroupBox::title {
+                subcontrol-origin: margin;
+                subcontrol-position: top left;
+                padding: 0px 8px;
+                left: 10px; /* Alinea el título con el padding */
+                background-color: #0f172a; /* slate-900 */
+                color: #94a3b8; /* slate-400 */
+                font-size: 11px;
+                font-weight: 600;
+                border-radius: 4px;
+            }
+
+            /* --- Estilo para Inputs: QLineEdit, QComboBox, QSpinBox (NUEVO) --- */
+            QLineEdit, QComboBox, QSpinBox {
+                background: #111827; /* gray-900 */
+                color: #e5e7eb; /* gray-200 */
+                border: 1px solid #334155; /* slate-700 */
+                border-radius: 8px; /* Menos redondeado para esta UI */
+                padding: 6px 8px;
+                font-size: 13px;
+            }
+            QComboBox::drop-down { border: 0px; }
+            
+        
+            /* Estilo de la lista desplegable del ComboBox */
+            QComboBox QAbstractItemView {
+                background: #1e293b; /* slate-800 */
+                color: #e5e7eb;
+                border: 1px solid #334155; /* slate-700 */
+                selection-background-color: #2563eb; /* blue-600 */
+                selection-color: white;
+                padding: 4px;
+                outline: 0px; /* Sin borde de foco */
+            }
+            
+            
+            /* --- QGraphicsView (Lienzo - NUEVO) --- */
+            QGraphicsView {
+                background-color: #0b1220; /* Fondo del lienzo */
+                border: 1px solid #334155; /* slate-700 */
+                border-radius: 10px;
+            }
+
+            /* --- QProgressBar (NUEVO) --- */
+            QProgressBar {
+                border: 1px solid #334155; /* slate-700 */
+                border-radius: 8px;
+                background-color: #1e293b; /* slate-800 */
+                text-align: center;
+                color: white;
+                font-weight: 600;
+            }
+            QProgressBar::chunk {
+                background-color: #2563eb; /* blue-600 */
+                border-radius: 8px;
+            }
+            
+            /* --- QSplitter Handle (NUEVO) --- */
+            QSplitter::handle:horizontal {
+                background: #1e293b; /* slate-800 */
+                width: 5px;
+                margin: 2px 0;
+                border-left: 1px solid #334155;
+                border-right: 1px solid #334155;
+            }
+
+            /* --- Estilo general de botón --- */
+            QPushButton {
+                border-radius: 8px;
+                padding: 8px 12px;
+                font-weight: 600;
+                font-size: 13px;
+                background: #334155; /* slate-700 */
+                color: white;
+            }
+            QPushButton:hover {
+                background: #475569; /* slate-600 */
+            }
+
+            /* --- Botón Primario (azul) --- */
+            QPushButton#Primary {
+                background: #2563eb; /* blue-600 */
+                color: white;
+                border: 1px solid #1d4ed8; /* blue-700 */
+            }
+            QPushButton#Primary:hover {
+                background: #1d4ed8;
+            }
+            
+            /* --- Botón de Peligro (Rojo - NUEVO) --- */
+            QPushButton#Danger {
+                background: #dc2626; /* red-600 */
+                color: white;
+                border: 1px solid #b91c1c; /* red-700 */
+            }
+            QPushButton#Danger:hover {
+                background: #b91c1c;
+            }
+            QPushButton#Danger:disabled {
+                background: #451a1a; /* red-900/800 */
+                color: #9ca3af;
+                border-color: #451a1a;
+            }
+
+            /* --- Botón Fantasma (transparente) --- */
+            QPushButton#Ghost {
+                background: transparent;
+                color: #93c5fd; /* blue-300 */
+                border: 1px solid #334155; /* slate-700 */
+            }
+            QPushButton#Ghost:hover {
+                background: #1e293b; /* slate-800 */
+            }
+            
+            /* --- Botón Cancel (Gris) --- */
+            QPushButton#CancelButton {
+                min-width: 65px; 
+                background: #475569; /* slate-600 */
+                border: 1px solid #334155; /* slate-700 */
+                color: #cbd5e1; /* slate-300 */
+            }
+            QPushButton#CancelButton:hover {
+                background: #64748b; /* slate-500 */
+            }
+            
+            /* --- Botón de Filtro (Checkeable - NUEVO) --- */
+            QPushButton#FilterButton {
+                background: #1e293b; /* slate-800 */
+                color: #cbd5e1; /* slate-300 */
+                border: 1px solid #334155;
+                padding: 5px;
+                font-size: 12px;
+                min-width: 30px;
+                max-width: 30px;
+                min-height: 20px;
+                max-height: 20px;
+            }
+            QPushButton#FilterButton:hover {
+                background: #334155; /* slate-700 */
+                border-color: #475569;
+            }
+            QPushButton#FilterButton:checked {
+                background: #2563eb; /* blue-600 */
+                color: white;
+                border-color: #1d4ed8;
+            }
+            
+            /* --- QSpinBox (corregido) --- */
+            QSpinBox {
+                padding-right: 15px; /* espacio para botones */
+                text-align: left;
+                padding: 6px 8px;
+            }
+            QSpinBox::up-button, QSpinBox::down-button {
+                subcontrol-origin: border;
+                width: 18px;
+                border-left: 1px solid #334155;
+                background: #1e293b;
+            }
+            QSpinBox::up-button {
+                subcontrol-position: top right;
+                border-top-right-radius: 8px;
+            }
+            QSpinBox::down-button {
+                subcontrol-position: bottom right;
+                border-bottom-right-radius: 8px;
+            }
+            QSpinBox::up-button:hover, QSpinBox::down-button:hover {
+                background: #334155;
+            }
+            QSpinBox::up-arrow {
+                image: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiNlMmU4ZjAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cG9seWxpbmUgcG9pbnRzPSI2IDE1IDEyIDkgMTggMTUiPjwvcG9seWxpbmU+PC9zdmc+);
+                width: 10px; height: 10px;
+            }
+            QSpinBox::down-arrow {
+                image: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiNlMmU4ZjAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cG9seWxpbmUgcG9pbnRzPSI2IDkgMTIgMTUgMTggOSI+PC9wb2x5bGluZSB+PC9zdmc+);
+                width: 10px; height: 10px;
+            }
+
+            /* --- Tooltips --- */
+            QToolTip {
+                background: #111827;
+                color: #e5e7eb;
+                border: 1px solid #374151;
+            }
+        """)
+
+

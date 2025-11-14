@@ -21,14 +21,16 @@ if PROJECT_ROOT not in sys.path:
 
 
 try:
-    # Le decimos a Python que busque 'main_frame' DENTRO del paquete 'ui'
     from ui.main_frame import Main_Frame
     
-    # Igual para 'drawing_frame'
+
     from ui.drawing_frame import Drawing_Frame
     
     # 'core' ahora es visible porque añadimos la raíz al path
     from core.rules_loader import load_rules
+    
+    from ui.rules_frame import RulesFrameWindow
+    
     
 except ImportError as e:
 
@@ -138,7 +140,7 @@ class Login_Frame(QWidget):
             self.setWindowIcon(QIcon(icon_path))
         
         lbl_titulo.setAlignment(Qt.AlignCenter)
-        # ANTES: lbl_titulo.setStyleSheet("font-size:18px; font-weight:bold; color:#1f4e9d;")
+        
         lbl_titulo.setObjectName("Title") 
 
         self.btn_cargar = QPushButton("Cargar Reglas")
@@ -165,25 +167,42 @@ class Login_Frame(QWidget):
         self.btn_crear.clicked.connect(self.crear_proyecto)
         self.btn_simular.clicked.connect(self.simular_proyecto)
 
+
+
     def cargar_reglas(self):
         try:
-            self.rules = load_rules()
-            self._show_styled_message_box(
-                "Reglas cargadas", 
-                "Las reglas se cargaron correctamente."
-            )
+            # --- 1. CARGAR REGLAS 
+
+            self.rules = load_rules() 
+            
+            # --- 2. HABILITAR BOTONES 
             self.btn_crear.setEnabled(True)
             self.btn_simular.setEnabled(True)
+
+            # --- 3. ABRIR EDITOR 
+            self.hide() # Ocultamos el login
+            
+            
+            win = RulesFrameWindow(parent=None) 
+            
+            win.closed.connect(self._on_child_closed)
+            self._child_windows.add(win)
+            win.show()
+
         except Exception as e:
-            print(f"Error en load_rules: {e}")
+            
+            print(f"Error en cargar_reglas o al abrir RulesLoaderWindow: {e}")
             self._show_styled_message_box(
                 "Error de Carga", 
-                f"No se pudieron cargar las reglas.\nVerifique la consola para más detalles.\n{e}",
+                f"No se pudieron cargar las reglas o abrir el editor.\n{e}",
                 QMessageBox.Critical
             )
-            self.btn_crear.setEnabled(False)
+            # Nos aseguramos de que los botones sigan deshabilitados si falla
+            self.btn_crear.setEnabled(False) 
             self.btn_simular.setEnabled(False)
-
+            
+            if self.isHidden(): # Si falló después de ocultarse, volvemos a mostrar
+                self.show()
 
     def _on_child_closed(self):
         # El que se cerró nos llama; verificamos si quedan otros abiertos
