@@ -95,7 +95,6 @@ class SegmentItem(QGraphicsPathItem):
         # Insertar punto en este tramo al hacer doble-click (si el padre lo permite)
         parent = self.parentItem()
         if hasattr(parent, "_on_segment_double_clicked") and self._h1.isVisible():
-        if hasattr(parent, "_on_segment_double_clicked") and self._h1.isVisible():
             scene_p = self.mapToScene(event.pos())
             parent._on_segment_double_clicked(self, scene_p)
             event.accept()
