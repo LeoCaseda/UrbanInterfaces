@@ -1,6 +1,7 @@
 from PyQt5.QtCore import QRectF, pyqtSignal, QPointF, Qt
 from PyQt5.QtGui import QPainterPath, QPen, QBrush, QColor
-from PyQt5.QtWidgets import QGraphicsObject, QGraphicsPathItem
+from PyQt5.QtWidgets import QGraphicsObject, QGraphicsPathItem, QColorDialog
+import math
 
 # ========================= HandleItem (nodo editable) =========================
 class HandleItem(QGraphicsObject):
@@ -30,11 +31,6 @@ class HandleItem(QGraphicsObject):
         p = QPainterPath()
         p.addEllipse(QRectF(-self._r, -self._r, 2 * self._r, 2 * self._r))
         return p
-
-    def paint(self, painter, option, widget=None):
-        painter.setBrush(self._brush)
-        painter.setPen(self._pen)
-        painter.drawEllipse(QRectF(-self._r, -self._r, 2 * self._r, 2 * self._r))
 
     # --- Propaga cambios de geometría ---
     def paint(self, painter, option, widget=None):
@@ -85,18 +81,32 @@ class SegmentItem(QGraphicsPathItem):
         self.setPath(p)
 
     def _update_pen(self):
-        # El pen del tramo SIEMPRE se toma del handle origen (h1)
-        self.setPen(self._h1.penToNext())
+        pen = self._h1.penToNext()
+        pen.setCapStyle(Qt.RoundCap)
+        pen.setJoinStyle(Qt.RoundJoin)
+        self.setPen(pen)
 
     def mouseDoubleClickEvent(self, event):
         # Insertar punto en este tramo al hacer doble-click (si el padre lo permite)
         parent = self.parentItem()
-        if hasattr(parent, "_on_segment_double_clicked"):
+        if hasattr(parent, "_on_segment_double_clicked") and self._h1.isVisible():
             scene_p = self.mapToScene(event.pos())
             parent._on_segment_double_clicked(self, scene_p)
             event.accept()
             return
         super().mouseDoubleClickEvent(event)
+    
+    def mousePressEvent(self, event):
+        if event.button() == Qt.RightButton and self._h1.isVisible():
+            col = QColorDialog.getColor(self.pen().color(), None, "Elegí el color de este tramo")
+            if col.isValid():
+                p = self._h1.penToNext()
+                p.setColor(col)
+                p.setWidthF(max(1.0, p.widthF()))
+                self._h1.setPenToNext(p)  # esto ya disparará _update_pen
+            event.accept()
+            return
+        super().mousePressEvent(event)
     
     @property
     def handles(self):
@@ -114,6 +124,7 @@ class EditablePathItem(QGraphicsObject):
         self._handles = []   # type: list[HandleItem]
         self._segments = []  # type: list[SegmentItem]
         self._closed = False
+        self._editing = False  # <-- estado interno
         
         self._default_pen = QPen(pen)  # pen por defecto para tramos nuevos
         
@@ -124,8 +135,6 @@ class EditablePathItem(QGraphicsObject):
         # este item no pinta contenido propio (solo hijos)
         self.setFlag(self.GraphicsItemFlag.ItemHasNoContents, True)
 
-        # guarda el "pen por defecto" que usaste para arrancar
-        self._default_pen = QPen(pen)
 
     # --- QGraphicsObject requeridos (no dibuja contenido propio) ---
     def boundingRect(self) -> QRectF:
@@ -143,8 +152,11 @@ class EditablePathItem(QGraphicsObject):
 
 
     # ------------------------ API pública ------------------------
+
+
     def setEditable(self, editable: bool):
         """Mostrar/ocultar y (des)habilitar arrastre de los nodos."""
+        self._editing = editable
         for h in self._handles:
             h.setEditable(editable)
 
@@ -153,10 +165,10 @@ class EditablePathItem(QGraphicsObject):
             return None
 
         h_new = HandleItem(pt, radius=4.0, parent=self, pen_to_next=self._default_pen)
+        
         # hereda estado de edición actual (por si está oculto)
         if self._handles:
             h_new.setEditable(self._handles[0].isVisible())
-
         if self._handles:
             h_last = self._handles[-1]
             # El color del tramo h_last -> h_new viene del handle origen:
@@ -181,6 +193,7 @@ class EditablePathItem(QGraphicsObject):
         self._closed = True
         self.segmentAdded.emit(seg)
         self.prepareGeometryChange()
+        self.setEditable(False)
         return seg
 
     # ------------------------ Edición avanzada ------------------------
@@ -198,7 +211,6 @@ class EditablePathItem(QGraphicsObject):
             return  # no tiene sentido polilínea de 1 segmento
 
         # 1) Quitar el handle de la lista
-        idx = self._handles.index(handle)
         self._handles.remove(handle)
         handle.setParentItem(None)
 
@@ -240,8 +252,7 @@ class EditablePathItem(QGraphicsObject):
             return
 
         h1, h2 = segment.handles
-        p1, p2 = h1.pos(), h2.pos()
-        new_pt = _project_point_on_segment(scene_pos, p1, p2)
+        new_pt = _project_point_on_segment(scene_pos, h1.pos(), h2.pos())
 
         # Pen del tramo original viene del handle h1
         old_pen = h1.penToNext()
@@ -272,6 +283,14 @@ class EditablePathItem(QGraphicsObject):
 
     def segments(self):
         return list(self._segments)
+    
+    # lectura de estado actual
+    def current_points(self):
+        return [h.pos() for h in self._handles]
+
+    def current_segment_pen(self, i):
+        """Pen del tramo i (del handle i hacia i+1; en cerrado el último hacia 0)."""
+        return self._handles[i].penToNext()
 
 
 # =============================== helper geométrico ===============================
@@ -291,7 +310,67 @@ def _project_point_on_segment(p: QPointF, a: QPointF, b: QPointF) -> QPointF:
     t = max(0.0, min(1.0, t))
     return QPointF(ax + t*abx, ay + t*aby)
 
+def _dist2(a: QPointF, b: QPointF) -> float:
+    dx, dy = a.x()-b.x(), a.y()-b.y()
+    return dx*dx + dy*dy
 
+
+
+# =============================== Simplificación / Suavizado ========================
+def filter_min_step(points, min_step=2.0):
+    if not points: return []
+    out = [points[0]]
+    ms2 = min_step*min_step
+    for p in points[1:]:
+        if _dist2(p, out[-1]) >= ms2:
+            out.append(p)
+    return out
+
+def _perp_dist(p, a, b):
+    ax, ay, bx, by, px, py = a.x(), a.y(), b.x(), b.y(), p.x(), p.y()
+    vx, vy = bx-ax, by-ay
+    if vx*vx + vy*vy == 0:
+        return math.hypot(px-ax, py-ay)
+    t = ((px-ax)*vx + (py-ay)*vy)/(vx*vx + vy*vy)
+    t = max(0.0, min(1.0, t))
+    qx, qy = ax + t*vx, ay + t*vy
+    return math.hypot(px-qx, py-qy)
+
+def simplify_rdp(points, epsilon=2.5):
+    if len(points) < 3:
+        return list(points)
+    a, b = points[0], points[-1]
+    dmax, idx = 0.0, 0
+    for i in range(1, len(points)-1):
+        d = _perp_dist(points[i], a, b)
+        if d > dmax:
+            idx, dmax = i, d
+    if dmax > epsilon:
+        left = simplify_rdp(points[:idx+1], epsilon)
+        right = simplify_rdp(points[idx:], epsilon)
+        return left[:-1] + right
+    else:
+        return [a, b]
+
+def smooth_chaikin(points, iters=1, closed=False):
+    if len(points) < 3:
+        return list(points)
+    pts = list(points)
+    for _ in range(iters):
+        out = []
+        N = len(pts)
+        rng = range(N) if closed else range(N-1)
+        for i in rng:
+            p = pts[i]
+            q = pts[(i+1) % N]
+            Q = QPointF(0.75*p.x()+0.25*q.x(), 0.75*p.y()+0.25*q.y())
+            R = QPointF(0.25*p.x()+0.75*q.x(), 0.25*p.y()+0.75*q.y())
+            out += [Q, R]
+        if not closed:
+            out.insert(0, pts[0])
+            out.append(pts[-1])
+        pts = out
+    return pts
 
 
 

@@ -201,6 +201,10 @@ class Login_Frame(QWidget):
             win.closed.connect(self._on_child_closed)
             self._child_windows.add(win)
             win.show()
+
+            win.raise_()           # la trae al frente
+            win.activateWindow()   # le da foco
+
         except Exception as e:
             self._show_styled_message_box("Error", f"No se pudo abrir Drawing_Frame:\n{e}", QMessageBox.Critical)
             self.show() # Volver a mostrar el login si falla
