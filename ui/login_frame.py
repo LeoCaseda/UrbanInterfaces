@@ -4,7 +4,7 @@ from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QPushButton, QLabel, QMessageBox, QApplication,
     QStyleFactory
 )
-from PyQt5.QtCore import Qt, pyqtSignal
+from PyQt5.QtCore import Qt, pyqtSignal, QTimer
 from PyQt5.QtGui import QIcon
 
 
@@ -171,73 +171,79 @@ class Login_Frame(QWidget):
 
     def cargar_reglas(self):
         try:
-            # --- 1. CARGAR REGLAS 
-
             self.rules = load_rules() 
-            
-            # --- 2. HABILITAR BOTONES 
             self.btn_crear.setEnabled(True)
             self.btn_simular.setEnabled(True)
-
-            # --- 3. ABRIR EDITOR 
-            self.hide() # Ocultamos el login
+            self.hide()
             
-            
-            win = RulesFrameWindow(parent=None) 
-            
+            win = RulesFrameWindow(parent=None)
+            win.setAttribute(Qt.WA_DeleteOnClose, True)  # IMPORTANTE
             win.closed.connect(self._on_child_closed)
             self._child_windows.add(win)
             win.show()
 
         except Exception as e:
-            
-            print(f"Error en cargar_reglas o al abrir RulesLoaderWindow: {e}")
+            print(f"Error en cargar_reglas: {e}")
             self._show_styled_message_box(
                 "Error de Carga", 
-                f"No se pudieron cargar las reglas o abrir el editor.\n{e}",
+                f"No se pudieron cargar las reglas.\n{e}",
                 QMessageBox.Critical
             )
-            # Nos aseguramos de que los botones sigan deshabilitados si falla
             self.btn_crear.setEnabled(False) 
             self.btn_simular.setEnabled(False)
-            
-            if self.isHidden(): # Si falló después de ocultarse, volvemos a mostrar
+            if self.isHidden():
                 self.show()
 
     def _on_child_closed(self):
-        # El que se cerró nos llama; verificamos si quedan otros abiertos
+        """Maneja el cierre de ventanas hijas de forma segura."""
         sender = self.sender()
-        if sender in self._child_windows:
-            self._child_windows.remove(sender)
-        # Si no queda ninguno abierto, re-mostramos el login
+        
+        # Usar try-except para manejar casos donde el sender ya fue destruido
+        try:
+            if sender in self._child_windows:
+                self._child_windows.discard(sender)  # discard() no lanza error si no existe
+                
+            # Programar la verificación para el próximo ciclo del event loop
+            QTimer.singleShot(0, self._check_and_show)
+        except RuntimeError:
+            # El objeto C++ ya fue destruido
+            self._child_windows.discard(sender)
+            QTimer.singleShot(0, self._check_and_show)
+            
+    """Verifica si hay ventanas abiertas y muestra el login si es necesario."""
+    def _check_and_show(self):
         if not self._child_windows:
             self.show()
+            self.raise_()
+            self.activateWindow()
 
     def crear_proyecto(self):
         self.hide()
         try:
-            win = Drawing_Frame(self.rules, parent=None) # Llama a la ventana real
+            win = Drawing_Frame(self.rules, parent=None)
+            win.setAttribute(Qt.WA_DeleteOnClose, True)  # IMPORTANTE
             win.closed.connect(self._on_child_closed)
             self._child_windows.add(win)
             win.show()
-
-            win.raise_()           # la trae al frente
-            win.activateWindow()   # le da foco
-
+            win.raise_()
+            win.activateWindow()
         except Exception as e:
             self._show_styled_message_box("Error", f"No se pudo abrir Drawing_Frame:\n{e}", QMessageBox.Critical)
-            self.show() # Volver a mostrar el login si falla
+            self.show()
 
     def simular_proyecto(self):
         self.hide()
         try:
-            win = Main_Frame(self.rules, parent=None) # Llama a la ventana real
+            win = Main_Frame(self.rules, parent=None)
+            win.setAttribute(Qt.WA_DeleteOnClose, True)  # IMPORTANTE
             win.closed.connect(self._on_child_closed)
             self._child_windows.add(win)
             win.show()
+            win.raise_()
+            win.activateWindow()
         except Exception as e:
             self._show_styled_message_box("Error", f"No se pudo abrir Main_Frame:\n{e}", QMessageBox.Critical)
-            self.show() # Volver a mostrar el login si falla
+            self.show()
     
     def closeEvent(self, event):
         # Si el usuario cierra el Login (pantalla inicial), salimos de la app

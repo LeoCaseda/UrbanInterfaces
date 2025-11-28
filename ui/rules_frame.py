@@ -19,6 +19,9 @@ class MatrixCellWidget(QWidget):
 
     def __init__(self, factor_list, parent=None):
         super().__init__(parent)
+        
+        self.setAttribute(Qt.WA_DeleteOnClose, True)
+        
         self.setObjectName("MatrixCell")
         
         layout = QHBoxLayout(self)

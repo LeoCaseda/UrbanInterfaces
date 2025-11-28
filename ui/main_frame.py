@@ -1,4 +1,6 @@
 import sys 
+
+import gc
 from PyQt5.QtCore import Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QIcon, QBrush, QColor, QPen 
 from PyQt5.QtWidgets import (
@@ -9,9 +11,10 @@ from PyQt5.QtWidgets import (
 )
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
+import matplotlib.pyplot as plt 
 import os
 
-# --- Stubs de simulación (para que el archivo se pueda ejecutar) ---
+# --- Stubs de simulación ---
 def run_step(v):
     import time
     time.sleep(0.01) 
@@ -20,7 +23,7 @@ def run_step(v):
 def compute_nia(values):
     import numpy as np
     return np.mean(values)
-# -------------------------------------------------------------
+# ---------------------------
 
 
 class BarChart(FigureCanvas):
@@ -28,6 +31,10 @@ class BarChart(FigureCanvas):
     Gráfico de Matplotlib con tema oscuro integrado.
     """
     def __init__(self, parent=None):
+        # --- Limpieza Preventiva Global ---
+        # Cerramos cualquier figura que haya quedado colgando de sesiones anteriores
+        plt.close('all')
+
         # --- Colores del Tema ---
         self.BG_COLOR = "#0b1220"     
         self.PLOT_BG_COLOR = "#1e293b" 
@@ -36,13 +43,14 @@ class BarChart(FigureCanvas):
         self.LINE_COLOR = "#f59e0b"   
         self.BORDER_COLOR = "#334155" 
         
-        fig = Figure(figsize=(3.2, 2.2), tight_layout=True)
-        fig.patch.set_facecolor(self.BG_COLOR) 
+        # Creamos la figura
+        self.fig = Figure(figsize=(3.2, 2.2), tight_layout=True)
+        self.fig.patch.set_facecolor(self.BG_COLOR) 
         
-        super().__init__(fig)
+        super().__init__(self.fig)
         self.setParent(parent)
         
-        self.ax = self.figure.add_subplot(111)
+        self.ax = self.fig.add_subplot(111)
         self.ax.set_facecolor(self.PLOT_BG_COLOR) 
         
         self.labels = ["MC", "DI", "OR", "CA", "EN"]
@@ -59,24 +67,52 @@ class BarChart(FigureCanvas):
         self.draw_bars()
 
     def draw_bars(self):
-        self.ax.clear()
-        
-        self.ax.tick_params(axis='x', colors=self.TEXT_COLOR, labelsize=9)
-        self.ax.tick_params(axis='y', colors=self.TEXT_COLOR, labelsize=9)
-        
-        self.ax.spines['top'].set_visible(False)
-        self.ax.spines['right'].set_visible(False)
-        self.ax.spines['bottom'].set_color(self.BORDER_COLOR)
-        self.ax.spines['left'].set_color(self.BORDER_COLOR)
-        
-        self.ax.bar(self.labels, self.values, color=self.BAR_COLOR, zorder=3)
-        self.ax.axhline(self.threshold, linestyle="--", linewidth=1, color=self.LINE_COLOR, zorder=4)
-        
-        self.ax.grid(axis='y', linestyle=':', linewidth=0.5, color=self.BORDER_COLOR, zorder=0)
-        
-        ymax = max(7, max(self.values) + 1)
-        self.ax.set_ylim(0, ymax)
-        self.draw()
+        # Verificación de seguridad: si el objeto ha sido borrado, no dibujar
+        if not self.figure or not self.ax: 
+            return
+
+        try:
+            self.ax.clear()
+            
+            self.ax.tick_params(axis='x', colors=self.TEXT_COLOR, labelsize=9)
+            self.ax.tick_params(axis='y', colors=self.TEXT_COLOR, labelsize=9)
+            
+            self.ax.spines['top'].set_visible(False)
+            self.ax.spines['right'].set_visible(False)
+            self.ax.spines['bottom'].set_color(self.BORDER_COLOR)
+            self.ax.spines['left'].set_color(self.BORDER_COLOR)
+            
+            self.ax.bar(self.labels, self.values, color=self.BAR_COLOR, zorder=3)
+            self.ax.axhline(self.threshold, linestyle="--", linewidth=1, color=self.LINE_COLOR, zorder=4)
+            
+            self.ax.grid(axis='y', linestyle=':', linewidth=0.5, color=self.BORDER_COLOR, zorder=0)
+            
+            ymax = max(7, max(self.values) + 1)
+            self.ax.set_ylim(0, ymax)
+            self.draw()
+        except Exception:
+            pass # Evitar crash si se dibuja mientras se cierra
+
+    def cleanup(self):
+        try:
+            # Desconectar eventos
+            if self.fig:
+                self.fig.canvas.mpl_disconnect('all')
+                
+            # Cerrar figura
+            if self.fig:
+                plt.close(self.fig)
+                
+            # Limpiar referencias
+            self.ax = None
+            self.fig = None
+            
+            # Remover del parent
+            self.setParent(None)
+            
+        except Exception as e:
+            print(f"Error en cleanup: {e}")
+
 
 class Main_Frame(QWidget):
     
@@ -85,6 +121,9 @@ class Main_Frame(QWidget):
     def __init__(self, rules=None, parent = None):
         super().__init__(parent)
         
+        # Habilitar destrucción automática al cerrar para liberar memoria C++
+        self.setAttribute(Qt.WA_DeleteOnClose, True)
+
         self.setStyle(QStyleFactory.create("Fusion"))
         self.setObjectName("MainFrame") 
 
@@ -218,7 +257,7 @@ class Main_Frame(QWidget):
         self.btn_start.clicked.connect(self._start_demo)
         self.btn_stop.clicked.connect(self._stop_demo)
 
-        
+        # === Right panel ===
         right_panel = QFrame()
         right_panel.setMaximumWidth(340)
         right_panel.setObjectName("SidePanel") 
@@ -233,8 +272,9 @@ class Main_Frame(QWidget):
 
         grp_chart = QGroupBox("Análisis de Factores") 
         grp_chart.setMinimumHeight(250)
-        lyt_chart = QVBoxLayout(grp_chart) 
-        lyt_chart.setContentsMargins(8, 6, 8, 6)
+        # --- Guardamos el layout del gráfico para limpiarlo después ---
+        self.lyt_chart = QVBoxLayout(grp_chart) 
+        self.lyt_chart.setContentsMargins(8, 6, 8, 6)
         
         self.lbl_nia = QLabel("NIA: 4.20")
         self.lbl_nia.setAlignment(Qt.AlignCenter)
@@ -242,8 +282,9 @@ class Main_Frame(QWidget):
         
         self.chart = BarChart()
         self.chart.set_values([7, 6, 3, 5, 4], threshold=float(self.rules.get("threshold", 4.0)))
-        lyt_chart.addWidget(self.lbl_nia)
-        lyt_chart.addWidget(self.chart)
+        
+        self.lyt_chart.addWidget(self.lbl_nia)
+        self.lyt_chart.addWidget(self.chart)
         lyt_right.addWidget(grp_chart)
 
         lyt_right.addStretch(1)
@@ -304,17 +345,15 @@ class Main_Frame(QWidget):
 
         lyt_right.addWidget(grp_super)
 
-      
         # 1. Añadir widgets PRIMERO
-        splitter.addWidget(controls_panel) # Índice 0
-        splitter.addWidget(center_panel)   # Índice 1
-        splitter.addWidget(right_panel)    # Índice 2
+        splitter.addWidget(controls_panel)
+        splitter.addWidget(center_panel)
+        splitter.addWidget(right_panel)
 
         # 2. Configurar setCollapsible DESPUÉS
         splitter.setCollapsible(0, False) 
         splitter.setCollapsible(1, False) 
         splitter.setCollapsible(2, False) 
-      
 
         splitter.setSizes([300, 900, 340])
         splitter.setStretchFactor(0, 0)
@@ -342,14 +381,28 @@ class Main_Frame(QWidget):
         self.btn_stop.setEnabled(False)
 
     def _tick_progress(self):
-        v = run_step(self.progress.value())
-        if v >= 100:
-            v = 100
-            self._stop_demo()
-        self.progress.setValue(v)
-        
-        nia = compute_nia([7, 6, 3, 5, 4])
-        self.lbl_nia.setText(f"NIA: {nia:.2f}")
+        # 1. Chequeo de seguridad: ¿La ventana sigue visible?
+        if not self.isVisible():
+            self.timer.stop()
+            return
+
+        # 2. Chequeo de seguridad: ¿El gráfico aún existe?
+        if not hasattr(self, 'chart') or self.chart is None:
+            self.timer.stop()
+            return
+
+        try:
+            v = run_step(self.progress.value())
+            if v >= 100:
+                v = 100
+                self._stop_demo()
+            self.progress.setValue(v)
+            
+            nia = compute_nia([7, 6, 3, 5, 4])
+            self.lbl_nia.setText(f"NIA: {nia:.2f}")
+        except RuntimeError:
+            # Si el objeto C++ ya murió, detener timer
+            self.timer.stop()
 
     def _draw_example(self):
         self.scene.clear()
@@ -362,10 +415,38 @@ class Main_Frame(QWidget):
         text = self.scene.addText("Área de dibujo")
         text.setDefaultTextColor(QColor("#e2e8f0"))
         
+  
     def closeEvent(self, event):
-        self.hide()
+        """Limpia recursos ANTES de cerrar."""
+        # 1. Detener el timer
+        if hasattr(self, 'timer') and self.timer.isActive():
+            self.timer.stop()
+            self.timer.deleteLater()
+        
+        # 2. Limpiar el gráfico de Matplotlib (CRÍTICO)
+        if hasattr(self, 'chart') and self.chart is not None:
+            try:
+                self.chart.cleanup()
+                # Remover del layout
+                if self.lyt_chart is not None:
+                    self.lyt_chart.removeWidget(self.chart)
+                self.chart.deleteLater()
+                self.chart = None
+            except Exception as e:
+                print(f"Error limpiando chart: {e}")
+        
+        # 3. Limpiar la escena gráfica
+        if hasattr(self, 'scene') and self.scene is not None:
+            self.scene.clear()
+            self.scene.deleteLater()
+            self.scene = None
+        
+        # 4. Emitir señal y cerrar
         self.closed.emit()
         event.accept()
+        
+        # 5. Forzar recolección de basura
+        gc.collect()
 
     def _apply_styles(self):
         self.setStyleSheet("""
@@ -438,7 +519,6 @@ class Main_Frame(QWidget):
             }
             QComboBox::drop-down { border: 0px; }
             
-        
             /* Estilo de la lista desplegable del ComboBox */
             QComboBox QAbstractItemView {
                 background: #1e293b; /* slate-800 */
@@ -449,7 +529,6 @@ class Main_Frame(QWidget):
                 padding: 4px;
                 outline: 0px; /* Sin borde de foco */
             }
-            
             
             /* --- QGraphicsView (Lienzo - NUEVO) --- */
             QGraphicsView {
@@ -586,7 +665,7 @@ class Main_Frame(QWidget):
                 background: #334155;
             }
             QSpinBox::up-arrow {
-                image: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiNlMmU4ZjAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cG9seWxpbmUgcG9pbnRzPSI2IDE1IDEyIDkgMTggMTUiPjwvcG9seWxpbmU+PC9zdmc+);
+                image: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiNlMmU4ZjAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtaW5lam9pbj0icm91bmQiPjxwb2x5bGluZSBwb2ludHM9IjYgMTUgMTIgOSAxOCAxNSI+PC9wb2x5bGluZT48L3N2Zz4=);
                 width: 10px; height: 10px;
             }
             QSpinBox::down-arrow {
@@ -601,5 +680,4 @@ class Main_Frame(QWidget):
                 border: 1px solid #374151;
             }
         """)
-
 

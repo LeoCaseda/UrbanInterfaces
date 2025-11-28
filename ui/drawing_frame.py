@@ -39,6 +39,8 @@ class Drawing_Frame(QMainWindow):
     def __init__(self, rules=None, parent = None):
         super().__init__(parent)
         
+        self.setAttribute(Qt.WA_DeleteOnClose, True)
+        
         self.setStyle(QStyleFactory.create("Fusion"))
         self.setObjectName("DrawingFrame")
         
@@ -402,7 +404,6 @@ class Drawing_Frame(QMainWindow):
         self.settings.setValue("geometry", self.saveGeometry())
         self.settings.setValue("state", self.saveState())
         
-        self.hide()
         self.closed.emit()
         event.accept()
 
