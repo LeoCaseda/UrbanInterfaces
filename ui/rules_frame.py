@@ -9,6 +9,13 @@ from PyQt5.QtWidgets import (
 from PyQt5.QtCore import pyqtSignal, Qt
 from PyQt5.QtGui import QIcon
 
+try:
+    from core.data_manager import load_factores, save_factores
+except ImportError:
+    # Fallback por si ejecutas el archivo solo sin contexto
+    load_factores = lambda: []
+    save_factores = lambda x: None
+
 # --- Lógica de Path (Igual que en login_frame) ---
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 if PROJECT_ROOT not in sys.path:
@@ -113,23 +120,7 @@ class RulesFrameWindow(QMainWindow):
         self.setWindowState(Qt.WindowMaximized)
         
         # --- Datos: Los 32 Factores ---
-        self.factores = [
-            "1 - TRAZADO", "2 - PARCELARIO", "3 - DENSIDAD EDILICIA", 
-            "4 - TIPOLOGÍA EDILICIA", "5 - AREAS ESPECIALES", 
-            "6 - INFRAEST. URBANA PROD.", "7 - VERDE URBANO", 
-            "8 - CORREDORES VERDES", "9 - ESPACIOS VERDES", 
-            "10 - INFRAESTRUCTURA DE", "11 - SERVICIOS", 
-            "12 - ESPACIO PÚBLICO", "13 - MEDIO NATURAL", 
-            "14 - SERVICIOS URBANOS", "15 - FLUJO VEHICULAR", 
-            "16 - NORMATIVA", "17 - ARTE URBANO", 
-            "18 - POBLACION/DENSIDAD", "19 - POBLACION/NSE", 
-            "20 - APOB/AMBIENTE SOCIAL", "21 - ACTIV. EN EL ESPACIO PUB.", 
-            "22 - EQUIPAMIENTO", "23 - COMERCIO", "24 - USO DEL SUELO", 
-            "25 - FLUJO PEATONAL", "26 - FLUJO PEATONAL ESTAC.", 
-            "27 - SIMBOLISMO ESPACIO PÚB.", "28 - SIMBOLISMO ACTIVIDADES", 
-            "29 - SIMBOLISMO EDIFICIOS", "30 - CONFORT AMBIENTAL", 
-            "31 - ACCESIBILIDAD", "32 - VALOR DEL SUELO"
-        ]
+        self.factores = load_factores()
         
         self.matriz_factors = [
             "Masa Critica", "Orden", "Calidad", "Entropía", "Diversidad"
@@ -389,6 +380,8 @@ class RulesFrameWindow(QMainWindow):
                 
                 self.factores[i] = new_text
                 self.factores_widgets[i].set_text(new_text)
+            
+            save_factores(self.factores)
                 
             self.combo_f1.clear()
             self.combo_f2.clear()
@@ -433,6 +426,9 @@ class RulesFrameWindow(QMainWindow):
             new_factor_string = f"  {new_num} - {factor_limpio}"
 
             self.factores.append(new_factor_string)
+            
+            save_factores(self.factores)
+            
             self.combo_f1.addItem(new_factor_string)
             self.combo_f2.addItem(new_factor_string)
 
