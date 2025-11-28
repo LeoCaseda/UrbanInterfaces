@@ -102,6 +102,11 @@ class Login_Frame(QWidget):
             QPushButton#Primary:hover {
                 background: #1d4ed8;
             }
+            QPushButton#Primary:disabled {
+                background-color: #1e293b;      /* slate-800 (gris oscuro) */
+                color: #64748b;                 /* slate-500 (texto gris claro/apagado) */
+                border: 1px solid #334155;      /* slate-700 (borde sutil) */
+            }
             /* Botón Fantasma (transparente) */
             QPushButton#Ghost {
                 background: transparent;
