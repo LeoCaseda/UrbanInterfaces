@@ -157,7 +157,7 @@ class Main_Frame(QWidget):
         lbl_factor = QLabel("Seleccione un factor\npara ver sus interfaces")
         lbl_factor.setObjectName("Title") 
         cmb_factor = QComboBox()
-        cmb_factor.addItems(["Seleccione un factor", "MC", "DI", "OR", "ESoc", "CA", "EN"])
+        cmb_factor.addItems(["Seleccione un factor", "MC", "DI", "OR", "EN", "CA", "ESoc"])
         lyt_controls.addWidget(lbl_factor)
         lyt_controls.addWidget(cmb_factor)
         lyt_controls.addSpacing(10)
@@ -208,9 +208,9 @@ class Main_Frame(QWidget):
         self.ed_mc  = add_row(row, "MC:",   "ok_cancel"); row += 1
         self.ed_di  = add_row(row, "DI:",   "ok_cancel"); row += 1
         self.ed_or  = add_row(row, "OR:",   "ok_cancel"); row += 1
-        self.ed_eam = add_row(row, "ESoc:", "ok_cancel"); row += 1
+        self.ed_eam = add_row(row, "EN:", "ok_cancel"); row += 1
         self.ed_ca  = add_row(row, "CA:",   "ok_cancel"); row += 1
-        self.ed_en  = add_row(row, "EN:",   "ok_cancel"); row += 1
+        self.ed_en  = add_row(row, "ESoc:",   "ok_cancel"); row += 1
 
         lbl_vinc = QLabel("VINCULO")
         lbl_vinc.setAlignment(Qt.AlignCenter)

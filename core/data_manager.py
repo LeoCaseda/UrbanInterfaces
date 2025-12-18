@@ -35,6 +35,31 @@ def ensure_data_dir():
     if not os.path.exists(DATA_DIR):
         os.makedirs(DATA_DIR)
 
+def save_rules_file(filepath, data):
+    """
+    Guarda el proyecto de reglas completo (factores + matriz) en un JSON.
+    data es un diccionario: {"factores": [...], "matriz": {...}}
+    """
+    try:
+        with open(filepath, 'w', encoding='utf-8') as f:
+            json.dump(data, f, indent=4, ensure_ascii=False)
+        return True
+    except Exception as e:
+        print(f"Error al guardar reglas: {e}")
+        return False
+
+def load_rules_file(filepath):
+    """
+    Carga un archivo de reglas JSON.
+    Retorna el diccionario de datos o None si falla.
+    """
+    try:
+        with open(filepath, 'r', encoding='utf-8') as f:
+            return json.load(f)
+    except Exception as e:
+        print(f"Error al cargar reglas: {e}")
+        return None
+
 def load_factores():
     """
     Carga la lista de factores desde el JSON.
