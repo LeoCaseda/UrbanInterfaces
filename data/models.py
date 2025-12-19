@@ -14,7 +14,6 @@ Point = Tuple[float, float]
 class Shape:
     """Entidad geométrica serializable."""
     type: str                         # "polyline" | "freehand" | ... proximamente mas
-    points: List[Point]
     color: str = "#000000"
     edge_value: Optional[float] = None
     closed: bool = False

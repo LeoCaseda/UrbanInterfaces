@@ -175,9 +175,16 @@ class Drawing_Frame(QMainWindow):
         tb_zoom.addAction(self.act_zoom_in)
         tb_zoom.addAction(self.act_zoom_fit)
 
-        self.act_zoom_in.triggered.connect(lambda: (self.view.zoom_in_at_cursor(), self._update_zoom_label(self.view.get_zoom_percent())))
-        self.act_zoom_out.triggered.connect(lambda: (self.view.zoom_out_at_cursor(), self._update_zoom_label(self.view.get_zoom_percent())))
-        self.act_zoom_fit.triggered.connect(lambda: (self.view.zoom_to_percent_at(100), self._update_zoom_label(100)))
+        
+
+        # Acciones de Zoom
+        self.act_zoom_in.triggered.connect(self.view.zoom_in_at_cursor)
+        self.act_zoom_out.triggered.connect(self.view.zoom_out_at_cursor)
+        # Usamos lambda para pasar el 100 fijo
+        self.act_zoom_fit.triggered.connect(lambda: self.view.zoom_to_percent_at(100))
+
+        # CONEXIÓN CLAVE: Cuando la vista cambie el zoom (por teclado, mouse o botón), actualiza la etiqueta
+        self.view.zoomChanged.connect(self._update_zoom_label)
 
         # Edit toolbar (placeholders for future undo/redo)
         tb_edit = QToolBar("Edición", self)
@@ -267,12 +274,12 @@ class Drawing_Frame(QMainWindow):
     def _update_coords(self, x: float, y: float):
         self.lbl_coords.setText(f"x: {x:.1f} , y: {y:.1f}")
 
-    def _update_zoom_label(self, percent: float):
-        self.lbl_zoom.setText(f"{percent:.0f}%")
-        val = int(percent)
-        if abs(self.slider_zoom.value() - val) >= 1:
+    def _update_zoom_label(self, percent):
+            self.lbl_zoom.setText(f"{int(percent)}%")
+            
+            # Bloquear señales para evitar bucle infinito con el slider
             self.slider_zoom.blockSignals(True)
-            self.slider_zoom.setValue(val)
+            self.slider_zoom.setValue(int(percent))
             self.slider_zoom.blockSignals(False)
 
     def _adjust_zoom(self, factor: float):
