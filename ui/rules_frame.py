@@ -1,5 +1,6 @@
 import sys
 import os
+import pandas as pd  
 from PyQt5.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, 
     QMenuBar, QAction, QComboBox, QLabel, QPushButton, QFrame, 
@@ -9,7 +10,7 @@ from PyQt5.QtWidgets import (
 from PyQt5.QtCore import pyqtSignal, Qt
 from PyQt5.QtGui import QIcon
 
-# Importar las funciones de gestión de datos
+# Importar funciones de gestión de datos
 try:
     from core.data_manager import load_factores, save_rules_file, load_rules_file
 except ImportError:
@@ -22,12 +23,23 @@ PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
+# --- MAPEOS NUMÉRICOS ---
+OP_MAP = {">": 1, "<": -1, "=": 0}
+OP_MAP_INV = {1: ">", -1: "<", 0: "="}
+
+# Mapeo de los 5 factores de la matriz a índices 1-5
+MATRIZ_MAP = {
+    "Masa Critica": 1, 
+    "Orden": 2, 
+    "Calidad": 3, 
+    "Entropía": 4, 
+    "Diversidad": 5
+}
+MATRIZ_MAP_INV = {v: k for k, v in MATRIZ_MAP.items()}
+
 
 class ConditionRow(QWidget):
-    """
-    Representa UNA fila de condición:
-    [Combo Operador] [Label "si"] [Combo Factor] [Combo Operador]
-    """
+    """Fila individual: [op1] [si] [factor] [op2]"""
     def __init__(self, factor_list, parent=None):
         super().__init__(parent)
         self.setObjectName("ConditionRow")
@@ -59,7 +71,7 @@ class ConditionRow(QWidget):
         layout.addWidget(self.combo_op2)
 
     def get_data(self):
-        """Retorna un diccionario con los valores seleccionados."""
+        """Retorna un diccionario con los valores de texto UI."""
         return {
             "op1": self.combo_op1.currentText(),
             "target": self.combo_factor.currentText(),
@@ -67,16 +79,24 @@ class ConditionRow(QWidget):
         }
 
     def set_data(self, data):
-        """Establece los valores en los combos."""
-        self.combo_op1.setCurrentText(data.get("op1", ">"))
-        self.combo_factor.setCurrentText(data.get("target", ""))
-        self.combo_op2.setCurrentText(data.get("op2", ">"))
+        """Establece los valores en los combos (recibe texto o números convertidos)."""
+        # Si recibimos números (al cargar de memoria), convertimos a texto para la UI
+        op1 = data.get("op1")
+        target = data.get("target")
+        op2 = data.get("op2")
+
+        # Conversión defensiva por si vienen ints o strings
+        if isinstance(op1, int): op1 = OP_MAP_INV.get(op1, ">")
+        if isinstance(target, int): target = MATRIZ_MAP_INV.get(target, "Masa Critica")
+        if isinstance(op2, int): op2 = OP_MAP_INV.get(op2, ">")
+
+        self.combo_op1.setCurrentText(str(op1))
+        self.combo_factor.setCurrentText(str(target))
+        self.combo_op2.setCurrentText(str(op2))
 
 
 class MatrixCellWidget(QWidget):
-    """
-    Celda contenedora. Tiene un área de scroll y botones para agregar/eliminar filas.
-    """
+    """Celda contenedora de filas."""
     def __init__(self, factor_list, parent=None):
         super().__init__(parent)
         self.factor_list = factor_list
@@ -86,7 +106,6 @@ class MatrixCellWidget(QWidget):
         main_layout.setContentsMargins(2, 2, 2, 2)
         main_layout.setSpacing(2)
 
-        # 1. Área de Scroll (Aquí van las filas)
         self.scroll_area = QScrollArea()
         self.scroll_area.setWidgetResizable(True)
         self.scroll_area.setObjectName("CellScrollArea")
@@ -100,20 +119,17 @@ class MatrixCellWidget(QWidget):
         
         self.scroll_area.setWidget(self.scroll_content)
         
-        # 2. Botonera (Agregar / Eliminar)
         btns_layout = QHBoxLayout()
         btns_layout.setSpacing(2)
         
         self.btn_add = QPushButton("Ag.")
         self.btn_add.setObjectName("MiniAddButton")
         self.btn_add.setToolTip("Agregar condición")
-        self.btn_add.setCursor(Qt.PointingHandCursor)
         self.btn_add.clicked.connect(self.add_condition_row)
 
         self.btn_del = QPushButton("El.")
         self.btn_del.setObjectName("MiniDelButton")
         self.btn_del.setToolTip("Eliminar última condición")
-        self.btn_del.setCursor(Qt.PointingHandCursor)
         self.btn_del.clicked.connect(self.remove_last_row)
 
         btns_layout.addWidget(self.btn_add)
@@ -122,16 +138,12 @@ class MatrixCellWidget(QWidget):
         main_layout.addWidget(self.scroll_area)
         main_layout.addLayout(btns_layout)
 
-        # Por defecto iniciamos con una fila vacía
         self.add_condition_row()
 
     def add_condition_row(self):
         row = ConditionRow(self.factor_list)
         count = self.rows_layout.count()
-        # Insertamos antes del stretch
         self.rows_layout.insertWidget(count - 1, row)
-        
-        # Devolver la fila creada por si necesitamos setearle datos
         return row 
 
     def remove_last_row(self):
@@ -142,17 +154,14 @@ class MatrixCellWidget(QWidget):
                 item.widget().deleteLater()
 
     def clear_all_rows(self):
-        """Elimina todas las filas de condición (para cargar archivo nuevo)."""
-        # Eliminar todo menos el stretch del final
         while self.rows_layout.count() > 1:
             item = self.rows_layout.takeAt(0)
             if item.widget():
                 item.widget().deleteLater()
 
     def get_cell_data(self):
-        """Recorre todas las filas y devuelve una lista de diccionarios."""
+        """Devuelve lista de condiciones en texto."""
         data = []
-        # Iterar sobre los widgets (menos el stretch)
         for i in range(self.rows_layout.count() - 1):
             widget = self.rows_layout.itemAt(i).widget()
             if isinstance(widget, ConditionRow):
@@ -170,14 +179,12 @@ class MatrixCellWidget(QWidget):
 
 class FactorCardFrame(QFrame):
     doubleClicked = pyqtSignal(str) 
-    
     def __init__(self, factor_text: str, parent=None):
         super().__init__(parent)
         self.factor_text = factor_text
         self.setObjectName("FactorCard")
         self.setFrameShape(QFrame.StyledPanel)
         card_layout = QVBoxLayout(self)
-        
         self.label = QLabel(factor_text)
         self.label.setWordWrap(True)
         self.label.setAlignment(Qt.AlignCenter)
@@ -189,7 +196,6 @@ class FactorCardFrame(QFrame):
     def mouseDoubleClickEvent(self, event):
         self.doubleClicked.emit(self.factor_text)
         event.accept()
-        
     def set_text(self, new_text):
         self.factor_text = new_text
         self.label.setText(new_text)
@@ -203,13 +209,10 @@ class RulesFrameWindow(QMainWindow):
         self.setWindowTitle("Editor de Reglas y Combinaciones")
         self.setWindowState(Qt.WindowMaximized)
         
-        # Estado actual del archivo
         self.current_file_path = None
-
+        
         # Datos iniciales
         self.factores = load_factores()
-        
-        # Si load_factores falla o devuelve vacío, ponemos los default para que no crashee
         if not self.factores:
              self.factores = [
                 "1 - TRAZADO", "2 - PARCELARIO", "3 - DENSIDAD EDILICIA", "4 - TIPOLOGÍA EDILICIA", 
@@ -226,9 +229,14 @@ class RulesFrameWindow(QMainWindow):
 
         self.matriz_factors = ["Masa Critica", "Orden", "Calidad", "Entropía", "Diversidad"]
         
-        # Estructura para guardar referencias a las celdas
-        self.matriz_widgets = {} # Clave: (fila, columna) -> Valor: MatrixCellWidget
+        # --- MEMORIA MAESTRA (Diccionario de DataFrames) ---
+        # Clave: "F1|F2" -> Valor: pd.DataFrame (5x5, indices 1-5, columnas 1-5)
+        self.all_combinations_data = {} 
         
+        self.current_f1_text = ""
+        self.current_f2_text = ""
+
+        self.matriz_widgets = {} 
         self.factores_visibles = False
         self.factores_widgets = []
         self.delete_mode = False
@@ -236,29 +244,34 @@ class RulesFrameWindow(QMainWindow):
         self._init_ui()
         self._apply_styles()
         self._set_icon()
+        
+        self.current_f1_text = self.combo_f1.currentText()
+        self.current_f2_text = self.combo_f2.currentText()
+        
+        self.combo_f1.currentIndexChanged.connect(self._on_combo_changed)
+        self.combo_f2.currentIndexChanged.connect(self._on_combo_changed)
+        
+        # Cargar estado inicial (vacío)
+        self._load_current_grid_from_memory()
 
     def _init_ui(self):
         central_widget = QWidget(self)
         self.setCentralWidget(central_widget)
-        
         window_layout = QVBoxLayout(central_widget)
         window_layout.setContentsMargins(0, 0, 0, 0)
         window_layout.setSpacing(0)
 
         self._crear_menu()
 
-        # --- SCROLL GLOBAL ---
         self.global_scroll = QScrollArea()
         self.global_scroll.setWidgetResizable(True)
         self.global_scroll.setObjectName("GlobalScrollArea")
-        
         self.scroll_content_widget = QWidget()
         self.global_scroll.setWidget(self.scroll_content_widget)
         
         content_layout = QVBoxLayout(self.scroll_content_widget)
         content_layout.setContentsMargins(15, 15, 15, 15)
         content_layout.setSpacing(20)
-
         window_layout.addWidget(self.global_scroll)
 
         # 1. Factores
@@ -277,49 +290,39 @@ class RulesFrameWindow(QMainWindow):
         self.btn_eliminar_factor.setObjectName("Ghost")
         self.btn_eliminar_factor.clicked.connect(self._toggle_delete_mode)
         btn_layout.addWidget(self.btn_eliminar_factor)
-
         btn_layout.addStretch() 
-        
         self.btn_ver_mas = QPushButton("Ver más (6/32)")
         self.btn_ver_mas.setObjectName("Ghost")
         self.btn_ver_mas.clicked.connect(self._toggle_factores) 
         btn_layout.addWidget(self.btn_ver_mas)
         
         factores_layout.addLayout(btn_layout)
-
         self.factores_grid_widget = QFrame()
         self.factores_grid_widget.setObjectName("Card")
         self.factores_grid_widget.setFrameShape(QFrame.StyledPanel)
-        
         self.factores_grid_layout = QGridLayout(self.factores_grid_widget)
         self.factores_grid_layout.setSpacing(10)
-        
         factores_layout.addWidget(self.factores_grid_widget)
         content_layout.addWidget(factores_container_widget)
 
         self._poblar_grid_factores()
         self._toggle_factores(inicial=True)
 
-        # 2. Combinaciones (Combos)
+        # 2. Combinaciones
         combo_layout = QHBoxLayout()
         combo_layout.setSpacing(10)
-
         self.combo_f1 = QComboBox()
         self.combo_f1.addItems(self.factores)
         self.combo_f1.setObjectName("FactorCombo")
-        
         lbl_combina = QLabel("COMBINADO CON")
         lbl_combina.setAlignment(Qt.AlignCenter)
-        
         self.combo_f2 = QComboBox()
         self.combo_f2.addItems(self.factores)
         self.combo_f2.setObjectName("FactorCombo")
-
         self.btn_prev = QPushButton("Prev")
         self.btn_next = QPushButton("Next")
         self.btn_prev.setObjectName("Primary")
         self.btn_next.setObjectName("Primary")
-        
         self.btn_prev.clicked.connect(self._navegar_prev)
         self.btn_next.clicked.connect(self._navegar_next)
 
@@ -329,7 +332,6 @@ class RulesFrameWindow(QMainWindow):
         combo_layout.addStretch(1)
         combo_layout.addWidget(self.btn_prev)
         combo_layout.addWidget(self.btn_next)
-        
         content_layout.addLayout(combo_layout)
 
         # 3. Matriz
@@ -343,7 +345,6 @@ class RulesFrameWindow(QMainWindow):
         matriz_layout.setSpacing(5) 
         matriz_layout.setContentsMargins(10, 10, 10, 10) 
 
-        # Headers
         for i, factor in enumerate(self.matriz_factors):
             col_header = QLabel(factor)
             col_header.setObjectName("MatrixHeader")
@@ -361,13 +362,10 @@ class RulesFrameWindow(QMainWindow):
         spacer_widget.setObjectName("MatrixCornerSpacer") 
         matriz_layout.addWidget(spacer_widget, 0, 0)
 
-        # Celdas
         for i in range(5):
             for j in range(5):
-                # --- !! AQUÍ ESTABA EL ERROR !! ---
-                # Pasamos self.matriz_factors en lugar de self.factores
+                # IMPORTANTE: Usamos la lista de 5 factores para los combos internos
                 cell_widget = MatrixCellWidget(self.matriz_factors) 
-                
                 self.matriz_widgets[(i, j)] = cell_widget
                 matriz_layout.addWidget(cell_widget, i + 1, j + 1)
         
@@ -379,87 +377,183 @@ class RulesFrameWindow(QMainWindow):
         
         content_layout.addWidget(self.matriz_container)
 
-    def _crear_menu(self):
-        menu_bar = self.menuBar()
-        menu_bar.setObjectName("MenuBar")
-        opciones_menu = menu_bar.addMenu("&Opciones")
-        
-        abrir_action = QAction(QIcon(), "Abrir archivo de reglas...", self)
-        abrir_action.triggered.connect(self._abrir_archivo)
-        opciones_menu.addAction(abrir_action)
-        
-        opciones_menu.addSeparator()
-        
-        guardar_action = QAction(QIcon(), "Guardar", self)
-        guardar_action.triggered.connect(self._guardar_archivo)
-        opciones_menu.addAction(guardar_action)
-        
-        guardar_como_action = QAction(QIcon(), "Guardar como...", self)
-        guardar_como_action.triggered.connect(self._guardar_como)
-        opciones_menu.addAction(guardar_como_action)
+    # --- PANDAS & MEMORIA EN NUMÉRICO ---
 
-    # --- Funciones de Guardado y Carga ---
+    def _create_empty_df(self):
+        """Crea un DataFrame 5x5 vacío (listas vacías en cada celda). Indices 1-5."""
+        data = [[[] for _ in range(5)] for _ in range(5)]
+        # Indices y columnas de 1 a 5 (como pediste)
+        df = pd.DataFrame(data, index=[1,2,3,4,5], columns=[1,2,3,4,5])
+        return df
 
-    def _recopilar_datos_matriz(self):
+    def _ui_to_df(self):
         """
-        Recorre toda la matriz y genera un diccionario con la estructura JSON.
+        Convierte el estado visual actual (Strings) a un DataFrame numérico.
+        [">", "Masa Critica", "<"]  --->  [1, 1, -1]
         """
-        matrix_data = {}
-        for (row, col), widget in self.matriz_widgets.items():
-            cell_data = widget.get_cell_data()
-            key = f"{row}_{col}" # Ej: "0_0", "2_4"
-            matrix_data[key] = cell_data
+        # Estructura temporal para pandas
+        rows_data = {1: {}, 2: {}, 3: {}, 4: {}, 5: {}}
         
-        full_data = {
+        for (r, c), widget in self.matriz_widgets.items():
+            row_idx = r + 1 # 1-5
+            col_idx = c + 1 # 1-5
+            
+            cell_conditions_ui = widget.get_cell_data()
+            cell_conditions_num = []
+            
+            for cond in cell_conditions_ui:
+                # Convertir Strings a Números
+                try:
+                    op1 = OP_MAP.get(cond["op1"], 0)
+                    target = MATRIZ_MAP.get(cond["target"], 1) # Default a 1 (Masa Critica)
+                    op2 = OP_MAP.get(cond["op2"], 0)
+                    cell_conditions_num.append([op1, target, op2])
+                except Exception:
+                    continue 
+            
+            rows_data[row_idx][col_idx] = cell_conditions_num
+            
+        df = pd.DataFrame.from_dict(rows_data, orient='index')
+        # Asegurar orden
+        df = df[[1, 2, 3, 4, 5]].sort_index()
+        return df
+
+    def _df_to_ui(self, df):
+        """
+        Puebla la UI desde un DataFrame numérico.
+        [1, 1, -1] ---> [">", "Masa Critica", "<"]
+        """
+        for r in range(5):
+            for c in range(5):
+                row_idx = r + 1
+                col_idx = c + 1
+                
+                widget = self.matriz_widgets[(r, c)]
+                widget.clear_all_rows()
+                
+                # Obtener lista de condiciones (seguro)
+                try:
+                    conditions_num = df.at[row_idx, col_idx]
+                except Exception:
+                    conditions_num = []
+                
+                if not conditions_num:
+                    widget.add_condition_row()
+                else:
+                    for cond_num in conditions_num:
+                        if isinstance(cond_num, list) and len(cond_num) == 3:
+                            # Convertir Números a Strings para la UI
+                            op1 = OP_MAP_INV.get(cond_num[0], "=")
+                            target = MATRIZ_MAP_INV.get(cond_num[1], "Masa Critica")
+                            op2 = OP_MAP_INV.get(cond_num[2], "=")
+                            
+                            row_widget = widget.add_condition_row()
+                            row_widget.set_data({"op1": op1, "target": target, "op2": op2})
+
+    def _get_combination_key(self, f1, f2):
+        return f"{f1}|{f2}"
+
+    def _save_current_grid_to_memory(self):
+        key = self._get_combination_key(self.current_f1_text, self.current_f2_text)
+        df = self._ui_to_df() # Obtiene DF numérico
+        self.all_combinations_data[key] = df
+
+    def _load_current_grid_from_memory(self):
+        f1 = self.combo_f1.currentText()
+        f2 = self.combo_f2.currentText()
+        key = self._get_combination_key(f1, f2)
+        
+        df = self.all_combinations_data.get(key)
+        if df is None:
+            df = self._create_empty_df()
+        
+        self._df_to_ui(df)
+
+    def _on_combo_changed(self):
+        self._save_current_grid_to_memory()
+        self.current_f1_text = self.combo_f1.currentText()
+        self.current_f2_text = self.combo_f2.currentText()
+        self._load_current_grid_from_memory()
+
+    # --- Persistencia JSON ---
+
+    def _recopilar_datos_archivo(self):
+        # 1. Guardar lo actual en memoria
+        self._save_current_grid_to_memory()
+        
+        # 2. Convertir DataFrames a dicts para JSON
+        serializable_rules = {}
+        for k, df in self.all_combinations_data.items():
+            # to_dict('index') crea {1: {1: [], 2: []...}, ...}
+            serializable_rules[k] = df.to_dict(orient='index')
+            
+        return {
             "factores": self.factores,
-            "matriz_reglas": matrix_data
+            "reglas": serializable_rules
         }
-        return full_data
 
-    def _cargar_datos_en_ui(self, data):
-        """
-        Toma el diccionario cargado del JSON y actualiza la UI.
-        """
-        # 1. Actualizar Factores
+    def _cargar_datos_archivo(self, data):
+        # 1. Factores
         loaded_factors = data.get("factores", [])
         if loaded_factors:
             self.factores = loaded_factors
             self._poblar_grid_factores()
             self._toggle_factores(inicial=True)
-            
-            # Actualizar combos superiores
+            self.combo_f1.blockSignals(True)
+            self.combo_f2.blockSignals(True)
             self.combo_f1.clear()
             self.combo_f1.addItems(self.factores)
             self.combo_f2.clear()
             self.combo_f2.addItems(self.factores)
+            self.combo_f1.blockSignals(False)
+            self.combo_f2.blockSignals(False)
 
-        # 2. Actualizar Matriz
-        matrix_rules = data.get("matriz_reglas", {})
+        # 2. Reglas (Reconstruir DataFrames)
+        raw_rules = data.get("reglas", {})
+        self.all_combinations_data = {}
         
-        for (row, col), widget in self.matriz_widgets.items():
-            key = f"{row}_{col}"
-            rules_list = matrix_rules.get(key, [])
+        for k, raw_dict in raw_rules.items():
+            # raw_dict tiene claves string "1", "2"... 
+            df = pd.DataFrame.from_dict(raw_dict, orient='index')
             
-            # Limpiar celda actual
-            widget.clear_all_rows()
+            # Arreglar tipos de índices/columnas (JSON los vuelve string)
+            df.index = df.index.map(int)
+            df.columns = df.columns.map(int)
             
-            # --- !! CORRECCIÓN EN LA CARGA TAMBIÉN !! ---
-            # Aseguramos que la lista sea los 5 factores, no los 32
-            widget.factor_list = self.matriz_factors
+            # Ordenar 1-5
+            df = df.sort_index().sort_index(axis=1)
+            self.all_combinations_data[k] = df
             
-            if not rules_list:
-                widget.add_condition_row()
-            else:
-                for rule in rules_list:
-                    new_row = widget.add_condition_row()
-                    new_row.set_data(rule)
+        # 3. Refrescar vista
+        if self.combo_f1.count() > 0:
+            self.combo_f1.setCurrentIndex(0)
+            self.combo_f2.setCurrentIndex(0)
+            self.current_f1_text = self.combo_f1.currentText()
+            self.current_f2_text = self.combo_f2.currentText()
+            self._load_current_grid_from_memory()
+
+    # --- Helpers Visuales (Mismo código anterior) ---
+    # ... Se mantienen igual ...
+    def _crear_menu(self):
+        menu_bar = self.menuBar()
+        menu_bar.setObjectName("MenuBar")
+        opciones_menu = menu_bar.addMenu("&Opciones")
+        abrir_action = QAction(QIcon(), "Abrir archivo de reglas...", self)
+        abrir_action.triggered.connect(self._abrir_archivo)
+        opciones_menu.addAction(abrir_action)
+        opciones_menu.addSeparator()
+        guardar_action = QAction(QIcon(), "Guardar", self)
+        guardar_action.triggered.connect(self._guardar_archivo)
+        opciones_menu.addAction(guardar_action)
+        guardar_como_action = QAction(QIcon(), "Guardar como...", self)
+        guardar_como_action.triggered.connect(self._guardar_como)
+        opciones_menu.addAction(guardar_como_action)
 
     def _guardar_archivo(self):
         if not self.current_file_path:
             self._guardar_como()
             return
-        
-        data = self._recopilar_datos_matriz()
+        data = self._recopilar_datos_archivo()
         if save_rules_file(self.current_file_path, data):
             self._show_styled_info("Guardado", "Archivo guardado exitosamente.")
         else:
@@ -469,7 +563,7 @@ class RulesFrameWindow(QMainWindow):
         path, _ = QFileDialog.getSaveFileName(self, "Guardar Reglas", "", "Archivos JSON (*.json)")
         if path:
             self.current_file_path = path
-            data = self._recopilar_datos_matriz()
+            data = self._recopilar_datos_archivo()
             if save_rules_file(path, data):
                 self._show_styled_info("Guardado", f"Archivo guardado en:\n{path}")
                 self.setWindowTitle(f"Editor de Reglas - {os.path.basename(path)}")
@@ -482,13 +576,12 @@ class RulesFrameWindow(QMainWindow):
             data = load_rules_file(path)
             if data:
                 self.current_file_path = path
-                self._cargar_datos_en_ui(data)
+                self._cargar_datos_archivo(data)
                 self.setWindowTitle(f"Editor de Reglas - {os.path.basename(path)}")
                 self._show_styled_info("Cargado", "Reglas cargadas correctamente.")
             else:
                 self._show_styled_info("Error", "El archivo está corrupto o no es válido.", QMessageBox.Critical)
 
-    # --- Helpers Visuales y Lógica existente ---
     def _poblar_grid_factores(self):
         for w in self.factores_widgets: w.deleteLater()
         self.factores_widgets = []
@@ -500,21 +593,17 @@ class RulesFrameWindow(QMainWindow):
     def _toggle_factores(self, inicial=False, refresh_only=False):
         if not inicial and not refresh_only:
             self.factores_visibles = not self.factores_visibles
-        
         COLUMNAS_GRID = 6
         total_factores = len(self.factores_widgets)
-        
         for i in reversed(range(self.factores_grid_layout.count())): 
             widget = self.factores_grid_layout.itemAt(i).widget()
             if widget: widget.setParent(None)
-
         if self.factores_visibles:
             self.btn_ver_mas.setText(f"Ver menos ({total_factores}/{total_factores})")
             widgets_a_mostrar = self.factores_widgets
         else:
             self.btn_ver_mas.setText(f"Ver más (6/{total_factores})")
             widgets_a_mostrar = self.factores_widgets[:6]
-            
         for idx, widget in enumerate(widgets_a_mostrar):
             row = idx // COLUMNAS_GRID
             col = idx % COLUMNAS_GRID
@@ -538,26 +627,22 @@ class RulesFrameWindow(QMainWindow):
         if not self.delete_mode: return 
         reply = self._show_styled_question("Confirmar Eliminación", f"¿Eliminar '{factor_text_to_delete}'?")
         if reply == QMessageBox.No: return
-
         try:
             idx_to_delete = self.factores.index(factor_text_to_delete)
             self.factores.pop(idx_to_delete)
             widget_to_delete = self.factores_widgets.pop(idx_to_delete)
             widget_to_delete.setParent(None) 
             widget_to_delete.deleteLater() 
-            
             for i in range(idx_to_delete, len(self.factores)):
                 name_part = self.factores[i].split(' - ', 1)[-1]
                 new_num = i + 1 
                 new_text = f"  {new_num} - {name_part}"
                 self.factores[i] = new_text
                 self.factores_widgets[i].set_text(new_text)
-            
             self.combo_f1.clear()
             self.combo_f2.clear()
             self.combo_f1.addItems(self.factores)
             self.combo_f2.addItems(self.factores)
-            
             self._toggle_factores(refresh_only=True)
             self._toggle_delete_mode()
             self._show_styled_info("Éxito", "Factor eliminado.")
@@ -574,23 +659,18 @@ class RulesFrameWindow(QMainWindow):
         if ok and text:
             factor_limpio = text.strip().upper()
             if not factor_limpio: return
-            
             factores_existentes = [f.split(' - ')[-1] for f in self.factores]
             if factor_limpio in factores_existentes:
                 self._show_styled_info("Duplicado", "Ya existe.", icon=QMessageBox.Warning)
                 return
-
             new_num = len(self.factores) + 1
             new_factor_string = f"  {new_num} - {factor_limpio}"
             self.factores.append(new_factor_string)
-            
             self.combo_f1.addItem(new_factor_string)
             self.combo_f2.addItem(new_factor_string)
-
             new_card = FactorCardFrame(new_factor_string)
             new_card.doubleClicked.connect(self._on_factor_double_clicked)
             self.factores_widgets.append(new_card)
-
             self._toggle_factores(refresh_only=True)
 
     def _navegar_prev(self):
@@ -621,7 +701,6 @@ class RulesFrameWindow(QMainWindow):
         icon_path = os.path.join(PROJECT_ROOT, "logo_interfases.ico")
         if os.path.exists(icon_path): self.setWindowIcon(QIcon(icon_path))
 
-    # --- Diálogos ---
     def _show_styled_info(self, title, text, icon=QMessageBox.Information):
         msg = QMessageBox(self)
         msg.setIcon(icon)

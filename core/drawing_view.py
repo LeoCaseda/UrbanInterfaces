@@ -1,4 +1,3 @@
-
 from PyQt5.QtWidgets import (
     QGraphicsView, QGraphicsScene, QGraphicsPixmapItem, QGraphicsPolygonItem, 
     QFileDialog, QGraphicsLineItem, QGraphicsPathItem
@@ -13,6 +12,8 @@ class DrawingView(QGraphicsView):
     
     # señal que emite x,y en coordenadas de escena
     cursorMoved = pyqtSignal(float, float)
+    # señal que emite el nuevo nivel de zoom
+    zoomChanged = pyqtSignal(float)
     
     def __init__(self):
         super().__init__()
@@ -23,12 +24,16 @@ class DrawingView(QGraphicsView):
         self.file_path = None
         self.load_background_image()  
 
-        # habilitar eventos de movimiento sin necesidad de presionar botón
+        # Configuracion del viewport
         self.setMouseTracking(True)
         self.viewport().setMouseTracking(True)
         self.setRenderHint(QPainter.Antialiasing)
-        self._last_mouse_viewport_pos = None  # recordamos el último pos del mouse en coords de viewport
+        self.setRenderHint(QPainter.SmoothPixmapTransform)
+        
+        #Esto es lo que ayuda a que el zoom se sienta natural
         self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
+        self.setResizeAnchor(QGraphicsView.AnchorUnderMouse)
+                             
         self.setFocusPolicy(Qt.StrongFocus)  # para que funcione keyPressEvent
 
         self.scale_factor = 1.15
@@ -44,8 +49,7 @@ class DrawingView(QGraphicsView):
         self.temp_pen = QPen(Qt.red, 2, Qt.DashLine)
         self.color = "Black" 
 
-        
-        
+        #Variables de dibujo
         self.drawing_path = None
         self.path_item = None
         self.drawing_temp_path = None
@@ -53,7 +57,7 @@ class DrawingView(QGraphicsView):
         self.current_coord = None
         self.editable_mode = False
         self.shape_path = []
-        
+        self._last_mouse_viewport_pos = None
     
     
     # ---------------------------- Metodos de Visualizacion ----------------------------
@@ -83,31 +87,49 @@ class DrawingView(QGraphicsView):
         delta = new_scene_pos - old_scene_pos
         self.translate(delta.x(), delta.y())
 
-    def zoom_in_at_cursor(self, factor: float = 1.15):
-        self.zoom_at_viewport_pos(self._last_mouse_viewport_pos or self.viewport().rect().center(), factor)
+    def zoom_in_at_cursor(self):
+            """Acerca la imagen un 15%."""
+            self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
+            self.scale(1.15, 1.15)
+            # IMPORTANTE: Esto avisa a la UI que cambió el zoom
+            self.zoomChanged.emit(self.get_zoom_percent())
 
-    def zoom_out_at_cursor(self, factor: float = 1/1.15):
-        self.zoom_at_viewport_pos(self._last_mouse_viewport_pos or self.viewport().rect().center(), factor)
+    def zoom_out_at_cursor(self):
+            """Aleja la imagen."""
+            self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
+            self.scale(1 / 1.15, 1 / 1.15)
+            # Avisa a la UI
+            self.zoomChanged.emit(self.get_zoom_percent())
         
-    def zoom_to_percent_at(self, percent: float, vp_pos=None):
-        percent = max(10.0, min(400.0, float(percent)))
-        current = self.transform().m11() * 100.0  # zoom actual aproximado
-        if current <= 0:
-            current = 100.0
-        factor = percent / current
-        self.zoom_at_viewport_pos(vp_pos or self._last_mouse_viewport_pos or self.viewport().rect().center(), factor)
+    def zoom_to_percent_at(self, percent: float):
+            """Fija el zoom a un porcentaje específico (ej: 100 para tamaño original)."""
+            # Limitar para que no se rompa
+            percent = max(10.0, min(400.0, float(percent)))
+            
+            # Calcular el factor necesario para llegar al porcentaje deseado
+            current_zoom = self.transform().m11()
+            target_zoom = percent / 100.0
+            factor = target_zoom / current_zoom
+            
+            self.setTransformationAnchor(QGraphicsView.AnchorViewCenter)
+            self.scale(factor, factor)
+            
+            self.zoomChanged.emit(self.get_zoom_percent())
 
     def wheelEvent(self, event):
-        # Si se mantiene Ctrl, hacemos zoom centrado en el punto del cursor
-        if event.modifiers() & Qt.ControlModifier:
-            # delta > 0 -> acercar, delta < 0 -> alejar
-            factor = self.scale_factor if event.angleDelta().y() > 0 else 1.0 / self.scale_factor
-            # Usamos el punto del cursor en coords de viewport
-            self.zoom_at_viewport_pos(event.pos(), factor)
-            event.accept()
-            return
-        # Si NO hay Ctrl, dejamos el comportamiento normal (pan/scroll)
-        return super().wheelEvent(event)
+            # Zoom con Ctrl + Rueda
+            if event.modifiers() & Qt.ControlModifier:
+                self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
+                if event.angleDelta().y() > 0:
+                    self.scale(1.15, 1.15)
+                else:
+                    self.scale(1 / 1.15, 1 / 1.15)
+                
+                event.accept()
+                # Avisar a la UI
+                self.zoomChanged.emit(self.get_zoom_percent())
+            else:
+                super().wheelEvent(event)
 
     def set_pan_mode(self, enabled: bool):
         self.pan_mode = bool(enabled)
@@ -128,6 +150,11 @@ class DrawingView(QGraphicsView):
         item.setZValue(-1)
         self.scene.addItem(item)
         self.file_path = path
+        
+        # Ajustar vista inicial
+        self.setSceneRect(item.boundingRect())
+        self.fitInView(item, Qt.KeepAspectRatio)
+        self.zoomChanged.emit(self.get_zoom_percent())
         
     def load_background_image(self):
         path, _ = QFileDialog.getOpenFileName(
