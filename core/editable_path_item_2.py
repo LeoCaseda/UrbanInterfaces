@@ -1,7 +1,6 @@
 from PyQt5.QtCore import QRectF, pyqtSignal, QPointF, Qt
 from PyQt5.QtGui import QPainterPath, QPen, QBrush, QColor
-from PyQt5.QtWidgets import QGraphicsObject, QGraphicsPathItem, QColorDialog
-from PyQt5.QtWidgets import QGraphicsObject, QGraphicsPathItem, QColorDialog
+from PyQt5.QtWidgets import QGraphicsObject, QGraphicsPathItem, QColorDialog, QGraphicsItem
 import math
 
 # ========================= HandleItem (nodo editable) =========================
@@ -18,7 +17,7 @@ class HandleItem(QGraphicsObject):
         self._pen_to_next = QPen(pen_to_next) if pen_to_next is not None else QPen(Qt.black)
         self.setPos(center)
         self.setAcceptedMouseButtons(Qt.LeftButton)  # importante
-        self.setFlag(self.GraphicsItemFlag.ItemIsMovable, True)
+        self.setFlag(self.GraphicsItemFlag.ItemIsMovable, False)
         self.setFlag(self.GraphicsItemFlag.ItemIsSelectable, True)
         self.setFlag(self.GraphicsItemFlag.ItemSendsGeometryChanges, True)
         self.setZValue(10)
@@ -56,6 +55,35 @@ class HandleItem(QGraphicsObject):
 
     def penToNext(self) -> QPen:
         return QPen(self._pen_to_next)
+    
+    def mousePressEvent(self, event):
+        if event.button() == Qt.LeftButton:
+            # Guardamos estado inicial
+            self._drag_start_pos = QPointF(self.pos())          # coords del padre
+            self._drag_start_scene = QPointF(event.scenePos())  # coords de escena
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event):
+        # Si estamos arrastrando con botón izquierdo
+        if event.buttons() & Qt.LeftButton:
+            parent = self.parentItem()
+            if parent is not None:
+                # Convertimos escena -> coords del padre (crítico)
+                p0 = parent.mapFromScene(self._drag_start_scene)
+                p1 = parent.mapFromScene(event.scenePos())
+                delta = p1 - p0
+                self.setPos(self._drag_start_pos + delta)
+                event.accept()
+                return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        if event.button() == Qt.LeftButton:
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
 
 
 # ========================= SegmentItem (tramo independiente) ==================
@@ -113,18 +141,6 @@ class SegmentItem(QGraphicsPathItem):
             return
         super().mousePressEvent(event)
     
-    def mousePressEvent(self, event):
-        if event.button() == Qt.RightButton and self._h1.isVisible():
-            col = QColorDialog.getColor(self.pen().color(), None, "Elegí el color de este tramo")
-            if col.isValid():
-                p = self._h1.penToNext()
-                p.setColor(col)
-                p.setWidthF(max(1.0, p.widthF()))
-                self._h1.setPenToNext(p)  # esto ya disparará _update_pen
-            event.accept()
-            return
-        super().mousePressEvent(event)
-    
     @property
     def handles(self):
         return self._h1, self._h2
@@ -141,7 +157,6 @@ class EditablePathItem(QGraphicsObject):
         self._handles = []   # type: list[HandleItem]
         self._segments = []  # type: list[SegmentItem]
         self._closed = False
-        self._editing = False  # <-- estado interno
         self._editing = False  # <-- estado interno
         
         self._default_pen = QPen(pen)  # pen por defecto para tramos nuevos
@@ -226,18 +241,14 @@ class EditablePathItem(QGraphicsObject):
         """
         if handle not in self._handles:
             return
-        if len(self._handles) <= 2:
+        if len(self._handles) <= 3:
             return  # no tiene sentido polilínea de 1 segmento
 
         # 1) Quitar el handle de la lista
         self._handles.remove(handle)
         handle.setParentItem(None)
 
-        # 2) Si estaba cerrada y quedan < 3, se abre
-        if self._closed and len(self._handles) < 3:
-            self._closed = False
-
-        # 3) Rebuild de todos los tramos usando los pen_to_next de cada handle origen
+        # 2) Rebuild de todos los tramos usando los pen_to_next de cada handle origen
         self._rebuild_segments()
 
     def _rebuild_segments(self):
@@ -336,7 +347,7 @@ def _dist2(a: QPointF, b: QPointF) -> float:
 
 
 # =============================== Simplificación / Suavizado ========================
-def filter_min_step(points, min_step=2.0):
+def filter_min_step(points, min_step=1.5):
     if not points: return []
     out = [points[0]]
     ms2 = min_step*min_step
@@ -355,7 +366,7 @@ def _perp_dist(p, a, b):
     qx, qy = ax + t*vx, ay + t*vy
     return math.hypot(px-qx, py-qy)
 
-def simplify_rdp(points, epsilon=2.5):
+def simplify_rdp(points, epsilon=2.0):
     if len(points) < 3:
         return list(points)
     a, b = points[0], points[-1]
@@ -371,7 +382,7 @@ def simplify_rdp(points, epsilon=2.5):
     else:
         return [a, b]
 
-def smooth_chaikin(points, iters=1, closed=False):
+def smooth_chaikin(points, iters=1, closed=True):
     if len(points) < 3:
         return list(points)
     pts = list(points)

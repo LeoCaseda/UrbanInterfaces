@@ -34,8 +34,11 @@ class DrawingView(QGraphicsView):
         self.scale_factor = 1.15
 
         self.draw_mode = "Polyline"
-        self.pan_mode = True
+        self.pan_mode = False
         self.editable_item = None
+        self._freehand_drawing_active = False
+        
+        self.shapes = []
 
         self.pen = QPen(Qt.black, 2)
         self.temp_pen = QPen(Qt.red, 2, Qt.DashLine)
@@ -160,7 +163,6 @@ class DrawingView(QGraphicsView):
           
     # ---------------------------- Metodos de Dibujo ----------------------------
     def mouseMoveEvent(self, event):
-        # SIEMPRE: actualizar coords
         scene_pos = self.mapToScene(event.pos())
         self._last_mouse_viewport_pos = event.pos()
         try:
@@ -168,13 +170,21 @@ class DrawingView(QGraphicsView):
         except Exception:
             pass
 
-        # Si está activo el pan, delega
         if self.pan_mode:
             return super().mouseMoveEvent(event)
 
-        # Si quisieras “preview” (segmento temporal al cursor), acá podrías actualizarlo.
-        # Con la implementación de EditablePathItem no es obligatorio.
+        # ✅ Si un HandleItem tiene capturado el mouse, NO agregues puntos (dejá que se arrastre)
+        grabber = self.scene.mouseGrabberItem()
+        if isinstance(grabber, HandleItem):
+            return super().mouseMoveEvent(event)
+
+        # ✅ Solo dibujar freehand mientras estamos en “modo trazo” (no en edición)
+        if self.draw_mode == "Freehand" and self._freehand_drawing_active and self.editable_item is not None and (event.buttons() & Qt.LeftButton):
+            self.editable_item.add_point(scene_pos, self.pen)
+            return
+
         return super().mouseMoveEvent(event)
+
 
 
     def mousePressEvent(self, event):
@@ -182,14 +192,25 @@ class DrawingView(QGraphicsView):
             return super().mousePressEvent(event)
         
         scene_pos = self.mapToScene(event.pos())
-        # Si clickeo sobre un HandleItem, dejo que el item maneje el drag.
+        
         item = self.itemAt(event.pos())
+
+        # --- MODO SELECT: click sobre figura guardada => volver editable ---
+        if event.button() == Qt.LeftButton and self.draw_mode == "Select":
+            editable = self._editable_from_clicked_item(item)
+            if editable is not None and editable in self.shapes:
+                self._set_active_editable(editable)
+                event.accept()
+                return
+            else:
+                # click en vacío u otro item: deselecciona / desactiva edición
+                self._set_active_editable(None)
+                return super().mousePressEvent(event)
+
+        # Si NO estamos en Select, y clickeo un HandleItem, dejo que el item maneje el drag.
         if isinstance(item, HandleItem):
-            return super().mousePressEvent(event)
-
-       
-
-        if event.button() == Qt.LeftButton and self.draw_mode == "Polyline":
+            return super().mousePressEvent(event)        
+        elif event.button() == Qt.LeftButton and self.draw_mode == "Polyline":
             if self.editable_item is None:
                 self.editable_item = EditablePathItem(self.pen, scene_pos, "Polyline")
                 self.scene.addItem(self.editable_item)  # o self.scene().addItem(...)
@@ -197,13 +218,23 @@ class DrawingView(QGraphicsView):
             else:
                 self.editable_item.add_point(scene_pos, self.pen)
             return
-
+        elif event.button() == Qt.LeftButton and self.draw_mode == "Freehand" and self.editable_item is None:
+            self.editable_item = EditablePathItem(self.pen, scene_pos, "Freehand")
+            self.scene.addItem(self.editable_item)
+            self._freehand_drawing_active = True
+            self.setFocus()
+            return
         return super().mousePressEvent(event)
 
 
     def mouseReleaseEvent(self, event):
         if self.pan_mode:
-            return super().mouseReleaseEvent(event)
+            return
+        elif event.button() == Qt.LeftButton and self.draw_mode == "Freehand" and self.editable_item is not None:
+            if self._freehand_drawing_active:
+                self.editable_item.close(self.pen)
+                self._freehand_drawing_active = False
+            return
         return super().mouseReleaseEvent(event)
 
 
@@ -214,14 +245,55 @@ class DrawingView(QGraphicsView):
             if h.isSelected():
                 return h
         return None
+    
+    
+    def _editable_from_clicked_item(self, item):
+        """
+        Dado un item clickeado (puede ser HandleItem/SegmentItem u otro hijo),
+        sube por la jerarquía hasta encontrar un EditablePathItem.
+        """
+        it = item
+        while it is not None and not isinstance(it, EditablePathItem):
+            it = it.parentItem()
+        return it if isinstance(it, EditablePathItem) else None
+
+
+    def _set_active_editable(self, editable: EditablePathItem | None):
+        """
+        Desactiva el editable actual (si existe) y activa el nuevo (si pertenece a self.shapes).
+        """
+        if self.editable_item is not None and self.editable_item is not editable:
+            self.editable_item.setEditable(False)
+
+        self.editable_item = editable
+
+        if self.editable_item is not None:
+            # Solo permitir edición si es una figura “guardada”
+            if self.editable_item in self.shapes:
+                self.editable_item.setEditable(True)
+                self.setFocus()
+            else:
+                # Si por algún motivo no está en shapes, no la dejamos editable
+                self.editable_item.setEditable(False)
+                self.editable_item = None
+
+
 
     def keyPressEvent(self, event):
-        if self.draw_mode == "Polyline" and self.editable_item is not None:
-            if event.key() in (Qt.Key_Return, Qt.Key_Enter):
+        if self.editable_item is not None:
+            if event.key() in (Qt.Key_Return, Qt.Key_Enter) and self.draw_mode == "Polyline":
                 self.editable_item.close(self.pen)
                 dlg = FactorDialog(parent=self.window())
                 dlg.exec_()
+                self.shapes.append(self.editable_item)
+                self.editable_item = None
                 # TIP: no pongas None acá si querés seguir editando la forma cerrada
+                return
+            elif event.key() in (Qt.Key_Return, Qt.Key_Enter) and self.draw_mode == "Freehand":
+                dlg = FactorDialog(parent=self.window())
+                dlg.exec_()
+                self.shapes.append(self.editable_item)
+                self.editable_item = None
                 return
             elif event.key() == Qt.Key_E:
                 # toggle edición
@@ -239,106 +311,6 @@ class DrawingView(QGraphicsView):
 
     
     """
-    def mousePressEvent(self, event):
-        scene_pos = self.mapToScene(event.pos())
-        if event.button() == Qt.LeftButton and not self.editable_mode:
-            if self.draw_mode == "Freehand":
-                self.is_drawing = True
-                self.drawing_path = QPainterPath(scene_pos)
-                if self.path_item:
-                    self.scene.removeItem(self.path_item)
-                self.path_item = self.scene.addPath(self.drawing_path, self.pen)
-            elif self.draw_mode == "Polyline":
-                if self.path_item is None:
-                    self.drawing_path = QPainterPath(scene_pos)
-                    self.path_item = self.scene.addPath(self.drawing_path, self.pen)
-                else:
-                    if self.temp_path_item:
-                        self.scene.removeItem(self.temp_path_item)
-                    self.drawing_path.lineTo(scene_pos)
-                    self.path_item.setPath(self.drawing_path)
-                self.temp_path_item = None
-                self.current_coord = scene_pos
-            elif self.draw_mode == "Select":
-                self.select_start = scene_pos
-                if self.select_rect_item:
-                    self.scene.removeItem(self.select_rect_item)
-                    self.select_rect_item = None
-        else:
-            super().mousePressEvent(event)
-
-    def mouseReleaseEvent(self, event):
-        if event.button() == Qt.LeftButton:
-            if self.draw_mode == "Freehand" and self.is_drawing:
-                self.is_drawing = False
-                self.drawing_path.closeSubpath()
-                self.path_item.setPath(self.drawing_path)
-                if EditablePathItem:
-                    editable_item = EditablePathItem(self.path_item.path(), pen=self.pen)
-                    self.scene.removeItem(self.path_item)
-                    self.scene.addItem(editable_item)
-                    self.shape_path.append(editable_item)
-                self.path_item = None
-            elif self.draw_mode == "Select" and self.select_start:
-                scene_pos = self.mapToScene(event.pos())
-                selection_rect = QRectF(self.select_start, scene_pos).normalized()
-                for item in self.shape_path:
-                    if selection_rect.contains(item.sceneBoundingRect()):
-                        item.pen.setColor(QColor(self.color))
-                        item.setPen(item.pen)
-                if self.select_rect_item:
-                    self.scene.removeItem(self.select_rect_item)
-                    self.select_rect_item = None
-                self.select_start = None
-        else:
-            super().mouseReleaseEvent(event)
-
-    def mouseMoveEvent(self, event):
-        if self.draw_mode == "Freehand" and self.is_drawing and self.drawing_path:
-            scene_pos = self.mapToScene(event.pos())
-            self.drawing_path.lineTo(scene_pos)
-            self.path_item.setPath(self.drawing_path)
-        elif self.draw_mode == "Polyline" and self.current_coord:
-            scene_pos = self.mapToScene(event.pos())
-            self.drawing_temp_path = QPainterPath(self.current_coord)
-            self.drawing_temp_path.lineTo(scene_pos)
-            if self.temp_path_item:
-                self.scene.removeItem(self.temp_path_item)
-            self.temp_path_item = self.scene.addPath(self.drawing_temp_path, self.temp_pen)
-        elif self.draw_mode == "Select" and self.select_start:
-            scene_pos = self.mapToScene(event.pos())
-            rect = QRectF(self.select_start, scene_pos).normalized()
-            if self.select_rect_item:
-                self.scene.removeItem(self.select_rect_item)
-            self.select_rect_item = self.scene.addRect(rect, self.temp_pen)
-        else:
-            super().mouseMoveEvent(event)
-
-    def keyPressEvent(self, event):
-        if event.key() == Qt.Key_Return and self.draw_mode == "Polyline" and self.path_item and self.path_item.path().elementCount() > 2:
-            self.drawing_path.closeSubpath()
-            self.path_item.setPath(self.drawing_path)
-            if self.temp_path_item:
-                self.scene.removeItem(self.temp_path_item)
-            if EditablePathItem:
-                editable_item = EditablePathItem(self.path_item.path(), pen=self.pen)
-                self.scene.removeItem(self.path_item)
-                self.scene.addItem(editable_item)
-                self.shape_path.append(editable_item)
-            self.path_item = None
-            self.temp_path_item = None
-            self.current_coord = None
-        elif event.key() == Qt.Key_Return and self.draw_mode == "Freehand":
-            self.path_item = None
-        elif event.key() == Qt.Key_E:
-            self.editable_mode = not self.editable_mode
-            for path in self.shape_path:
-                if hasattr(path, "setEditable"):
-                    path.setEditable(self.editable_mode)
-            self.setDragMode(QGraphicsView.NoDrag if self.editable_mode else QGraphicsView.ScrollHandDrag)
-        else:
-            super().keyPressEvent(event)
-
     def highlight_lines_in_rect(self, rect):
         for item in self.scene.items():
             if isinstance(item, QGraphicsPolygonItem):

@@ -12,12 +12,11 @@ Point = Tuple[float, float]
 
 @dataclass
 class Shape:
-    """Entidad geométrica serializable."""
     type: str                         # "polyline" | "freehand" | ... proximamente mas
-    points: List[Point]
-    color: str = "#000000"
-    edge_value: Optional[float] = None
+    points: List[Point, str, float]
     closed: bool = False
+
+
 
 @dataclass
 class Project:
