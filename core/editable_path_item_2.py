@@ -94,15 +94,32 @@ class SegmentItem(QGraphicsPathItem):
         self._h2 = h2
         self.setZValue(5)
 
+        # --- NUEVO: editable + drag state ---
+        self._editable = False
+        self._dragging_parent = False
+        self._drag_start_scene = None
+        self._parent_start_pos = None
+
         # Conexiones para actualizar cuando un handle se mueve
         self._h1.positionChanged.connect(self._update_path)
         self._h2.positionChanged.connect(self._update_path)
         self._h1.penToNextChanged.connect(self._update_pen)
 
-        self.setAcceptHoverEvents(True)  # (opcional, útil si luego querés feedback visual)
-        
+        self.setAcceptHoverEvents(True)
+
+        # --- NUEVO: por defecto no consumir mouse (hasta estar editable) ---
+        self.setAcceptedMouseButtons(Qt.NoButton)
+
         self._update_path()
         self._update_pen()
+
+    # --- NUEVO ---
+    def setEditable(self, editable: bool):
+        self._editable = bool(editable)
+        # Permitimos drag (Left) y cambio color (Right) solo si editable
+        self.setAcceptedMouseButtons(
+            (Qt.LeftButton | Qt.RightButton) if self._editable else Qt.NoButton
+        )
 
     def _update_path(self):
         p = QPainterPath(self._h1.pos())
@@ -114,10 +131,57 @@ class SegmentItem(QGraphicsPathItem):
         pen.setCapStyle(Qt.RoundCap)
         pen.setJoinStyle(Qt.RoundJoin)
         self.setPen(pen)
-        pen = self._h1.penToNext()
-        pen.setCapStyle(Qt.RoundCap)
-        pen.setJoinStyle(Qt.RoundJoin)
-        self.setPen(pen)
+
+    # --- NUEVO: drag del padre (mover figura completa) ---
+    def mousePressEvent(self, event):
+        if not self._editable:
+            return super().mousePressEvent(event)
+
+        # Click izquierdo: iniciar drag del padre (EditablePathItem)
+        if event.button() == Qt.LeftButton:
+            parent = self.parentItem()  # debería ser el EditablePathItem
+            if parent is not None:
+                self._dragging_parent = True
+                self._drag_start_scene = event.scenePos()
+                self._parent_start_pos = parent.pos()
+                event.accept()
+                return
+
+        # Click derecho: dejalo pasar a tu lógica existente (si ya la tenés)
+        # Si acá tenés QColorDialog, mantenelo.
+        return super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event):
+        if self._dragging_parent and self._editable and (event.buttons() & Qt.LeftButton):
+            parent = self.parentItem()
+            if parent is None:
+                self._dragging_parent = False
+                return super().mouseMoveEvent(event)
+
+            # Mover el parent usando delta consistente
+            pp = parent.parentItem()
+            if pp is not None:
+                p0 = pp.mapFromScene(self._drag_start_scene)
+                p1 = pp.mapFromScene(event.scenePos())
+                delta = p1 - p0
+                parent.setPos(self._parent_start_pos + delta)
+            else:
+                # parent sin padre => pos está en escena
+                delta_scene = event.scenePos() - self._drag_start_scene
+                parent.setPos(self._parent_start_pos + delta_scene)
+
+            event.accept()
+            return
+
+        return super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        if self._dragging_parent and event.button() == Qt.LeftButton:
+            self._dragging_parent = False
+            event.accept()
+            return
+        return super().mouseReleaseEvent(event)
+
 
     def mouseDoubleClickEvent(self, event):
         # Insertar punto en este tramo al hacer doble-click (si el padre lo permite)
@@ -128,18 +192,7 @@ class SegmentItem(QGraphicsPathItem):
             event.accept()
             return
         super().mouseDoubleClickEvent(event)
-    
-    def mousePressEvent(self, event):
-        if event.button() == Qt.RightButton and self._h1.isVisible():
-            col = QColorDialog.getColor(self.pen().color(), None, "Elegí el color de este tramo")
-            if col.isValid():
-                p = self._h1.penToNext()
-                p.setColor(col)
-                p.setWidthF(max(1.0, p.widthF()))
-                self._h1.setPenToNext(p)  # esto ya disparará _update_pen
-            event.accept()
-            return
-        super().mousePressEvent(event)
+
     
     @property
     def handles(self):
@@ -158,6 +211,7 @@ class EditablePathItem(QGraphicsObject):
         self._segments = []  # type: list[SegmentItem]
         self._closed = False
         self._editing = False  # <-- estado interno
+        self._base_z = self.zValue()
         
         self._default_pen = QPen(pen)  # pen por defecto para tramos nuevos
         
@@ -188,10 +242,26 @@ class EditablePathItem(QGraphicsObject):
 
 
     def setEditable(self, editable: bool):
-        """Mostrar/ocultar y (des)habilitar arrastre de los nodos."""
         self._editing = editable
+
+        # --- Bring to front cuando está editable ---
+        if editable:
+            self.setZValue(1000)
+        else:
+            self.setZValue(getattr(self, "_base_z", 0))
+
         for h in self._handles:
             h.setEditable(editable)
+            # handles siempre arriba de todo dentro de la figura
+            h.setZValue(2000 if editable else 10)
+
+        for s in self._segments:
+            s.setEditable(editable)
+            # segmentos por debajo de handles pero arriba de otras cosas
+            s.setZValue(1500 if editable else 5)
+
+        self.update()
+
 
     def add_point(self, pt: QPointF, pen: QPen) -> QGraphicsPathItem:
         if self._closed:

@@ -41,6 +41,7 @@ class DrawingView(QGraphicsView):
         self.draw_mode = "Polyline"
         self.pan_mode = False
         self.editable_item = None
+        self._selected_shape = None
         self._freehand_drawing_active = False
         
         self.shapes = []
@@ -222,17 +223,43 @@ class DrawingView(QGraphicsView):
         
         item = self.itemAt(event.pos())
 
-        # --- MODO SELECT: click sobre figura guardada => volver editable ---
+        # --- SELECT: click izquierdo sobre figura guardada => volverla editable ---
         if event.button() == Qt.LeftButton and self.draw_mode == "Select":
-            editable = self._editable_from_clicked_item(item)
+            scene_pos = self.mapToScene(event.pos())
+
+            # 1) Prioridad absoluta: si hay un HandleItem bajo el cursor, dejar que lo maneje
+            items = self.scene.items(scene_pos)  # ordenados de arriba hacia abajo
+            for it in items:
+                if isinstance(it, HandleItem):
+                    # Si querés: opcionalmente activar como seleccionada su figura padre
+                    editable = self._editable_from_clicked_item(it)
+                    if editable is not None and editable in self.shapes:
+                        if self._selected_shape is not None and self._selected_shape is not editable:
+                            self._selected_shape.setEditable(False)
+                        self._selected_shape = editable
+                        self.editable_item = editable
+                        editable.setEditable(True)
+
+                    return super().mousePressEvent(event)
+
+            # 2) Si no hay handle, seleccionar figura (EditablePathItem) clickeada
+            top = self.itemAt(event.pos())
+            editable = self._editable_from_clicked_item(top)
             if editable is not None and editable in self.shapes:
-                self._set_active_editable(editable)
-                event.accept()
-                return
-            else:
-                # click en vacío u otro item: deselecciona / desactiva edición
-                self._set_active_editable(None)
+                if self._selected_shape is not None and self._selected_shape is not editable:
+                    self._selected_shape.setEditable(False)
+                self._selected_shape = editable
+                self.editable_item = editable
+                editable.setEditable(True)
                 return super().mousePressEvent(event)
+
+            # 3) Click en vacío: deseleccionar
+            if self._selected_shape is not None:
+                self._selected_shape.setEditable(False)
+            self._selected_shape = None
+            self.editable_item = None
+            return super().mousePressEvent(event)
+
 
         # Si NO estamos en Select, y clickeo un HandleItem, dejo que el item maneje el drag.
         if isinstance(item, HandleItem):
@@ -263,6 +290,46 @@ class DrawingView(QGraphicsView):
                 self._freehand_drawing_active = False
             return
         return super().mouseReleaseEvent(event)
+
+
+    def keyPressEvent(self, event):
+        if self.draw_mode == "Select" and self._selected_shape is not None:
+            if event.key() in (Qt.Key_Delete, Qt.Key_Backspace):
+                try:
+                    if self._selected_shape in self.shapes:
+                        self.shapes.remove(self._selected_shape)
+                    self.scene.removeItem(self._selected_shape)
+                except Exception:
+                    pass
+                self._selected_shape = None
+                self.editable_item = None
+                return
+        if self.editable_item is not None:
+            if event.key() in (Qt.Key_Return, Qt.Key_Enter) and self.draw_mode == "Polyline":
+                self.editable_item.close(self.pen)
+                dlg = FactorDialog(parent=self.window())
+                dlg.exec_()
+                self.shapes.append(self.editable_item)
+                self.editable_item = None
+                # TIP: no pongas None acá si querés seguir editando la forma cerrada
+                return
+            elif event.key() in (Qt.Key_Return, Qt.Key_Enter) and self.draw_mode == "Freehand":
+                dlg = FactorDialog(parent=self.window())
+                dlg.exec_()
+                self.shapes.append(self.editable_item)
+                self.editable_item = None
+                return
+            elif event.key() == Qt.Key_E:
+                # toggle edición
+                visible = not self.editable_item.handles()[0].isVisible()
+                self.editable_item.setEditable(visible)
+                return
+            elif event.key() in (Qt.Key_Delete, Qt.Key_Backspace):
+                h = self._current_selected_handle()
+                if h is not None:
+                    self.editable_item.remove_handle(h)
+                return
+        return super().keyPressEvent(event)
 
 
     def _current_selected_handle(self):
@@ -305,34 +372,6 @@ class DrawingView(QGraphicsView):
                 self.editable_item = None
 
 
-
-    def keyPressEvent(self, event):
-        if self.editable_item is not None:
-            if event.key() in (Qt.Key_Return, Qt.Key_Enter) and self.draw_mode == "Polyline":
-                self.editable_item.close(self.pen)
-                dlg = FactorDialog(parent=self.window())
-                dlg.exec_()
-                self.shapes.append(self.editable_item)
-                self.editable_item = None
-                # TIP: no pongas None acá si querés seguir editando la forma cerrada
-                return
-            elif event.key() in (Qt.Key_Return, Qt.Key_Enter) and self.draw_mode == "Freehand":
-                dlg = FactorDialog(parent=self.window())
-                dlg.exec_()
-                self.shapes.append(self.editable_item)
-                self.editable_item = None
-                return
-            elif event.key() == Qt.Key_E:
-                # toggle edición
-                visible = not self.editable_item.handles()[0].isVisible()
-                self.editable_item.setEditable(visible)
-                return
-            elif event.key() in (Qt.Key_Delete, Qt.Key_Backspace):
-                h = self._current_selected_handle()
-                if h is not None:
-                    self.editable_item.remove_handle(h)
-                return
-        return super().keyPressEvent(event)
 
 
 
