@@ -1,6 +1,6 @@
 from PyQt5.QtWidgets import (
     QGraphicsView, QGraphicsScene, QGraphicsPixmapItem, QGraphicsPolygonItem, 
-    QFileDialog, QGraphicsLineItem, QGraphicsPathItem
+    QFileDialog, QGraphicsLineItem, QGraphicsPathItem, QAbstractScrollArea
 )
 from PyQt5.QtGui import QPixmap, QPen, QColor, QPainter, QPainterPath
 from PyQt5.QtCore import Qt, QLineF, QPointF, QRectF, pyqtSignal, QPoint
@@ -40,6 +40,8 @@ class DrawingView(QGraphicsView):
 
         self.draw_mode = "Polyline"
         self.pan_mode = False
+        self._panning = False
+        self._pan_last = None
         self.editable_item = None
         self._selected_shape = None
         self._freehand_drawing_active = False
@@ -118,23 +120,31 @@ class DrawingView(QGraphicsView):
             self.zoomChanged.emit(self.get_zoom_percent())
 
     def wheelEvent(self, event):
-            # Zoom con Ctrl + Rueda
-            if event.modifiers() & Qt.ControlModifier:
-                self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
-                if event.angleDelta().y() > 0:
-                    self.scale(1.15, 1.15)
-                else:
-                    self.scale(1 / 1.15, 1 / 1.15)
-                
-                event.accept()
-                # Avisar a la UI
-                self.zoomChanged.emit(self.get_zoom_percent())
-            else:
-                super().wheelEvent(event)
+        if event.modifiers() & Qt.ControlModifier:
+            old_ta = self.transformationAnchor()
+            old_ra = self.resizeAnchor()
+
+            self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
+            self.setResizeAnchor(QGraphicsView.AnchorUnderMouse)
+
+            factor = 1.15 if event.angleDelta().y() > 0 else (1 / 1.15)
+            self.scale(factor, factor)
+
+            # restaurar
+            self.setTransformationAnchor(old_ta)
+            self.setResizeAnchor(old_ra)
+
+            event.accept()
+            self.zoomChanged.emit(self.get_zoom_percent())
+        else:
+            super().wheelEvent(event)
+
 
     def set_pan_mode(self, enabled: bool):
-        self.pan_mode = bool(enabled)
-        self.setDragMode(QGraphicsView.ScrollHandDrag if self.pan_mode else QGraphicsView.NoDrag)
+        self.pan_mode = enabled
+        self.setDragMode(QGraphicsView.NoDrag)   # ✅ no usar ScrollHandDrag
+        self.setCursor(Qt.OpenHandCursor if enabled else Qt.ArrowCursor)
+
     
     def load_background_image_from_path(self, path: str):
         if not path:
@@ -198,8 +208,17 @@ class DrawingView(QGraphicsView):
         except Exception:
             pass
 
-        if self.pan_mode:
-            return super().mouseMoveEvent(event)
+        if self._panning and self._pan_last is not None:
+            delta = event.pos() - self._pan_last
+            self._pan_last = event.pos()
+
+            hbar = self.horizontalScrollBar()
+            vbar = self.verticalScrollBar()
+            hbar.setValue(hbar.value() - delta.x())
+            vbar.setValue(vbar.value() - delta.y())
+
+            event.accept()
+            return
 
         # ✅ Si un HandleItem tiene capturado el mouse, NO agregues puntos (dejá que se arrastre)
         grabber = self.scene.mouseGrabberItem()
@@ -216,8 +235,12 @@ class DrawingView(QGraphicsView):
 
 
     def mousePressEvent(self, event):
-        if self.pan_mode:
-            return super().mousePressEvent(event)
+        if self.pan_mode and event.button() == Qt.LeftButton:
+            self._panning = True
+            self._pan_last = event.pos()
+            self.setCursor(Qt.ClosedHandCursor)
+            event.accept()
+            return
         
         scene_pos = self.mapToScene(event.pos())
         
@@ -282,7 +305,11 @@ class DrawingView(QGraphicsView):
 
 
     def mouseReleaseEvent(self, event):
-        if self.pan_mode:
+        if self._panning and event.button() == Qt.LeftButton:
+            self._panning = False
+            self._pan_last = None
+            self.setCursor(Qt.ArrowCursor)
+            event.accept()
             return
         elif event.button() == Qt.LeftButton and self.draw_mode == "Freehand" and self.editable_item is not None:
             if self._freehand_drawing_active:
