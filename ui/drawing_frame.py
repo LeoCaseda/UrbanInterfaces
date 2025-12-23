@@ -274,13 +274,16 @@ class Drawing_Frame(QMainWindow):
         layout.setSpacing(8)
 
         # Botón Toggle Modo Editable
+        """
         self.btn_editable = QPushButton("Modo editable: ON")
         self.btn_editable.setCheckable(True)
         self.btn_editable.setChecked(True)
+        
         # Intenta conectar con setEditableMode del view o del freehand
         self.btn_editable.toggled.connect(self._on_editable_toggled)
         layout.addWidget(self.btn_editable)
-
+        """
+        
         # --- Parámetros Numéricos ---
         def add_param(label, widget):
             layout.addWidget(QLabel(label))
