@@ -4,7 +4,7 @@ from PyQt5.QtWidgets import (
     QMainWindow, QAction, QDockWidget, QWidget, QVBoxLayout, QLineEdit, 
     QToolBar, QActionGroup, QFormLayout, QLabel, QSlider, QComboBox, 
     QDoubleSpinBox, QSpinBox, QCheckBox, QPushButton, QFileDialog, 
-    QMessageBox, QStyleFactory, QApplication, QGraphicsView
+    QMessageBox, QStyleFactory, QApplication, QGraphicsView, QUndoStack
 )
 from PyQt5.QtCore import Qt, QSettings, pyqtSignal
 from PyQt5.QtGui import QIcon
@@ -49,14 +49,18 @@ class Drawing_Frame(QMainWindow):
         self.setAttribute(Qt.WA_DeleteOnClose, True)
         self.setStyle(QStyleFactory.create("Fusion"))
         self.setObjectName("DrawingFrame")
-        
+         
         self.rules = rules or {}
         self.view = DrawingView()
         self.setCentralWidget(self.view)
+        
+        self.undo_stack = QUndoStack(self)
+        # 2. Pasarle la pila a la vista para que pueda guardar acciones
+        if hasattr(self.view, 'set_undo_stack'):
+            self.view.set_undo_stack(self.undo_stack)
 
         # --- State ---
         self.settings = QSettings("ProyectoSimulacion", "DrawingApp")
-        self.undo_stack = None
         icon_path = os.path.join(os.path.dirname(__file__), "..", "logo_interfases.ico")
         icon_path = os.path.abspath(icon_path)
         if os.path.exists(icon_path):
@@ -189,10 +193,15 @@ class Drawing_Frame(QMainWindow):
         tb_edit.setObjectName("ToolbarEdicion")
         self.addToolBar(Qt.TopToolBarArea, tb_edit)
 
-        self.act_undo = QAction("Deshacer", self)
-        self.act_redo = QAction("Rehacer", self)
-        self.act_undo.setEnabled(False)
-        self.act_redo.setEnabled(False)
+        # Usamos las acciones nativas del stack o conectamos las tuyas
+        self.act_undo = self.undo_stack.createUndoAction(self, "Deshacer")
+        self.act_undo.setShortcut("Ctrl+Z")
+        self.act_undo.setIcon(QIcon.fromTheme("edit-undo")) # O tu propio icono
+
+        self.act_redo = self.undo_stack.createRedoAction(self, "Rehacer")
+        self.act_redo.setShortcut("Ctrl+Shift+Z") # O Ctrl+Y
+        self.act_redo.setIcon(QIcon.fromTheme("edit-redo"))
+
         tb_edit.addAction(self.act_undo)
         tb_edit.addAction(self.act_redo)
 

@@ -8,6 +8,14 @@ from .editable_path_item_2 import EditablePathItem, HandleItem
 
 from ui.load_frame import FactorDialog
 
+#Agregar esta biblioteca para el comando undo/redo
+from PyQt5.QtWidgets import QUndoCommand 
+try:
+    from .commands import AddItemCommand, DeleteItemCommand
+except ImportError:
+    AddItemCommand = None
+    DeleteItemCommand = None
+
 class DrawingView(QGraphicsView):
     
     # señal que emite x,y en coordenadas de escena
@@ -21,7 +29,11 @@ class DrawingView(QGraphicsView):
         self.scene = QGraphicsScene()
         self.setScene(self.scene)
 
+        self.undo_stack = None #Esta variable es para guardar la pila
+        self.shapes = []
+
         self.file_path = None
+        self.pixmap_item = None
         self.load_background_image()  
 
         # Configuracion del viewport
@@ -45,8 +57,6 @@ class DrawingView(QGraphicsView):
         self.editable_item = None
         self._selected_shape = None
         self._freehand_drawing_active = False
-        
-        self.shapes = []
 
         self.pen = QPen(Qt.black, 2)
         self.temp_pen = QPen(Qt.red, 2, Qt.DashLine)
@@ -62,7 +72,9 @@ class DrawingView(QGraphicsView):
         self.shape_path = []
         self._last_mouse_viewport_pos = None
     
-    
+
+    def set_undo_stack(self, stack):
+        self.undo_stack = stack
     # ---------------------------- Metodos de Visualizacion ----------------------------
     def get_zoom_percent(self) -> float:
         # Usa la escala de la transformacion para estimar el zoom actual
@@ -318,44 +330,70 @@ class DrawingView(QGraphicsView):
             return
         return super().mouseReleaseEvent(event)
 
-
     def keyPressEvent(self, event):
+        # --- CASO 1: ELIMINAR FORMA SELECCIONADA ---
         if self.draw_mode == "Select" and self._selected_shape is not None:
             if event.key() in (Qt.Key_Delete, Qt.Key_Backspace):
-                try:
-                    if self._selected_shape in self.shapes:
-                        self.shapes.remove(self._selected_shape)
-                    self.scene.removeItem(self._selected_shape)
-                except Exception:
-                    pass
+                # Si tenemos undo_stack, usamos el comando
+                if hasattr(self, 'undo_stack') and self.undo_stack is not None:
+                    cmd = DeleteItemCommand(self.scene, self._selected_shape, self.shapes)
+                    self.undo_stack.push(cmd)
+                else:
+                    # Fallback (tu código original) por si falla la carga del stack
+                    try:
+                        if self._selected_shape in self.shapes:
+                            self.shapes.remove(self._selected_shape)
+                        self.scene.removeItem(self._selected_shape)
+                    except Exception: pass
+                
                 self._selected_shape = None
                 self.editable_item = None
                 return
+
+        # --- CASO 2: CONFIRMAR CREACIÓN (ENTER) ---
         if self.editable_item is not None:
-            if event.key() in (Qt.Key_Return, Qt.Key_Enter) and self.draw_mode == "Polyline":
-                self.editable_item.close(self.pen)
+            if event.key() in (Qt.Key_Return, Qt.Key_Enter):
+                
+                # Cerrar geometría si es Polilínea
+                if self.draw_mode == "Polyline":
+                    self.editable_item.close(self.pen)
+                
+                # Abrir diálogo
                 dlg = FactorDialog(parent=self.window())
-                dlg.exec_()
-                self.shapes.append(self.editable_item)
-                self.editable_item = None
-                # TIP: no pongas None acá si querés seguir editando la forma cerrada
+                if dlg.exec_(): # Si el usuario da OK
+                    
+                    if hasattr(self, 'undo_stack') and self.undo_stack is not None:
+                        # EMPUJAR COMANDO: Esto ejecutará 'redo()' automáticamente,
+                        # lo que agregará el item a self.shapes de forma segura.
+                        cmd = AddItemCommand(self.scene, self.editable_item, self.shapes, "Crear Forma")
+                        self.undo_stack.push(cmd)
+                    else:
+                        # Fallback original
+                        self.shapes.append(self.editable_item)
+                    
+                    self.editable_item = None # Soltar referencia para empezar uno nuevo
+                else:
+                    # Si cancela el diálogo, tal vez quieras borrar el dibujo pendiente?
+                    # self.scene.removeItem(self.editable_item)
+                    pass
                 return
-            elif event.key() in (Qt.Key_Return, Qt.Key_Enter) and self.draw_mode == "Freehand":
-                dlg = FactorDialog(parent=self.window())
-                dlg.exec_()
-                self.shapes.append(self.editable_item)
-                self.editable_item = None
-                return
+
+            # --- CASO 3: EDICIÓN DE NODOS ---
             elif event.key() == Qt.Key_E:
-                # toggle edición
-                visible = not self.editable_item.handles()[0].isVisible()
-                self.editable_item.setEditable(visible)
+                # Tu código original
+                try:
+                    visible = not self.editable_item.handles()[0].isVisible()
+                    self.editable_item.setEditable(visible)
+                except: pass
                 return
+
             elif event.key() in (Qt.Key_Delete, Qt.Key_Backspace):
+                # Tu código original para borrar nodos internos
                 h = self._current_selected_handle()
                 if h is not None:
                     self.editable_item.remove_handle(h)
                 return
+
         return super().keyPressEvent(event)
 
 
@@ -397,11 +435,6 @@ class DrawingView(QGraphicsView):
                 # Si por algún motivo no está en shapes, no la dejamos editable
                 self.editable_item.setEditable(False)
                 self.editable_item = None
-
-
-
-
-
     
     """
     def highlight_lines_in_rect(self, rect):
