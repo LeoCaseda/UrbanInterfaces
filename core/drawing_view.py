@@ -22,6 +22,8 @@ class DrawingView(QGraphicsView):
     cursorMoved = pyqtSignal(float, float)
     # señal que emite el nuevo nivel de zoom
     zoomChanged = pyqtSignal(float)
+    # señal que emite el item (o None)
+    selectedShapeChanged = pyqtSignal(object)  
     
     def __init__(self):
         super().__init__()
@@ -61,6 +63,10 @@ class DrawingView(QGraphicsView):
         self.pen = QPen(Qt.black, 2)
         self.temp_pen = QPen(Qt.red, 2, Qt.DashLine)
         self.color = "Black" 
+
+        self.freehand_min_step_default = 2.0
+        self.freehand_rdp_eps_default  = 3.0
+        self.freehand_chaikin_default = 0.0
 
         #Variables de dibujo
         self.drawing_path = None
@@ -284,6 +290,7 @@ class DrawingView(QGraphicsView):
                 if self._selected_shape is not None and self._selected_shape is not editable:
                     self._selected_shape.setEditable(False)
                 self._selected_shape = editable
+                self.selectedShapeChanged.emit(editable)
                 self.editable_item = editable
                 editable.setEditable(True)
                 return super().mousePressEvent(event)
@@ -309,6 +316,11 @@ class DrawingView(QGraphicsView):
             return
         elif event.button() == Qt.LeftButton and self.draw_mode == "Freehand" and self.editable_item is None:
             self.editable_item = EditablePathItem(self.pen, scene_pos, "Freehand")
+            self.editable_item.set_simplify_params(
+                min_step=getattr(self, "freehand_min_step_default", 2.0),
+                rdp_eps=getattr(self, "freehand_rdp_eps_default", 3.0),
+                chaikin=getattr(self, "freehand_chaikin_default", 0),
+            )
             self.scene.addItem(self.editable_item)
             self._freehand_drawing_active = True
             self.setFocus()
@@ -325,7 +337,12 @@ class DrawingView(QGraphicsView):
             return
         elif event.button() == Qt.LeftButton and self.draw_mode == "Freehand" and self.editable_item is not None:
             if self._freehand_drawing_active:
+                self.editable_item.simplify_freehand()
                 self.editable_item.close(self.pen)
+                dlg = FactorDialog(parent=self.window())
+                dlg.exec_()
+                self.shapes.append(self.editable_item)
+                self.editable_item = None
                 self._freehand_drawing_active = False
             return
         return super().mouseReleaseEvent(event)

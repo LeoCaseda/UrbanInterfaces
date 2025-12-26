@@ -214,6 +214,10 @@ class EditablePathItem(QGraphicsObject):
         self._base_z = self.zValue()
         
         self._default_pen = QPen(pen)  # pen por defecto para tramos nuevos
+
+        self.min_step = 2.0
+        self.rdp_eps = 3.0
+        self.chaikin = 0
         
         # crear 1er handle (sin tramo aún). Su pen_to_next arranca con _default_pen.
         h0 = HandleItem(first_point, radius=4.0, parent=self, pen_to_next=self._default_pen)
@@ -299,6 +303,62 @@ class EditablePathItem(QGraphicsObject):
         self.prepareGeometryChange()
         self.setEditable(False)
         return seg
+    
+    def rebuild_from_points(self, points: list, pen: QPen):
+        """
+        Borra handles/segments actuales y reconstruye la geometría usando 'points'.
+        Mantiene el estilo: usa 'pen' para todos los tramos (ideal para freehand).
+        """
+        if not points or len(points) < 2:
+            return
+
+        # 1) Limpiar hijos actuales
+        for seg in list(self._segments):
+            seg.setParentItem(None)
+        self._segments.clear()
+
+        for h in list(self._handles):
+            h.setParentItem(None)
+        self._handles.clear()
+
+        self._closed = False
+
+        # 2) Crear handles nuevos
+        self._default_pen = QPen(pen)
+
+        h0 = HandleItem(points[0], radius=4.0, parent=self, pen_to_next=self._default_pen)
+        self._handles.append(h0)
+
+        for pt in points[1:]:
+            h_new = HandleItem(pt, radius=4.0, parent=self, pen_to_next=self._default_pen)
+            h_last = self._handles[-1]
+
+            # color del tramo h_last -> h_new
+            h_last.setPenToNext(pen)
+            seg = SegmentItem(h_last, h_new, parent=self)
+            self._segments.append(seg)
+
+            self._handles.append(h_new)
+
+        self.prepareGeometryChange()
+        self.update()
+
+    def simplify_freehand(self, min_step: float | None = None, rdp_eps: float | None = None, keep_at_least: int = 6):
+        pts = self.current_points()
+        if len(pts) < 3:
+            return
+
+        ms = self.min_step if min_step is None else float(min_step)
+        eps = self.rdp_eps if rdp_eps is None else float(rdp_eps)
+
+        pts2 = filter_min_step(pts, ms)
+        pts3 = simplify_rdp(pts2, eps)
+
+        if len(pts3) < max(2, int(keep_at_least)):
+            pts3 = pts2 if len(pts2) >= 2 else pts
+
+        self.rebuild_from_points(pts3, self._default_pen)
+
 
     # ------------------------ Edición avanzada ------------------------
     def remove_handle(self, handle: 'HandleItem'):
@@ -375,6 +435,23 @@ class EditablePathItem(QGraphicsObject):
 
 
     # ------------------------ Utilidades opcionales ------------------------
+    def set_simplify_params(self, *, min_step=None, rdp_eps=None, chaikin=None):
+        if min_step is not None:
+            self.min_step = float(min_step)
+        if rdp_eps is not None:
+            self.rdp_eps = float(rdp_eps)
+        if chaikin is not None:
+            self.chaikin = int(chaikin)
+
+    def set_min_step(self, value: float):
+        self.min_step = float(value)
+
+    def set_rdp_eps(self, value: float):
+        self.rdp_eps = float(value)
+
+    def set_chaikin(self, value: int):
+        self.chaikin = int(value)
+
     def isClosed(self) -> bool:
         return self._closed
 

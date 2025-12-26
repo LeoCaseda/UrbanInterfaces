@@ -52,6 +52,7 @@ class Drawing_Frame(QMainWindow):
          
         self.rules = rules or {}
         self.view = DrawingView()
+        self.view.selectedShapeChanged.connect(self._on_selected_shape_changed)
         self.setCentralWidget(self.view)
         
         self.undo_stack = QUndoStack(self)
@@ -300,18 +301,18 @@ class Drawing_Frame(QMainWindow):
 
         # Distancia mínima
         self.spin_min = QDoubleSpinBox(); self.spin_min.setRange(0.1, 50.0); self.spin_min.setValue(2.0); self.spin_min.setSingleStep(0.5)
-        self.spin_min.valueChanged.connect(lambda v: self._set_freehand_attr('min_step', v))
+        self.spin_min.valueChanged.connect(self._on_freehand_simplify_params_changed)
         add_param("Distancia mínima entre puntos (px):", self.spin_min)
 
         # RDP
         self.spin_rdp = QDoubleSpinBox(); self.spin_rdp.setRange(0.1, 50.0); self.spin_rdp.setValue(3.0); self.spin_rdp.setSingleStep(0.5)
-        self.spin_rdp.valueChanged.connect(lambda v: self._set_freehand_attr('rdp_eps', v))
+        self.spin_rdp.valueChanged.connect(self._on_freehand_simplify_params_changed)
         add_param("Simplificación RDP (epsilon, px):", self.spin_rdp)
 
         # Chaikin
         self.spin_chaikin = QSpinBox(); self.spin_chaikin.setRange(0, 3); self.spin_chaikin.setValue(0)
         # Este suele ser un método en el tool porque recalcula overlays
-        self.spin_chaikin.valueChanged.connect(lambda v: self._call_freehand_method('set_chaikin_for_all', int(v)))
+        self.spin_chaikin.valueChanged.connect(lambda v: self._set_freehand_attr("chaikin", v))
         add_param("Suavizado Chaikin (iteraciones 0..3):", self.spin_chaikin)
 
         """
@@ -334,6 +335,88 @@ class Drawing_Frame(QMainWindow):
         
         return container
 
+    def _on_freehand_simplify_params_changed(self):
+        min_step = float(self.spin_min.value())
+        rdp_eps  = float(self.spin_rdp.value())
+
+        # 1) Si hay un item activo en el view, setealo ahí
+        item = getattr(self.view, "editable_item", None)
+        if item is not None:
+            item.set_simplify_params(min_step=min_step, rdp_eps=rdp_eps)
+
+        # 2) (Opcional pero recomendado) guardar defaults para futuros items
+        self.view.freehand_min_step_default = min_step
+        self.view.freehand_rdp_eps_default  = rdp_eps
+
+    def _on_selected_shape_changed(self, item):
+        """
+        Cuando el usuario selecciona una figura, setea los spinners con los params
+        de esa figura (min_step, rdp_eps, chaikin).
+        """
+        if item is None:
+            return
+
+        # Tomar valores del item (si no existen, usar defaults razonables)
+        min_step = float(getattr(item, "min_step", 2.0))
+        rdp_eps  = float(getattr(item, "rdp_eps", 3.0))
+        chaikin  = int(getattr(item, "chaikin", 0))
+
+        # IMPORTANTÍSIMO: bloquear señales para no disparar valueChanged en cascada
+        self.spin_min.blockSignals(True)
+        self.spin_rdp.blockSignals(True)
+        self.spin_chaikin.blockSignals(True)
+        try:
+            self.spin_min.setValue(min_step)
+            self.spin_rdp.setValue(rdp_eps)
+            self.spin_chaikin.setValue(chaikin)
+        finally:
+            self.spin_min.blockSignals(False)
+            self.spin_rdp.blockSignals(False)
+            self.spin_chaikin.blockSignals(False)
+
+    def _set_freehand_attr(self, attr_name, value):
+        v = self.view
+
+        # 1) Primero: figura seleccionada
+        item = getattr(v, "_selected_shape", None)
+
+        # 2) Si no hay seleccionada: item activo (dibujando)
+        if item is None:
+            item = getattr(v, "editable_item", None)
+
+        # Si hay item, seteamos en el item
+        if item is not None:
+            if attr_name == "min_step":
+                if hasattr(item, "set_min_step"):
+                    item.set_min_step(float(value))
+                else:
+                    item.min_step = float(value)
+                return
+
+            if attr_name == "rdp_eps":
+                if hasattr(item, "set_rdp_eps"):
+                    item.set_rdp_eps(float(value))
+                else:
+                    item.rdp_eps = float(value)
+                return
+
+            if attr_name == "chaikin":
+                if hasattr(item, "set_chaikin"):
+                    item.set_chaikin(int(value))
+                else:
+                    item.chaikin = int(value)
+                return
+
+        # Si no hay item: guardar defaults para próximos items
+        if attr_name == "min_step":
+            v.freehand_min_step_default = float(value)
+        elif attr_name == "rdp_eps":
+            v.freehand_rdp_eps_default = float(value)
+        elif attr_name == "chaikin":
+            v.freehand_chaikin_default = int(value)
+
+
+
     def _on_editable_toggled(self, checked):
         """Actualiza texto del botón y llama a la lógica."""
         self.btn_editable.setText(f"Modo editable: {'ON' if checked else 'OFF'}")
@@ -344,18 +427,6 @@ class Drawing_Frame(QMainWindow):
         elif hasattr(self.view, 'freehand') and hasattr(self.view.freehand, 'set_editable'):
             self.view.freehand.set_editable(checked)
 
-    def _set_freehand_attr(self, attr_name, value):
-        """Intenta establecer un atributo en el objeto freehand del view."""
-        # Opción A: self.view.freehand.min_step = value
-        if hasattr(self.view, 'freehand'):
-            tool = getattr(self.view, 'freehand')
-            if hasattr(tool, attr_name):
-                setattr(tool, attr_name, value)
-        # Opción B: self.view.freehand_tool.min_step = value
-        elif hasattr(self.view, 'freehand_tool'):
-            tool = getattr(self.view, 'freehand_tool')
-            if hasattr(tool, attr_name):
-                setattr(tool, attr_name, value)
 
     def _call_freehand_method(self, method_name, *args):
         """Intenta llamar un método en el objeto freehand del view."""
