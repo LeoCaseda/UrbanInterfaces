@@ -283,58 +283,34 @@ class Drawing_Frame(QMainWindow):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(8)
 
-        # Botón Toggle Modo Editable
-        """
-        self.btn_editable = QPushButton("Modo editable: ON")
-        self.btn_editable.setCheckable(True)
-        self.btn_editable.setChecked(True)
-        
-        # Intenta conectar con setEditableMode del view o del freehand
-        self.btn_editable.toggled.connect(self._on_editable_toggled)
-        layout.addWidget(self.btn_editable)
-        """
-        
-        # --- Parámetros Numéricos ---
+        # Helper para añadir etiqueta + widget
         def add_param(label, widget):
             layout.addWidget(QLabel(label))
             layout.addWidget(widget)
 
-        # Distancia mínima
-        self.spin_min = QDoubleSpinBox(); self.spin_min.setRange(0.1, 50.0); self.spin_min.setValue(2.0); self.spin_min.setSingleStep(0.5)
-        self.spin_min.valueChanged.connect(self._on_freehand_simplify_params_changed)
+        # 1. Distancia mínima
+        self.spin_min = QDoubleSpinBox()
+        self.spin_min.setRange(0.1, 50.0); self.spin_min.setValue(2.0); self.spin_min.setSingleStep(0.5)
+        # Conexión directa a la vista
+        self.spin_min.valueChanged.connect(self.view.set_freehand_min_step)
         add_param("Distancia mínima entre puntos (px):", self.spin_min)
 
-        # RDP
-        self.spin_rdp = QDoubleSpinBox(); self.spin_rdp.setRange(0.1, 50.0); self.spin_rdp.setValue(3.0); self.spin_rdp.setSingleStep(0.5)
-        self.spin_rdp.valueChanged.connect(self._on_freehand_simplify_params_changed)
+        # 2. Simplificación RDP
+        self.spin_rdp = QDoubleSpinBox()
+        self.spin_rdp.setRange(0.1, 50.0); self.spin_rdp.setValue(3.0); self.spin_rdp.setSingleStep(0.5)
+        # Conexión directa a la vista
+        self.spin_rdp.valueChanged.connect(self.view.set_freehand_rdp)
         add_param("Simplificación RDP (epsilon, px):", self.spin_rdp)
 
-        # Chaikin
-        self.spin_chaikin = QSpinBox(); self.spin_chaikin.setRange(0, 3); self.spin_chaikin.setValue(0)
-        # Este suele ser un método en el tool porque recalcula overlays
-        self.spin_chaikin.valueChanged.connect(lambda v: self._set_freehand_attr("chaikin", v))
+        # 3. Suavizado Chaikin
+        self.spin_chaikin = QSpinBox()
+        self.spin_chaikin.setRange(0, 3); self.spin_chaikin.setValue(0)
+        # Conexión directa a la vista
+        self.spin_chaikin.valueChanged.connect(self.view.set_freehand_chaikin)
         add_param("Suavizado Chaikin (iteraciones 0..3):", self.spin_chaikin)
-
-        """
-        # Snap
-        self.spin_snap = QDoubleSpinBox(); self.spin_snap.setRange(0, 100); self.spin_snap.setValue(12.0)
-        self.spin_snap.valueChanged.connect(lambda v: self._set_freehand_attr('snap_px', v))
-        add_param("Snap cierre (px):", self.spin_snap)
-
-        # Checkboxes
-        self.chk_auto = QCheckBox("Autocerrar si punta ≈ inicio (snap)")
-        self.chk_auto.setChecked(True)
-        self.chk_auto.toggled.connect(lambda v: self._set_freehand_attr('auto_close', bool(v)))
-        layout.addWidget(self.chk_auto)
-
-        self.chk_force = QCheckBox("Cerrar siempre al soltar")
-        self.chk_force.setChecked(False)
-        self.chk_force.toggled.connect(lambda v: self._set_freehand_attr('force_close', bool(v)))
-        layout.addWidget(self.chk_force)
-        """
         
         return container
-
+    
     def _on_freehand_simplify_params_changed(self):
         min_step = float(self.spin_min.value())
         rdp_eps  = float(self.spin_rdp.value())

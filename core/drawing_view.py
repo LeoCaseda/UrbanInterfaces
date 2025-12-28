@@ -8,6 +8,7 @@ from .editable_path_item_2 import EditablePathItem, HandleItem
 
 from ui.load_frame import FactorDialog
 
+import math
 #Agregar esta biblioteca para el comando undo/redo
 from PyQt5.QtWidgets import QUndoCommand 
 try:
@@ -15,6 +16,183 @@ try:
 except ImportError:
     AddItemCommand = None
     DeleteItemCommand = None
+    
+
+    
+# =============================== ALGORITMOS MATEMÁTICOS ===============================
+def _dist2(a, b):
+    dx, dy = a.x()-b.x(), a.y()-b.y()
+    return dx*dx + dy*dy
+
+def _perp_dist(p, a, b):
+    ax, ay, bx, by, px, py = a.x(), a.y(), b.x(), b.y(), p.x(), p.y()
+    vx, vy = bx-ax, by-ay
+    if vx*vx + vy*vy == 0: return math.hypot(px-ax, py-ay)
+    t = ((px-ax)*vx + (py-ay)*vy)/(vx*vx + vy*vy)
+    t = max(0.0, min(1.0, t))
+    qx, qy = ax + t*vx, ay + t*vy
+    return math.hypot(px-qx, py-qy)
+
+def simplify_rdp(points, epsilon):
+    if len(points) < 3: return list(points)
+    a, b = points[0], points[-1]
+    dmax, idx = 0.0, 0
+    for i in range(1, len(points)-1):
+        d = _perp_dist(points[i], a, b)
+        if d > dmax: idx, dmax = i, d
+    if dmax > epsilon:
+        return simplify_rdp(points[:idx+1], epsilon)[:-1] + simplify_rdp(points[idx:], epsilon)
+    return [a, b]
+
+def filter_min_step(points, min_step):
+    if not points: return []
+    out = [points[0]]
+    ms2 = min_step*min_step
+    for p in points[1:]:
+        if _dist2(p, out[-1]) >= ms2: out.append(p)
+    return out
+
+def smooth_chaikin(points, iters=1, closed=False):
+    if len(points) < 3: return list(points)
+    pts = list(points)
+    for _ in range(iters):
+        out = []
+        N = len(pts)
+        rng = range(N) if closed else range(N-1)
+        for i in rng:
+            p = pts[i]
+            q = pts[(i+1) % N]
+            Q = QPointF(0.75*p.x()+0.25*q.x(), 0.75*p.y()+0.25*q.y())
+            R = QPointF(0.25*p.x()+0.75*q.x(), 0.25*p.y()+0.75*q.y())
+            out += [Q, R]
+        if not closed:
+            out.insert(0, pts[0])
+            out.append(pts[-1])
+        pts = out
+    return pts
+
+def resample_polyline(pts, closed, step=3.0):
+    if len(pts) < 2: return list(pts)
+    out = [pts[0]]
+    acc = 0.0
+    for i in range(1, len(pts)):
+        a, b = pts[i-1], pts[i]
+        seg_len = math.hypot(b.x()-a.x(), b.y()-a.y())
+        if seg_len == 0: continue
+        t = 0.0
+        while acc + seg_len >= step:
+            t = (step - acc) / seg_len
+            nx = a.x() + t*(b.x()-a.x())
+            ny = a.y() + t*(b.y()-a.y())
+            out.append(QPointF(nx, ny))
+            acc = 0.0
+            a = QPointF(nx, ny)
+            seg_len = math.hypot(b.x()-a.x(), b.y()-a.y())
+            if seg_len == 0: break
+        acc += seg_len
+    if closed: out.append(pts[0])
+    return out
+
+def map_samples_to_base_segments(samples, base_pts, closed):
+    N = len(base_pts)
+    if N < 2: return [0]*len(samples)
+    seg_count = N if closed else (N-1)
+    out = []
+    
+    def pt_seg_dist(p, a, b):
+        return _perp_dist(p, a, b)
+
+    for s in samples:
+        best_i, best_d = 0, float('inf')
+        for i in range(seg_count):
+            a = base_pts[i]
+            b = base_pts[(i+1) % N]
+            d = pt_seg_dist(s, a, b)
+            if d < best_d:
+                best_d = d
+                best_i = i
+        out.append(best_i)
+    return out
+
+# =============================== COLORED OVERLAY ===============================
+class ColoredOverlay:
+    def __init__(self, scene, editable_item, chaikin_iters=0, sample_step_px=3.0):
+        self.scene = scene
+        self.editable = editable_item
+        self.chaikin_iters = int(chaikin_iters)
+        self.sample_step = float(sample_step_px)
+        self._items = []
+
+        # Conectar señales
+        if hasattr(self.editable, 'segmentAdded'):
+            self.editable.segmentAdded.connect(lambda _: self._hook_signals())
+        self._hook_signals()
+        self.update_overlay()
+
+    def _hook_signals(self):
+        for h in self.editable.handles():
+            try: h.positionChanged.disconnect(self.update_overlay)
+            except: pass
+            h.positionChanged.connect(self.update_overlay)
+            
+            try: h.penToNextChanged.disconnect(self.update_overlay)
+            except: pass
+            h.penToNextChanged.connect(self.update_overlay)
+
+    def set_chaikin_iters(self, iters):
+        self.chaikin_iters = int(iters)
+        self.update_overlay()
+
+    def clear(self):
+        for it in self._items:
+            if it.scene() == self.scene:
+                self.scene.removeItem(it)
+        self._items.clear()
+
+    def update_overlay(self):
+        pts = self.editable.current_points()
+        closed = self.editable.current_closed()
+        if len(pts) < 2:
+            self.clear()
+            return
+
+        # 1. Calcular curva suavizada
+        curve = smooth_chaikin(pts, self.chaikin_iters, closed) if self.chaikin_iters > 0 else pts
+        
+        # 2. Resamplear para coloreado suave
+        samples = resample_polyline(curve, closed, self.sample_step)
+        
+        # 3. Mapear al color del segmento base
+        seg_indices = map_samples_to_base_segments(samples, pts, closed)
+        
+        self.clear()
+        if len(samples) < 2: return
+
+        i0 = 0
+        for i in range(1, len(samples)):
+            if seg_indices[i] != seg_indices[i-1]:
+                pen = self.editable.current_segment_pen(seg_indices[i-1])
+                self._add_subpath(samples[i0:i+1], pen)
+                i0 = i
+        
+        pen = self.editable.current_segment_pen(seg_indices[-1])
+        self._add_subpath(samples[i0:], pen)
+
+    def _add_subpath(self, pts, pen):
+        if len(pts) < 2: return
+        p = QPainterPath(pts[0])
+        for q in pts[1:]: p.lineTo(q)
+        
+        item = QGraphicsPathItem(p)
+        new_pen = QPen(pen)
+        new_pen.setCapStyle(Qt.RoundCap)
+        item.setPen(new_pen)
+        item.setZValue(self.editable.zValue() - 0.1) # Justo debajo de los nodos
+        item.setAcceptedMouseButtons(Qt.NoButton)
+        self.scene.addItem(item)
+        self._items.append(item)    
+    
+    
 
 class DrawingView(QGraphicsView):
     
@@ -33,11 +211,27 @@ class DrawingView(QGraphicsView):
 
         self.undo_stack = None #Esta variable es para guardar la pila
         self.shapes = []
+        
+        # Variables de configuración Freehand
+        self.freehand_min_step = 2.0
+        self.freehand_rdp_eps = 3.0
+        self.freehand_chaikin = 0
+        self.freehand_auto_close = True
+        self.freehand_snap_px = 12.0
+        self.freehand_force_close = False
 
         self.file_path = None
         self.pixmap_item = None
+        
+        # Configuración View
+        self.setMouseTracking(True)
+        self.setRenderHint(QPainter.Antialiasing)
+        self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
+        self.setResizeAnchor(QGraphicsView.AnchorUnderMouse)
+        self.setFocusPolicy(Qt.StrongFocus)
         self.load_background_image()  
-
+        
+        
         # Configuracion del viewport
         self.setMouseTracking(True)
         self.viewport().setMouseTracking(True)
@@ -453,6 +647,135 @@ class DrawingView(QGraphicsView):
                 self.editable_item.setEditable(False)
                 self.editable_item = None
     
+    ##Setters de configuracion Freehand
+    
+    def _update_selected_shape_params(self):
+        """Helper para refrescar la figura seleccionada si cambian los parámetros RDP/MinStep."""
+        # Nota: Cambiar RDP/MinStep en una figura YA DIBUJADA es complejo porque implica
+        # reconstruir los puntos base. Por ahora, estos parámetros suelen aplicar solo 
+        # a trazos NUEVOS. Si quieres que apliquen a lo existente, necesitarías guardar
+        # los puntos RAW originales en cada item, lo cual es más avanzado.
+        # Por ahora, nos enfocamos en que Chaikin (suavizado visual) sí funcione en tiempo real.
+        pass
+
+    # --- Setters corregidos para conectar con Drawing_Frame ---
+
+    def set_freehand_min_step(self, val): 
+        # Actualizamos la variable _default que usa el mousePressEvent
+        self.freehand_min_step_default = float(val)
+
+    def set_freehand_rdp(self, val): 
+        # Actualizamos la variable _default
+        self.freehand_rdp_eps_default = float(val)
+
+    def set_freehand_chaikin(self, val): 
+        val = int(val)
+        self.freehand_chaikin_default = val
+        print(f"DEBUG: chaikin cambiado a {val}")
+        # Lógica para actualizar en tiempo real si hay una figura seleccionada
+        if self._selected_shape and hasattr(self._selected_shape, '_overlay_ref'):
+            overlay = self._selected_shape._overlay_ref
+            if overlay:
+                overlay.set_chaikin_iters(val)
+                self.scene.update()
+
+    # Estos los dejamos por compatibilidad, aunque hayas quitado los botones visuales
+    def set_freehand_snap(self, val): self.freehand_snap_px = float(val)
+    def set_freehand_auto_close(self, val): self.freehand_auto_close = bool(val)
+    def set_freehand_force_close(self, val): self.freehand_force_close = bool(val)
+
+    def set_undo_stack(self, stack): self.undo_stack = stack
+   
+    # ---------------------------- LÓGICA INTERNA DE LOS BOTONES DE FREEHAND ----------------------------
+
+    def _start_freehand(self, pos):
+        self._freehand_active = True
+        self._raw_points = [pos]
+        self._temp_rubber_item = QGraphicsPathItem()
+        self._temp_rubber_item.setPen(self.pen)
+        self.scene.addItem(self._temp_rubber_item)
+
+    def _update_freehand(self, pos):
+        # Filtro básico de distancia para no saturar
+        if _dist2(pos, self._raw_points[-1]) < self.freehand_min_step**2: return
+        self._raw_points.append(pos)
+        
+        path = QPainterPath(self._raw_points[0])
+        for p in self._raw_points[1:]: path.lineTo(p)
+        self._temp_rubber_item.setPath(path)
+
+    def _finish_freehand(self):
+        self._freehand_active = False
+        if self._temp_rubber_item:
+            self.scene.removeItem(self._temp_rubber_item)
+            self._temp_rubber_item = None
+
+        # 1. Filtrar
+        pts = filter_min_step(self._raw_points, self.freehand_min_step)
+        if len(pts) < 2: return
+
+        # 2. Cerrar (Snap)
+        closed = False
+        if self.freehand_force_close:
+            closed = True
+        elif self.freehand_auto_close and _dist2(pts[0], pts[-1]) <= self.freehand_snap_px**2:
+            pts[-1] = pts[0]; closed = True
+
+        # 3. Simplificar (RDP)
+        base_pts = simplify_rdp(pts, self.freehand_rdp_eps)
+        if len(base_pts) < 2: return
+
+        # 4. Crear Item Editable
+        item = EditablePathItem(self.pen, base_pts[0], "Freehand")
+        for p in base_pts[1:]: item.add_point(p, self.pen)
+        if closed: item.close(self.pen)
+        
+        self.scene.addItem(item)
+        
+        # 5. Agregar Overlay (Chaikin)
+        # Guardamos referencia al overlay en el item para poder actualizarlo luego
+        overlay = ColoredOverlay(self.scene, item, chaikin_iters=self.freehand_chaikin)
+        item._overlay_ref = overlay 
+
+        # 6. Finalizar
+        self._finalize_creation(item)
+
+    def _finalize_creation(self, item):
+        # Diálogo de factores
+        dlg = FactorDialog(parent=self.window())
+        if dlg.exec_():
+            if self.undo_stack and AddItemCommand:
+                self.undo_stack.push(AddItemCommand(self.scene, item, self.shapes, "Crear Forma"))
+            else:
+                self.shapes.append(item)
+        else:
+            self.scene.removeItem(item)
+            # Limpiar overlay si se cancela
+            if hasattr(item, '_overlay_ref'): item._overlay_ref.clear()
+
+        self.editable_item = None
+
+    def _select_shape(self, item):
+        self._deselect_all()
+        self._selected_shape = item
+        item.setEditable(True)
+        self.selectedShapeChanged.emit(item)
+
+    def _deselect_all(self):
+        if self._selected_shape:
+            self._selected_shape.setEditable(False)
+        self._selected_shape = None
+
+    def _delete_shape(self, item):
+        if self.undo_stack and DeleteItemCommand:
+            self.undo_stack.push(DeleteItemCommand(self.scene, item, self.shapes))
+        else:
+            if item in self.shapes: self.shapes.remove(item)
+            self.scene.removeItem(item)
+            if hasattr(item, '_overlay_ref'): item._overlay_ref.clear()
+        self._selected_shape = None
+   
+   
     """
     def highlight_lines_in_rect(self, rect):
         for item in self.scene.items():
