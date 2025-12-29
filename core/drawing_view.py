@@ -361,8 +361,19 @@ class DrawingView(QGraphicsView):
                 self.editable_item.simplify_freehand()
                 self.editable_item.close(self.pen)
                 dlg = FactorDialog(parent=self.window())
-                dlg.exec_()
-                self.shapes.append(self.editable_item)
+                if dlg.exec_(): # Si el usuario da OK en el diálogo
+                    
+                    # Agregar comando a la pila de deshacer
+                    if self.undo_stack is not None and AddItemCommand is not None:
+                        cmd = AddItemCommand(self.scene, self.editable_item, self.shapes, "Forma libre")
+                        self.undo_stack.push(cmd) # <--- ESTO ACTIVA EL DESHACER
+                    else:
+                        # Fallback por si no hay undo_stack
+                        self.shapes.append(self.editable_item)
+                
+                else:
+                    # Si cancela el diálogo, borramos el dibujo
+                    self.scene.removeItem(self.editable_item)
                 self.editable_item = None
                 self._freehand_drawing_active = False
             return
