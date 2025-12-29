@@ -435,7 +435,7 @@ class EditablePathItem(QGraphicsObject):
 
 
     # ------------------------ Utilidades opcionales ------------------------
-    def set_simplify_params(self, *, min_step=None, rdp_eps=None, chaikin=None):
+    def set_simplify_params(self, min_step=None, rdp_eps=None, chaikin=None):
         if min_step is not None:
             self.min_step = float(min_step)
         if rdp_eps is not None:
@@ -549,6 +549,50 @@ def smooth_chaikin(points, iters=1, closed=True):
         pts = out
     return pts
 
+
+# =============================== ALGORITMOS MATEMÁTICOS ===============================
+def resample_polyline(pts, closed, step=3.0):
+    if len(pts) < 2: return list(pts)
+    out = [pts[0]]
+    acc = 0.0
+    for i in range(1, len(pts)):
+        a, b = pts[i-1], pts[i]
+        seg_len = math.hypot(b.x()-a.x(), b.y()-a.y())
+        if seg_len == 0: continue
+        t = 0.0
+        while acc + seg_len >= step:
+            t = (step - acc) / seg_len
+            nx = a.x() + t*(b.x()-a.x())
+            ny = a.y() + t*(b.y()-a.y())
+            out.append(QPointF(nx, ny))
+            acc = 0.0
+            a = QPointF(nx, ny)
+            seg_len = math.hypot(b.x()-a.x(), b.y()-a.y())
+            if seg_len == 0: break
+        acc += seg_len
+    if closed: out.append(pts[0])
+    return out
+
+def map_samples_to_base_segments(samples, base_pts, closed):
+    N = len(base_pts)
+    if N < 2: return [0]*len(samples)
+    seg_count = N if closed else (N-1)
+    out = []
+    
+    def pt_seg_dist(p, a, b):
+        return _perp_dist(p, a, b)
+
+    for s in samples:
+        best_i, best_d = 0, float('inf')
+        for i in range(seg_count):
+            a = base_pts[i]
+            b = base_pts[(i+1) % N]
+            d = pt_seg_dist(s, a, b)
+            if d < best_d:
+                best_d = d
+                best_i = i
+        out.append(best_i)
+    return out
 
 
 
