@@ -309,33 +309,15 @@ class Drawing_Frame(QMainWindow):
         self.spin_chaikin.valueChanged.connect(self.view.set_freehand_chaikin)
         add_param("Suavizado Chaikin (iteraciones 0..3):", self.spin_chaikin)
         
-        return container
+        return container 
     
-
-    #### Esto no va CREO porque cambia el rdp y el min de la figura luego de haberse creado
-    """
-    def _on_freehand_simplify_params_changed(self):
-        min_step = float(self.spin_min.value())
-        rdp_eps  = float(self.spin_rdp.value())
-
-        # 1) Si hay un item activo en el view, setealo ahí
-        item = getattr(self.view, "editable_item", None)
-        if item is not None:
-            print("HOLAAAAAA")
-            item.set_simplify_params(min_step=min_step, rdp_eps=rdp_eps)
-
-        # 2) (Opcional pero recomendado) guardar defaults para futuros items
-        self.view.freehand_min_step_default = min_step
-        self.view.freehand_rdp_eps_default  = rdp_eps
-    """
-        
+            
     def _on_selected_shape_changed(self, item):
         """
         Cuando el usuario selecciona una figura, setea los spinners con los params
         de esa figura (min_step, rdp_eps, chaikin).
         """
         if item is None:
-            print("fcdsavcsavsavsvsavdsa")
             self.spin_min.setValue(2.0)
             self.spin_rdp.setValue(3.0)
             self.spin_chaikin.setValue(0)

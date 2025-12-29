@@ -1,3 +1,6 @@
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#///////////////////////////////////////////////////////   IMPORTACIONES   ///////////////////////////////////////////////////////////////////////////
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 from PyQt5.QtWidgets import (
     QGraphicsView, QGraphicsScene, QGraphicsPixmapItem, QGraphicsPolygonItem, 
     QFileDialog, QGraphicsLineItem, QGraphicsPathItem, QAbstractScrollArea
@@ -17,7 +20,9 @@ except ImportError:
     AddItemCommand = None
     DeleteItemCommand = None
     
-
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#///////////////////////////////////////////////////////   VISTA DE DIBUJO   /////////////////////////////////////////////////////////////////////////
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 class DrawingView(QGraphicsView):
     
     # señal que emite x,y en coordenadas de escena
@@ -37,7 +42,6 @@ class DrawingView(QGraphicsView):
         self.shapes = []
 
         self.file_path = None
-        self.pixmap_item = None
         
         # Configuración View
         self.setMouseTracking(True)
@@ -60,7 +64,6 @@ class DrawingView(QGraphicsView):
                              
         self.setFocusPolicy(Qt.StrongFocus)  # para que funcione keyPressEvent
 
-        self.scale_factor = 1.15
 
         self.draw_mode = "Polyline"
         self.pan_mode = False
@@ -79,19 +82,16 @@ class DrawingView(QGraphicsView):
         self.freehand_chaikin_default = 0.0
 
         #Variables de dibujo
-        self.drawing_path = None
-        self.path_item = None
-        self.drawing_temp_path = None
-        self.temp_path_item = None
-        self.current_coord = None
-        self.editable_mode = False
-        self.shape_path = []
         self._last_mouse_viewport_pos = None
     
-
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#///////////////////////////////////////////////////////  RETROCEDER Y AVANZAR  //////////////////////////////////////////////////////////////////////
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     def set_undo_stack(self, stack):
         self.undo_stack = stack
-    # ---------------------------- Metodos de Visualizacion ----------------------------
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#///////////////////////////////////////////////////////  ZOOM   /////////////////////////////////////////////////////////////////////////////////////
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     def get_zoom_percent(self) -> float:
         # Usa la escala de la transformacion para estimar el zoom actual
         return round(self.transform().m11() * 100.0, 1)
@@ -147,33 +147,18 @@ class DrawingView(QGraphicsView):
             
             self.zoomChanged.emit(self.get_zoom_percent())
 
-    def wheelEvent(self, event):
-        if event.modifiers() & Qt.ControlModifier:
-            old_ta = self.transformationAnchor()
-            old_ra = self.resizeAnchor()
-
-            self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
-            self.setResizeAnchor(QGraphicsView.AnchorUnderMouse)
-
-            factor = 1.15 if event.angleDelta().y() > 0 else (1 / 1.15)
-            self.scale(factor, factor)
-
-            # restaurar
-            self.setTransformationAnchor(old_ta)
-            self.setResizeAnchor(old_ra)
-
-            event.accept()
-            self.zoomChanged.emit(self.get_zoom_percent())
-        else:
-            super().wheelEvent(event)
-
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#///////////////////////////////////////////////////////   PAN   /////////////////////////////////////////////////////////////////////////////////////
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
     def set_pan_mode(self, enabled: bool):
         self.pan_mode = enabled
         self.setDragMode(QGraphicsView.NoDrag)   # ✅ no usar ScrollHandDrag
         self.setCursor(Qt.OpenHandCursor if enabled else Qt.ArrowCursor)
 
-    
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#///////////////////////////////////////////////////////  IMAGEN DE FONDO   //////////////////////////////////////////////////////////////////////////
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////  
     def load_background_image_from_path(self, path: str):
         if not path:
             return
@@ -202,6 +187,10 @@ class DrawingView(QGraphicsView):
         if path:
             self.load_background_image_from_path(path)
 
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#///////////////////////////////////////////////////////  CONFIGURACIONES DE DIBUJO  /////////////////////////////////////////////////////////////////
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
     def set_pen_width(self, width: float):
         try:
             w = float(width)
@@ -226,8 +215,29 @@ class DrawingView(QGraphicsView):
             self.pen.setColor(QColor("Red"))
             self.color = "Red"
             
-          
-    # ---------------------------- Metodos de Dibujo ----------------------------
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#///////////////////////////////////////////////////////   EVENTOS   /////////////////////////////////////////////////////////////////////////////////
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    def wheelEvent(self, event):
+        if event.modifiers() & Qt.ControlModifier:
+            old_ta = self.transformationAnchor()
+            old_ra = self.resizeAnchor()
+
+            self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
+            self.setResizeAnchor(QGraphicsView.AnchorUnderMouse)
+
+            factor = 1.15 if event.angleDelta().y() > 0 else (1 / 1.15)
+            self.scale(factor, factor)
+
+            # restaurar
+            self.setTransformationAnchor(old_ta)
+            self.setResizeAnchor(old_ra)
+
+            event.accept()
+            self.zoomChanged.emit(self.get_zoom_percent())
+        else:
+            super().wheelEvent(event)
+
     def mouseMoveEvent(self, event):
         scene_pos = self.mapToScene(event.pos())
         self._last_mouse_viewport_pos = event.pos()
@@ -464,18 +474,10 @@ class DrawingView(QGraphicsView):
                 self.editable_item.setEditable(False)
                 self.editable_item = None
     
-    ##Setters de configuracion Freehand
-    
-    def _update_selected_shape_params(self):
-        """Helper para refrescar la figura seleccionada si cambian los parámetros RDP/MinStep."""
-        # Nota: Cambiar RDP/MinStep en una figura YA DIBUJADA es complejo porque implica
-        # reconstruir los puntos base. Por ahora, estos parámetros suelen aplicar solo 
-        # a trazos NUEVOS. Si quieres que apliquen a lo existente, necesitarías guardar
-        # los puntos RAW originales en cada item, lo cual es más avanzado.
-        # Por ahora, nos enfocamos en que Chaikin (suavizado visual) sí funcione en tiempo real.
-        pass
 
-    # --- Setters corregidos para conectar con Drawing_Frame ---
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#///////////////////////////////////////////////////////   CONFIGURACION FREEHAND   //////////////////////////////////////////////////////////////////
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
     def set_freehand_min_step(self, val): 
         # Actualizamos la variable _default que usa el mousePressEvent
@@ -491,34 +493,3 @@ class DrawingView(QGraphicsView):
         
     def set_undo_stack(self, stack): self.undo_stack = stack
    
-   
-   
-    """
-    def highlight_lines_in_rect(self, rect):
-        for item in self.scene.items():
-            if isinstance(item, QGraphicsPolygonItem):
-                polygon = item.polygon()
-                for i in range(len(polygon) - 1):
-                    p1, p2 = polygon[i], polygon[i + 1]
-                    if rect.contains(p1) and rect.contains(p2):
-                        line_item = QGraphicsLineItem(QLineF(p1, p2))
-                        line_item.setPen(QPen(QColor("yellow"), 2))
-                        self.scene.addItem(line_item)
-
-            elif isinstance(item, QGraphicsPathItem):
-                path = item.path()
-                for i in range(0, int(path.elementCount()) - 1):
-                    e1 = path.elementAt(i)
-                    e2 = path.elementAt(i + 1)
-                    p1, p2 = QPointF(e1.x, e1.y), QPointF(e2.x, e2.y)
-                    if rect.contains(p1) and rect.contains(p2):
-                        line_item = QGraphicsLineItem(QLineF(p1, p2))
-                        line_item.setPen(QPen(QColor("yellow"), 2))
-                        self.scene.addItem(line_item)
-
-            elif isinstance(item, QGraphicsLineItem):
-                line = item.line()
-                if rect.contains(line.p1()) and rect.contains(line.p2()):
-                    pen = QPen(QColor("yellow"), 2)
-                    item.setPen(pen)
-"""
