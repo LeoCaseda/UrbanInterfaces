@@ -146,9 +146,15 @@ class SegmentItem(QGraphicsPathItem):
                 self._parent_start_pos = parent.pos()
                 event.accept()
                 return
-
-        # Click derecho: dejalo pasar a tu lógica existente (si ya la tenés)
-        # Si acá tenés QColorDialog, mantenelo.
+        if event.button() == Qt.RightButton and self._h1.isVisible():
+            col = QColorDialog.getColor(self.pen().color(), None, "Elegí el color de este tramo")
+            if col.isValid():
+                p = self._h1.penToNext()
+                p.setColor(col)
+                p.setWidthF(max(1.0, p.widthF()))
+                self._h1.setPenToNext(p)  # esto ya disparará _update_pen
+            event.accept()
+            return
         return super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event):

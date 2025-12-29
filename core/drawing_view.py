@@ -380,21 +380,31 @@ class DrawingView(QGraphicsView):
         return super().mouseReleaseEvent(event)
 
     def keyPressEvent(self, event):
-        # --- CASO 1: ELIMINAR FORMA SELECCIONADA ---
+        # --- CASO 1: SELECT -> ELIMINAR NODO O FORMA ---
         if self.draw_mode == "Select" and self._selected_shape is not None:
             if event.key() in (Qt.Key_Delete, Qt.Key_Backspace):
-                # Si tenemos undo_stack, usamos el comando
+
+                # 1) Si hay un nodo (HandleItem) seleccionado, borramos SOLO ese nodo
+                h = self._current_selected_handle()
+                if h is not None:
+                    try:
+                        self._selected_shape.remove_handle(h)
+                    except Exception:
+                        pass
+                    return
+
+                # 2) Si NO hay nodo seleccionado, borramos la FORMA completa (tu lógica original)
                 if hasattr(self, 'undo_stack') and self.undo_stack is not None:
                     cmd = DeleteItemCommand(self.scene, self._selected_shape, self.shapes)
                     self.undo_stack.push(cmd)
                 else:
-                    # Fallback (tu código original) por si falla la carga del stack
                     try:
                         if self._selected_shape in self.shapes:
                             self.shapes.remove(self._selected_shape)
                         self.scene.removeItem(self._selected_shape)
-                    except Exception: pass
-                
+                    except Exception:
+                        pass
+
                 self._selected_shape = None
                 self.editable_item = None
                 return
@@ -402,42 +412,33 @@ class DrawingView(QGraphicsView):
         # --- CASO 2: CONFIRMAR CREACIÓN (ENTER) ---
         if self.editable_item is not None:
             if event.key() in (Qt.Key_Return, Qt.Key_Enter):
-                
-                # Cerrar geometría si es Polilínea
+
                 if self.draw_mode == "Polyline":
                     self.editable_item.close(self.pen)
-                
-                # Abrir diálogo
+
                 dlg = FactorDialog(parent=self.window())
-                if dlg.exec_(): # Si el usuario da OK
-                    
+                if dlg.exec_():
                     if hasattr(self, 'undo_stack') and self.undo_stack is not None:
-                        # EMPUJAR COMANDO: Esto ejecutará 'redo()' automáticamente,
-                        # lo que agregará el item a self.shapes de forma segura.
                         cmd = AddItemCommand(self.scene, self.editable_item, self.shapes, "Crear Forma")
                         self.undo_stack.push(cmd)
                     else:
-                        # Fallback original
                         self.shapes.append(self.editable_item)
-                    
-                    self.editable_item = None # Soltar referencia para empezar uno nuevo
+
+                    self.editable_item = None
                 else:
-                    # Si cancela el diálogo, tal vez quieras borrar el dibujo pendiente?
-                    # self.scene.removeItem(self.editable_item)
                     pass
                 return
 
             # --- CASO 3: EDICIÓN DE NODOS ---
             elif event.key() == Qt.Key_E:
-                # Tu código original
                 try:
                     visible = not self.editable_item.handles()[0].isVisible()
                     self.editable_item.setEditable(visible)
-                except: pass
+                except:
+                    pass
                 return
 
             elif event.key() in (Qt.Key_Delete, Qt.Key_Backspace):
-                # Tu código original para borrar nodos internos
                 h = self._current_selected_handle()
                 if h is not None:
                     self.editable_item.remove_handle(h)
@@ -447,9 +448,10 @@ class DrawingView(QGraphicsView):
 
 
     def _current_selected_handle(self):
-        if self.editable_item is None:
+        item = self._selected_shape if self._selected_shape is not None else self.editable_item
+        if item is None:
             return None
-        for h in self.editable_item.handles():
+        for h in item.handles():
             if h.isSelected():
                 return h
         return None
