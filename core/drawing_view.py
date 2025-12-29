@@ -384,7 +384,7 @@ class DrawingView(QGraphicsView):
         if self.draw_mode == "Select" and self._selected_shape is not None:
             if event.key() in (Qt.Key_Delete, Qt.Key_Backspace):
 
-                # 1) Si hay un nodo (HandleItem) seleccionado, borramos SOLO ese nodo
+                # 1) si hay un nodo seleccionado, borrar solo ese nodo
                 h = self._current_selected_handle()
                 if h is not None:
                     try:
@@ -393,7 +393,7 @@ class DrawingView(QGraphicsView):
                         pass
                     return
 
-                # 2) Si NO hay nodo seleccionado, borramos la FORMA completa (tu lógica original)
+                # 2) si no hay nodo, borrar la figura completa (tu lógica actual)
                 if hasattr(self, 'undo_stack') and self.undo_stack is not None:
                     cmd = DeleteItemCommand(self.scene, self._selected_shape, self.shapes)
                     self.undo_stack.push(cmd)
@@ -455,6 +455,7 @@ class DrawingView(QGraphicsView):
             if h.isSelected():
                 return h
         return None
+
     
     
     def _editable_from_clicked_item(self, item):

@@ -58,12 +58,25 @@ class HandleItem(QGraphicsObject):
     
     def mousePressEvent(self, event):
         if event.button() == Qt.LeftButton:
-            # Guardamos estado inicial
+            # IMPORTANTE: seleccionar el nodo explícitamente
+            self.setSelected(True)
+
+            # (Opcional) si querés que sea selección "única" (sin Ctrl),
+            # deselecciona otros items seleccionados
+            sc = self.scene()
+            if sc is not None and not (event.modifiers() & Qt.ControlModifier):
+                for it in sc.selectedItems():
+                    if it is not self:
+                        it.setSelected(False)
+
+            # Guardamos estado inicial para el drag custom
             self._drag_start_pos = QPointF(self.pos())          # coords del padre
             self._drag_start_scene = QPointF(event.scenePos())  # coords de escena
+
             event.accept()
             return
         super().mousePressEvent(event)
+
 
     def mouseMoveEvent(self, event):
         # Si estamos arrastrando con botón izquierdo
@@ -398,7 +411,7 @@ class EditablePathItem(QGraphicsObject):
             self.prepareGeometryChange()
             return
 
-        # Cadena abierta
+        # Crear segmentos (cadena abierta)
         for i in range(n - 1):
             self._segments.append(SegmentItem(self._handles[i], self._handles[i+1], parent=self))
 
@@ -406,7 +419,19 @@ class EditablePathItem(QGraphicsObject):
         if self._closed and n >= 2:
             self._segments.append(SegmentItem(self._handles[-1], self._handles[0], parent=self))
 
+        # ✅ IMPORTANTÍSIMO: aplicar estado actual de edición a los segmentos nuevos
+        editable = bool(getattr(self, "_editing", False))
+        for s in self._segments:
+            s.setEditable(editable)
+            s.setZValue(1500 if editable else 5)
+
+        # (opcional, pero consistente) asegurar handles z/visibilidad si estás en edición
+        for h in self._handles:
+            h.setZValue(2000 if editable else 10)
+
         self.prepareGeometryChange()
+        self.update()
+
 
     # ---- insertar punto en un tramo (usado por doble-click en SegmentItem) ----
     def _on_segment_double_clicked(self, segment: 'SegmentItem', scene_pos: QPointF):
