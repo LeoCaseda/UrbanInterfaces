@@ -1,11 +1,12 @@
 import sys
 import os
 import pandas as pd  
+import json
 from PyQt5.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, 
     QMenuBar, QAction, QComboBox, QLabel, QPushButton, QFrame, 
     QGridLayout, QSpacerItem, QSizePolicy, QStyleFactory,
-    QInputDialog, QMessageBox, QScrollArea, QFileDialog
+    QInputDialog, QMessageBox, QScrollArea, QFileDialog, QDoubleSpinBox
 )
 from PyQt5.QtCore import pyqtSignal, Qt
 from PyQt5.QtGui import QIcon
@@ -200,6 +201,50 @@ class FactorCardFrame(QFrame):
         self.factor_text = new_text
         self.label.setText(new_text)
 
+class CoefficientCellWidget(QWidget):
+    """Celda especial para Coeficientes (Etiqueta + Input Numérico)."""
+    def __init__(self, label_text, parent=None):
+        super().__init__(parent)
+        self.setObjectName("MatrixCell") # Reusamos el estilo de la celda normal
+        
+        layout = QVBoxLayout(self)
+        layout.setAlignment(Qt.AlignCenter)
+        layout.setSpacing(5)
+        
+        # Etiqueta (Ej: Coef. Crecimiento)
+        self.lbl_title = QLabel(label_text)
+        self.lbl_title.setStyleSheet("color: #94a3b8; font-size: 12px; font-weight: bold;")
+        self.lbl_title.setAlignment(Qt.AlignCenter)
+        self.lbl_title.setWordWrap(True)
+        
+        # Input numérico
+        self.spin_value = QDoubleSpinBox()
+        self.spin_value.setRange(0.0, 100.0)
+        self.spin_value.setSingleStep(0.1)
+        self.spin_value.setValue(1.0) # Valor por defecto
+        self.spin_value.setAlignment(Qt.AlignCenter)
+        # Estilo específico para que resalte un poco
+        self.spin_value.setStyleSheet("""
+            QDoubleSpinBox { 
+                background: #0f172a; 
+                color: #38bdf8; 
+                font-weight: bold; 
+                border: 1px solid #38bdf8;
+            }
+        """)
+        
+        layout.addWidget(self.lbl_title)
+        layout.addWidget(self.spin_value)
+
+    def get_value(self):
+        return self.spin_value.value()
+
+    def set_value(self, val):
+        try:
+            self.spin_value.setValue(float(val))
+        except:
+            self.spin_value.setValue(1.0)
+
 
 class RulesFrameWindow(QMainWindow):
     closed = pyqtSignal()
@@ -362,10 +407,22 @@ class RulesFrameWindow(QMainWindow):
         spacer_widget.setObjectName("MatrixCornerSpacer") 
         matriz_layout.addWidget(spacer_widget, 0, 0)
 
+        # Bucle 5x5 modificado
         for i in range(5):
             for j in range(5):
-                # IMPORTANTE: Usamos la lista de 5 factores para los combos internos
-                cell_widget = MatrixCellWidget(self.matriz_factors) 
+                # CASO ESPECIAL 1: Masa Crítica vs Masa Crítica (0,0)
+                if i == 0 and j == 0:
+                    cell_widget = CoefficientCellWidget("Coef.\nCrecimiento")
+                
+                # CASO ESPECIAL 2: Calidad vs Calidad (2,2)
+                # "Calidad" es el índice 2 en tu lista self.matriz_factors
+                elif i == 2 and j == 2:
+                    cell_widget = CoefficientCellWidget("Coef.\nMantenimiento")
+                
+                # CASO NORMAL: Resto de celdas
+                else:
+                    cell_widget = MatrixCellWidget(self.matriz_factors)
+                
                 self.matriz_widgets[(i, j)] = cell_widget
                 matriz_layout.addWidget(cell_widget, i + 1, j + 1)
         
@@ -385,70 +442,82 @@ class RulesFrameWindow(QMainWindow):
         # Indices y columnas de 1 a 5 (como pediste)
         df = pd.DataFrame(data, index=[1,2,3,4,5], columns=[1,2,3,4,5])
         return df
-
+    
     def _ui_to_df(self):
         """
-        Convierte el estado visual actual (Strings) a un DataFrame numérico.
-        [">", "Masa Critica", "<"]  --->  [1, 1, -1]
+        Convierte el estado visual a DataFrame.
+        Maneja tanto celdas normales (listas) como coeficientes (floats).
         """
-        # Estructura temporal para pandas
         rows_data = {1: {}, 2: {}, 3: {}, 4: {}, 5: {}}
         
         for (r, c), widget in self.matriz_widgets.items():
-            row_idx = r + 1 # 1-5
-            col_idx = c + 1 # 1-5
+            row_idx = r + 1
+            col_idx = c + 1
             
-            cell_conditions_ui = widget.get_cell_data()
-            cell_conditions_num = []
+            # VERIFICAR TIPO DE WIDGET
+            if isinstance(widget, CoefficientCellWidget):
+                # Guardamos el valor directo (float)
+                val = widget.get_value()
+                rows_data[row_idx][col_idx] = val
             
-            for cond in cell_conditions_ui:
-                # Convertir Strings a Números
-                try:
-                    op1 = OP_MAP.get(cond["op1"], 0)
-                    target = MATRIZ_MAP.get(cond["target"], 1) # Default a 1 (Masa Critica)
-                    op2 = OP_MAP.get(cond["op2"], 0)
-                    cell_conditions_num.append([op1, target, op2])
-                except Exception:
-                    continue 
-            
-            rows_data[row_idx][col_idx] = cell_conditions_num
+            elif isinstance(widget, MatrixCellWidget):
+                # Lógica existente para celdas normales
+                cell_conditions_ui = widget.get_cell_data()
+                cell_conditions_num = []
+                for cond in cell_conditions_ui:
+                    try:
+                        op1 = OP_MAP.get(cond["op1"], 0)
+                        target = MATRIZ_MAP.get(cond["target"], 1)
+                        op2 = OP_MAP.get(cond["op2"], 0)
+                        cell_conditions_num.append([op1, target, op2])
+                    except Exception:
+                        continue 
+                rows_data[row_idx][col_idx] = cell_conditions_num
             
         df = pd.DataFrame.from_dict(rows_data, orient='index')
-        # Asegurar orden
         df = df[[1, 2, 3, 4, 5]].sort_index()
         return df
 
     def _df_to_ui(self, df):
-        """
-        Puebla la UI desde un DataFrame numérico.
-        [1, 1, -1] ---> [">", "Masa Critica", "<"]
-        """
-        for r in range(5):
-            for c in range(5):
-                row_idx = r + 1
-                col_idx = c + 1
-                
-                widget = self.matriz_widgets[(r, c)]
-                widget.clear_all_rows()
-                
-                # Obtener lista de condiciones (seguro)
-                try:
-                    conditions_num = df.at[row_idx, col_idx]
-                except Exception:
-                    conditions_num = []
-                
-                if not conditions_num:
-                    widget.add_condition_row()
-                else:
-                    for cond_num in conditions_num:
-                        if isinstance(cond_num, list) and len(cond_num) == 3:
-                            # Convertir Números a Strings para la UI
-                            op1 = OP_MAP_INV.get(cond_num[0], "=")
-                            target = MATRIZ_MAP_INV.get(cond_num[1], "Masa Critica")
-                            op2 = OP_MAP_INV.get(cond_num[2], "=")
-                            
-                            row_widget = widget.add_condition_row()
-                            row_widget.set_data({"op1": op1, "target": target, "op2": op2})
+            """
+            Puebla la UI. Diferencia entre celdas de coeficientes y normales.
+            """
+            for r in range(5):
+                for c in range(5):
+                    row_idx = r + 1
+                    col_idx = c + 1
+                    
+                    widget = self.matriz_widgets[(r, c)]
+                    
+                    # Obtener datos del DF (puede ser lista o float/int)
+                    try:
+                        data_val = df.at[row_idx, col_idx]
+                    except Exception:
+                        data_val = [] if isinstance(widget, MatrixCellWidget) else 1.0
+                    
+                    # LÓGICA DIFERENCIADA
+                    if isinstance(widget, CoefficientCellWidget):
+                        # Si es coeficiente, esperamos un número
+                        widget.set_value(data_val)
+                        
+                    elif isinstance(widget, MatrixCellWidget):
+                        # Si es celda normal, esperamos lista de listas
+                        widget.clear_all_rows()
+                        
+                        # Validación defensiva por si data_val viene sucio
+                        conditions_num = data_val if isinstance(data_val, list) else []
+                        
+                        if not conditions_num:
+                            widget.add_condition_row()
+                        else:
+                            for cond_num in conditions_num:
+                                if isinstance(cond_num, list) and len(cond_num) == 3:
+                                    op1 = OP_MAP_INV.get(cond_num[0], "=")
+                                    target = MATRIZ_MAP_INV.get(cond_num[1], "Masa Critica")
+                                    op2 = OP_MAP_INV.get(cond_num[2], "=")
+                                    
+                                    row_widget = widget.add_condition_row()
+                                    row_widget.set_data({"op1": op1, "target": target, "op2": op2})
 
     def _get_combination_key(self, f1, f2):
         return f"{f1}|{f2}"
@@ -478,59 +547,87 @@ class RulesFrameWindow(QMainWindow):
     # --- Persistencia JSON ---
 
     def _recopilar_datos_archivo(self):
-        # 1. Guardar lo actual en memoria
-        self._save_current_grid_to_memory()
-        
-        # 2. Convertir DataFrames a dicts para JSON
-        serializable_rules = {}
-        for k, df in self.all_combinations_data.items():
-            # to_dict('index') crea {1: {1: [], 2: []...}, ...}
-            serializable_rules[k] = df.to_dict(orient='index')
+            # 1. Guardar lo actual en memoria
+            self._save_current_grid_to_memory()
             
-        return {
-            "factores": self.factores,
-            "reglas": serializable_rules
-        }
+            # Función auxiliar para limpiar tipos de NumPy (int64, float64) que rompen el JSON
+            import numpy as np
+            def clean_data(obj):
+                if isinstance(obj, (np.integer, int)):
+                    return int(obj)
+                elif isinstance(obj, (np.floating, float)):
+                    return float(obj)
+                elif isinstance(obj, list):
+                    return [clean_data(x) for x in obj]
+                elif isinstance(obj, dict):
+                    return {k: clean_data(v) for k, v in obj.items()}
+                return obj
+
+            # 2. Convertir DataFrames a dicts para JSON
+            serializable_rules = {}
+            for k, df in self.all_combinations_data.items():
+                # Convertimos el DF a diccionario
+                raw_dict = df.to_dict(orient='index')
+                # Limpiamos tipos numéricos incompatibles
+                serializable_rules[k] = clean_data(raw_dict)
+                
+            return {
+                "factores": self.factores,
+                "reglas": serializable_rules
+            }
 
     def _cargar_datos_archivo(self, data):
-        # 1. Factores
-        loaded_factors = data.get("factores", [])
-        if loaded_factors:
-            self.factores = loaded_factors
-            self._poblar_grid_factores()
-            self._toggle_factores(inicial=True)
+            # 1. Bloquear señales de los combos para evitar disparos accidentales
             self.combo_f1.blockSignals(True)
             self.combo_f2.blockSignals(True)
-            self.combo_f1.clear()
-            self.combo_f1.addItems(self.factores)
-            self.combo_f2.clear()
-            self.combo_f2.addItems(self.factores)
-            self.combo_f1.blockSignals(False)
-            self.combo_f2.blockSignals(False)
 
-        # 2. Reglas (Reconstruir DataFrames)
-        raw_rules = data.get("reglas", {})
-        self.all_combinations_data = {}
-        
-        for k, raw_dict in raw_rules.items():
-            # raw_dict tiene claves string "1", "2"... 
-            df = pd.DataFrame.from_dict(raw_dict, orient='index')
-            
-            # Arreglar tipos de índices/columnas (JSON los vuelve string)
-            df.index = df.index.map(int)
-            df.columns = df.columns.map(int)
-            
-            # Ordenar 1-5
-            df = df.sort_index().sort_index(axis=1)
-            self.all_combinations_data[k] = df
-            
-        # 3. Refrescar vista
-        if self.combo_f1.count() > 0:
-            self.combo_f1.setCurrentIndex(0)
-            self.combo_f2.setCurrentIndex(0)
-            self.current_f1_text = self.combo_f1.currentText()
-            self.current_f2_text = self.combo_f2.currentText()
-            self._load_current_grid_from_memory()
+            try:
+                # --- PARTE A: CARGAR FACTORES ---
+                loaded_factors = data.get("factores", [])
+                if loaded_factors:
+                    self.factores = loaded_factors
+                    self._poblar_grid_factores()
+                    self._toggle_factores(inicial=True)
+                    
+                    # Repoblar combos
+                    self.combo_f1.clear()
+                    self.combo_f1.addItems(self.factores)
+                    self.combo_f2.clear()
+                    self.combo_f2.addItems(self.factores)
+
+                # --- PARTE B: CARGAR REGLAS A MEMORIA ---
+                raw_rules = data.get("reglas", {})
+                self.all_combinations_data = {}
+                
+                for k, raw_dict in raw_rules.items():
+                    # Reconstruir DataFrame
+                    df = pd.DataFrame.from_dict(raw_dict, orient='index')
+                    
+                    # Corregir tipos (str -> int) para índices y columnas
+                    if not df.empty:
+                        df.index = df.index.astype(int)
+                        df.columns = df.columns.astype(int)
+                        df = df.sort_index().sort_index(axis=1)
+                    
+                    self.all_combinations_data[k] = df
+                    
+                # --- PARTE C: REFRESCAR VISTA SIN SOBRESCRIBIR ---
+                if self.combo_f1.count() > 0:
+                    # 1. Ponemos los combos en la primera posición visualmente
+                    self.combo_f1.setCurrentIndex(0)
+                    self.combo_f2.setCurrentIndex(0)
+                    
+                    # 2. Actualizamos las variables de texto manualmente
+                    self.current_f1_text = self.combo_f1.currentText()
+                    self.current_f2_text = self.combo_f2.currentText()
+                    
+                    # 3. IMPORTANTE: Llamamos DIRECTAMENTE a cargar (saltándonos el guardar)
+                    self._load_current_grid_from_memory()
+
+            finally:
+                # Desbloquear señales pase lo que pase
+                self.combo_f1.blockSignals(False)
+                self.combo_f2.blockSignals(False)
 
     # --- Helpers Visuales (Mismo código anterior) ---
     # ... Se mantienen igual ...
@@ -549,38 +646,97 @@ class RulesFrameWindow(QMainWindow):
         guardar_como_action.triggered.connect(self._guardar_como)
         opciones_menu.addAction(guardar_como_action)
 
+    def _cargar_json_nativo(self, path):
+        """
+        Lee un archivo JSON desde 'path' y devuelve el diccionario.
+        Retorna None si hay error.
+        """
+        try:
+            with open(path, 'r', encoding='utf-8') as f:
+                return json.load(f)
+        except Exception as e:
+            print(f"Error leyendo JSON: {e}")
+            return None
+        
+    def _guardar_json_nativo(self, path, data):
+        """
+        Guarda el diccionario 'data' en un archivo JSON en la ruta 'path'.
+        Devuelve True si funcionó, False si falló.
+        """
+        try:
+            with open(path, 'w', encoding='utf-8') as f:
+                json.dump(data, f, indent=4, ensure_ascii=False)
+            return True
+        except Exception as e:
+            print(f"Error escribiendo JSON: {e}")
+            return False
+        
     def _guardar_archivo(self):
-        if not self.current_file_path:
-            self._guardar_como()
-            return
-        data = self._recopilar_datos_archivo()
-        if save_rules_file(self.current_file_path, data):
-            self._show_styled_info("Guardado", "Archivo guardado exitosamente.")
-        else:
-            self._show_styled_info("Error", "No se pudo guardar el archivo.", QMessageBox.Critical)
-
+            if not self.current_file_path:
+                self._guardar_como()
+                return
+                
+            try:
+                # 1. Recopilar datos (con la limpieza de NumPy que hicimos antes)
+                data = self._recopilar_datos_archivo()
+                
+                # 2. GUARDAR USANDO EL MÉTODO LOCAL (No el externo)
+                success = self._guardar_json_nativo(self.current_file_path, data)
+                
+                if success:
+                    self._show_styled_info("Guardado", "Archivo guardado exitosamente.")
+                else:
+                    self._show_styled_info("Error", "No se pudo escribir el archivo en disco.", QMessageBox.Critical)
+                    
+            except Exception as e:
+                print(f"ERROR AL GUARDAR: {e}") 
+                import traceback
+                traceback.print_exc()
+                self._show_styled_info("Error Crítico", f"Excepción:\n{str(e)}", QMessageBox.Critical)
+    
     def _guardar_como(self):
-        path, _ = QFileDialog.getSaveFileName(self, "Guardar Reglas", "", "Archivos JSON (*.json)")
-        if path:
-            self.current_file_path = path
-            data = self._recopilar_datos_archivo()
-            if save_rules_file(path, data):
-                self._show_styled_info("Guardado", f"Archivo guardado en:\n{path}")
-                self.setWindowTitle(f"Editor de Reglas - {os.path.basename(path)}")
-            else:
-                self._show_styled_info("Error", "No se pudo guardar el archivo.", QMessageBox.Critical)
+            path, _ = QFileDialog.getSaveFileName(self, "Guardar Reglas", "", "Archivos JSON (*.json)")
+            if path:
+                self.current_file_path = path
+                
+                try:
+                    data = self._recopilar_datos_archivo()
+                    
+                    # USAR MÉTODO LOCAL
+                    if self._guardar_json_nativo(path, data):
+                        self._show_styled_info("Guardado", f"Archivo guardado en:\n{path}")
+                        self.setWindowTitle(f"Editor de Reglas - {os.path.basename(path)}")
+                    else:
+                        self._show_styled_info("Error", "No se pudo escribir el archivo.", QMessageBox.Critical)
+                except Exception as e:
+                    self._show_styled_info("Error Crítico", f"{str(e)}", QMessageBox.Critical)
 
     def _abrir_archivo(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Abrir Reglas", "", "Archivos JSON (*.json)")
-        if path:
-            data = load_rules_file(path)
+            path, _ = QFileDialog.getOpenFileName(self, "Abrir Reglas", "", "Archivos JSON (*.json)")
+            if not path:
+                return
+
+            # 1. USAR CARGA NATIVA
+            data = self._cargar_json_nativo(path)
+            
             if data:
                 self.current_file_path = path
-                self._cargar_datos_archivo(data)
-                self.setWindowTitle(f"Editor de Reglas - {os.path.basename(path)}")
-                self._show_styled_info("Cargado", "Reglas cargadas correctamente.")
+                try:
+                    # 2. Intentar poblar la interfaz con los datos cargados
+                    self._cargar_datos_archivo(data)
+                    
+                    self.setWindowTitle(f"Editor de Reglas - {os.path.basename(path)}")
+                    self._show_styled_info("Cargado", "Reglas cargadas correctamente.")
+                    
+                except Exception as e:
+                    # ERROR DE LÓGICA (Ej: formato de pandas incorrecto)
+                    print(f"ERROR PROCESANDO DATOS: {e}")
+                    import traceback
+                    traceback.print_exc()
+                    self._show_styled_info("Error de Datos", f"El archivo se leyó, pero los datos no son compatibles:\n{e}", QMessageBox.Critical)
             else:
-                self._show_styled_info("Error", "El archivo está corrupto o no es válido.", QMessageBox.Critical)
+                # ERROR DE LECTURA (Ej: archivo vacío o JSON mal formado)
+                self._show_styled_info("Error", "El archivo está corrupto, vacío o no es un JSON válido.", QMessageBox.Critical)
 
     def _poblar_grid_factores(self):
         for w in self.factores_widgets: w.deleteLater()
