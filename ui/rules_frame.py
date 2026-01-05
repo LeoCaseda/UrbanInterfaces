@@ -248,7 +248,9 @@ class CoefficientCellWidget(QWidget):
 
 class RulesFrameWindow(QMainWindow):
     closed = pyqtSignal()
-    
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#/////////////////////////////////////////////////   INICIALIZACIÓN Y CONFIGURACIÓN UI   /////////////////////////////////////////////////////////////
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Editor de Reglas y Combinaciones")
@@ -434,7 +436,158 @@ class RulesFrameWindow(QMainWindow):
         
         content_layout.addWidget(self.matriz_container)
 
+
+    def _crear_menu(self):
+        menu_bar = self.menuBar()
+        menu_bar.setObjectName("MenuBar")
+        opciones_menu = menu_bar.addMenu("&Opciones")
+        abrir_action = QAction(QIcon(), "Abrir archivo de reglas...", self)
+        abrir_action.triggered.connect(self._abrir_archivo)
+        opciones_menu.addAction(abrir_action)
+        opciones_menu.addSeparator()
+        guardar_action = QAction(QIcon(), "Guardar", self)
+        guardar_action.triggered.connect(self._guardar_archivo)
+        opciones_menu.addAction(guardar_action)
+        guardar_como_action = QAction(QIcon(), "Guardar como...", self)
+        guardar_como_action.triggered.connect(self._guardar_como)
+        opciones_menu.addAction(guardar_como_action)
     # --- PANDAS & MEMORIA EN NUMÉRICO ---
+
+    def _set_icon(self):
+        icon_path = os.path.join(PROJECT_ROOT, "logo_interfases.ico")
+        if os.path.exists(icon_path): self.setWindowIcon(QIcon(icon_path))
+             
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#///////////////////////////////////////////////////////   LÓGICA DE GESTIÓN DE FACTORES   ///////////////////////////////////////////////////////////
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    def _poblar_grid_factores(self):
+        for w in self.factores_widgets: w.deleteLater()
+        self.factores_widgets = []
+        for factor_texto in self.factores:
+            card = FactorCardFrame(factor_texto) 
+            card.doubleClicked.connect(self._on_factor_double_clicked)
+            self.factores_widgets.append(card)
+
+    def _toggle_factores(self, inicial=False, refresh_only=False):
+        if not inicial and not refresh_only:
+            self.factores_visibles = not self.factores_visibles
+        COLUMNAS_GRID = 6
+        total_factores = len(self.factores_widgets)
+        for i in reversed(range(self.factores_grid_layout.count())): 
+            widget = self.factores_grid_layout.itemAt(i).widget()
+            if widget: widget.setParent(None)
+        if self.factores_visibles:
+            self.btn_ver_mas.setText(f"Ver menos ({total_factores}/{total_factores})")
+            widgets_a_mostrar = self.factores_widgets
+        else:
+            self.btn_ver_mas.setText(f"Ver más (6/{total_factores})")
+            widgets_a_mostrar = self.factores_widgets[:6]
+        for idx, widget in enumerate(widgets_a_mostrar):
+            row = idx // COLUMNAS_GRID
+            col = idx % COLUMNAS_GRID
+            self.factores_grid_layout.addWidget(widget, row, col)
+
+    def _toggle_delete_mode(self):
+        self.delete_mode = not self.delete_mode
+        if self.delete_mode:
+            if not self.factores_visibles:
+                self.factores_visibles = True
+                self._toggle_factores(refresh_only=True) 
+            self.btn_eliminar_factor.setText("Cancelar Eliminación")
+            self.btn_eliminar_factor.setObjectName("Danger")
+            self._show_styled_info("Modo Eliminar", "Haz doble clic en un factor para eliminarlo.")
+        else:
+            self.btn_eliminar_factor.setText("Eliminar Factor")
+            self.btn_eliminar_factor.setObjectName("Ghost")
+        self._refresh_widget_style(self.btn_eliminar_factor)
+
+    def _on_factor_double_clicked(self, factor_text_to_delete):
+        if not self.delete_mode: return 
+        reply = self._show_styled_question("Confirmar Eliminación", f"¿Eliminar '{factor_text_to_delete}'?")
+        if reply == QMessageBox.No: return
+        try:
+            idx_to_delete = self.factores.index(factor_text_to_delete)
+            self.factores.pop(idx_to_delete)
+            widget_to_delete = self.factores_widgets.pop(idx_to_delete)
+            widget_to_delete.setParent(None) 
+            widget_to_delete.deleteLater() 
+            for i in range(idx_to_delete, len(self.factores)):
+                name_part = self.factores[i].split(' - ', 1)[-1]
+                new_num = i + 1 
+                new_text = f"  {new_num} - {name_part}"
+                self.factores[i] = new_text
+                self.factores_widgets[i].set_text(new_text)
+            self.combo_f1.clear()
+            self.combo_f2.clear()
+            self.combo_f1.addItems(self.factores)
+            self.combo_f2.addItems(self.factores)
+            self._toggle_factores(refresh_only=True)
+            self._toggle_delete_mode()
+            self._show_styled_info("Éxito", "Factor eliminado.")
+        except Exception as e:
+            self._show_styled_info("Error", f"Ocurrió un error: {e}", icon=QMessageBox.Critical)
+            if self.delete_mode: self._toggle_delete_mode()
+
+    def _refresh_widget_style(self, widget):
+        widget.style().unpolish(widget)
+        widget.style().polish(widget)
+
+    def _agregar_factor(self):
+        text, ok = self._show_styled_input("Agregar Factor", "Nombre del nuevo factor:")
+        if ok and text:
+            factor_limpio = text.strip().upper()
+            if not factor_limpio: return
+            factores_existentes = [f.split(' - ')[-1] for f in self.factores]
+            if factor_limpio in factores_existentes:
+                self._show_styled_info("Duplicado", "Ya existe.", icon=QMessageBox.Warning)
+                return
+            new_num = len(self.factores) + 1
+            new_factor_string = f"  {new_num} - {factor_limpio}"
+            self.factores.append(new_factor_string)
+            self.combo_f1.addItem(new_factor_string)
+            self.combo_f2.addItem(new_factor_string)
+            new_card = FactorCardFrame(new_factor_string)
+            new_card.doubleClicked.connect(self._on_factor_double_clicked)
+            self.factores_widgets.append(new_card)
+            self._toggle_factores(refresh_only=True)
+            
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#////////////////////////////////////////////////   NAVEGACIÓN DE COMBINACIONES Y MATRIZ   ///////////////////////////////////////////////////////////
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    def _on_combo_changed(self):
+        self._save_current_grid_to_memory()
+        self.current_f1_text = self.combo_f1.currentText()
+        self.current_f2_text = self.combo_f2.currentText()
+        self._load_current_grid_from_memory()
+        
+    def _navegar_prev(self):
+        count = self.combo_f1.count()
+        if count == 0: return
+        idx1, idx2 = self.combo_f1.currentIndex(), self.combo_f2.currentIndex()
+        idx2 -= 1
+        if idx2 < 0:
+            idx2 = count - 1
+            idx1 -= 1
+            if idx1 < 0: idx1 = count - 1
+        self.combo_f1.setCurrentIndex(idx1)
+        self.combo_f2.setCurrentIndex(idx2)
+
+    def _navegar_next(self):
+        count = self.combo_f1.count()
+        if count == 0: return
+        idx1, idx2 = self.combo_f1.currentIndex(), self.combo_f2.currentIndex()
+        idx2 += 1
+        if idx2 >= count:
+            idx2 = 0
+            idx1 += 1
+            if idx1 >= count: idx1 = 0
+        self.combo_f1.setCurrentIndex(idx1)
+        self.combo_f2.setCurrentIndex(idx2)
+
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#//////////////////////////////////////////   MOTOR DE DATOS (CONVERSIÓN UI <-> PANDAS)   ////////////////////////////////////////////////////////////
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 
     def _create_empty_df(self):
         """Crea un DataFrame 5x5 vacío (listas vacías en cada celda). Indices 1-5."""
@@ -537,15 +690,10 @@ class RulesFrameWindow(QMainWindow):
             df = self._create_empty_df()
         
         self._df_to_ui(df)
-
-    def _on_combo_changed(self):
-        self._save_current_grid_to_memory()
-        self.current_f1_text = self.combo_f1.currentText()
-        self.current_f2_text = self.combo_f2.currentText()
-        self._load_current_grid_from_memory()
-
-    # --- Persistencia JSON ---
-
+        
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#///////////////////////////////////////////////////////   CARGA Y GUARDADO DE DATOS   ///////////////////////////////////////////////////////////////
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     def _recopilar_datos_archivo(self):
             # 1. Guardar lo actual en memoria
             self._save_current_grid_to_memory()
@@ -628,24 +776,7 @@ class RulesFrameWindow(QMainWindow):
                 # Desbloquear señales pase lo que pase
                 self.combo_f1.blockSignals(False)
                 self.combo_f2.blockSignals(False)
-
-    # --- Helpers Visuales (Mismo código anterior) ---
-    # ... Se mantienen igual ...
-    def _crear_menu(self):
-        menu_bar = self.menuBar()
-        menu_bar.setObjectName("MenuBar")
-        opciones_menu = menu_bar.addMenu("&Opciones")
-        abrir_action = QAction(QIcon(), "Abrir archivo de reglas...", self)
-        abrir_action.triggered.connect(self._abrir_archivo)
-        opciones_menu.addAction(abrir_action)
-        opciones_menu.addSeparator()
-        guardar_action = QAction(QIcon(), "Guardar", self)
-        guardar_action.triggered.connect(self._guardar_archivo)
-        opciones_menu.addAction(guardar_action)
-        guardar_como_action = QAction(QIcon(), "Guardar como...", self)
-        guardar_como_action.triggered.connect(self._guardar_como)
-        opciones_menu.addAction(guardar_como_action)
-
+                
     def _cargar_json_nativo(self, path):
         """
         Lee un archivo JSON desde 'path' y devuelve el diccionario.
@@ -738,125 +869,9 @@ class RulesFrameWindow(QMainWindow):
                 # ERROR DE LECTURA (Ej: archivo vacío o JSON mal formado)
                 self._show_styled_info("Error", "El archivo está corrupto, vacío o no es un JSON válido.", QMessageBox.Critical)
 
-    def _poblar_grid_factores(self):
-        for w in self.factores_widgets: w.deleteLater()
-        self.factores_widgets = []
-        for factor_texto in self.factores:
-            card = FactorCardFrame(factor_texto) 
-            card.doubleClicked.connect(self._on_factor_double_clicked)
-            self.factores_widgets.append(card)
-
-    def _toggle_factores(self, inicial=False, refresh_only=False):
-        if not inicial and not refresh_only:
-            self.factores_visibles = not self.factores_visibles
-        COLUMNAS_GRID = 6
-        total_factores = len(self.factores_widgets)
-        for i in reversed(range(self.factores_grid_layout.count())): 
-            widget = self.factores_grid_layout.itemAt(i).widget()
-            if widget: widget.setParent(None)
-        if self.factores_visibles:
-            self.btn_ver_mas.setText(f"Ver menos ({total_factores}/{total_factores})")
-            widgets_a_mostrar = self.factores_widgets
-        else:
-            self.btn_ver_mas.setText(f"Ver más (6/{total_factores})")
-            widgets_a_mostrar = self.factores_widgets[:6]
-        for idx, widget in enumerate(widgets_a_mostrar):
-            row = idx // COLUMNAS_GRID
-            col = idx % COLUMNAS_GRID
-            self.factores_grid_layout.addWidget(widget, row, col)
-
-    def _toggle_delete_mode(self):
-        self.delete_mode = not self.delete_mode
-        if self.delete_mode:
-            if not self.factores_visibles:
-                self.factores_visibles = True
-                self._toggle_factores(refresh_only=True) 
-            self.btn_eliminar_factor.setText("Cancelar Eliminación")
-            self.btn_eliminar_factor.setObjectName("Danger")
-            self._show_styled_info("Modo Eliminar", "Haz doble clic en un factor para eliminarlo.")
-        else:
-            self.btn_eliminar_factor.setText("Eliminar Factor")
-            self.btn_eliminar_factor.setObjectName("Ghost")
-        self._refresh_widget_style(self.btn_eliminar_factor)
-
-    def _on_factor_double_clicked(self, factor_text_to_delete):
-        if not self.delete_mode: return 
-        reply = self._show_styled_question("Confirmar Eliminación", f"¿Eliminar '{factor_text_to_delete}'?")
-        if reply == QMessageBox.No: return
-        try:
-            idx_to_delete = self.factores.index(factor_text_to_delete)
-            self.factores.pop(idx_to_delete)
-            widget_to_delete = self.factores_widgets.pop(idx_to_delete)
-            widget_to_delete.setParent(None) 
-            widget_to_delete.deleteLater() 
-            for i in range(idx_to_delete, len(self.factores)):
-                name_part = self.factores[i].split(' - ', 1)[-1]
-                new_num = i + 1 
-                new_text = f"  {new_num} - {name_part}"
-                self.factores[i] = new_text
-                self.factores_widgets[i].set_text(new_text)
-            self.combo_f1.clear()
-            self.combo_f2.clear()
-            self.combo_f1.addItems(self.factores)
-            self.combo_f2.addItems(self.factores)
-            self._toggle_factores(refresh_only=True)
-            self._toggle_delete_mode()
-            self._show_styled_info("Éxito", "Factor eliminado.")
-        except Exception as e:
-            self._show_styled_info("Error", f"Ocurrió un error: {e}", icon=QMessageBox.Critical)
-            if self.delete_mode: self._toggle_delete_mode()
-
-    def _refresh_widget_style(self, widget):
-        widget.style().unpolish(widget)
-        widget.style().polish(widget)
-
-    def _agregar_factor(self):
-        text, ok = self._show_styled_input("Agregar Factor", "Nombre del nuevo factor:")
-        if ok and text:
-            factor_limpio = text.strip().upper()
-            if not factor_limpio: return
-            factores_existentes = [f.split(' - ')[-1] for f in self.factores]
-            if factor_limpio in factores_existentes:
-                self._show_styled_info("Duplicado", "Ya existe.", icon=QMessageBox.Warning)
-                return
-            new_num = len(self.factores) + 1
-            new_factor_string = f"  {new_num} - {factor_limpio}"
-            self.factores.append(new_factor_string)
-            self.combo_f1.addItem(new_factor_string)
-            self.combo_f2.addItem(new_factor_string)
-            new_card = FactorCardFrame(new_factor_string)
-            new_card.doubleClicked.connect(self._on_factor_double_clicked)
-            self.factores_widgets.append(new_card)
-            self._toggle_factores(refresh_only=True)
-
-    def _navegar_prev(self):
-        count = self.combo_f1.count()
-        if count == 0: return
-        idx1, idx2 = self.combo_f1.currentIndex(), self.combo_f2.currentIndex()
-        idx2 -= 1
-        if idx2 < 0:
-            idx2 = count - 1
-            idx1 -= 1
-            if idx1 < 0: idx1 = count - 1
-        self.combo_f1.setCurrentIndex(idx1)
-        self.combo_f2.setCurrentIndex(idx2)
-
-    def _navegar_next(self):
-        count = self.combo_f1.count()
-        if count == 0: return
-        idx1, idx2 = self.combo_f1.currentIndex(), self.combo_f2.currentIndex()
-        idx2 += 1
-        if idx2 >= count:
-            idx2 = 0
-            idx1 += 1
-            if idx1 >= count: idx1 = 0
-        self.combo_f1.setCurrentIndex(idx1)
-        self.combo_f2.setCurrentIndex(idx2)
-
-    def _set_icon(self):
-        icon_path = os.path.join(PROJECT_ROOT, "logo_interfases.ico")
-        if os.path.exists(icon_path): self.setWindowIcon(QIcon(icon_path))
-
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#/////////////////////////////////////////////////   DIÁLOGOS Y MENSAJES ESTILIZADOS   ///////////////////////////////////////////////////////////////
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     def _show_styled_info(self, title, text, icon=QMessageBox.Information):
         msg = QMessageBox(self)
         msg.setIcon(icon)
@@ -890,6 +905,9 @@ class RulesFrameWindow(QMainWindow):
         ok = dlg.exec_()
         return dlg.textValue(), ok
 
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#///////////////////////////////////////////////////////   ESTILOS Y RECURSOS (QSS)   ////////////////////////////////////////////////////////////////
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     def _get_messagebox_qss(self):
         return "QMessageBox { background-color: #0f172a; } QLabel { color: #e2e8f0; font-size: 14px; }"
 
