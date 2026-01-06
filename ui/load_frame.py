@@ -181,12 +181,13 @@ class FactorDialog(QDialog):
             return w
 
 
-        self.diversidad          = mk_spin("Diversidad (0–10)")
-        self.masa_critica        = mk_spin("Masa crítica (0–10)")
-        self.orden               = mk_spin("Orden (0–10)")
-        self.calidad             = mk_spin("Calidad (0–10)")
-        self.coef_crecimiento    = mk_spin("Coeficiente de crecimiento (0–10)")
-        self.coef_mantenimiento  = mk_spin("Coeficiente de mantenimiento (0–10)")
+        self.diversidad          = mk_spin("Diversidad (0–7)")
+        self.masa_critica        = mk_spin("Masa crítica (0–7)")
+        self.orden               = mk_spin("Orden (0–7)")
+        self.entropia            = mk_spin("Entropía (0–7)")    
+        self.calidad             = mk_spin("Calidad (0–7)")
+        self.coef_crecimiento    = mk_spin("Coeficiente de crecimiento (0–7)")
+        self.coef_mantenimiento  = mk_spin("Coeficiente de mantenimiento (0–7)")
 
         self.tipo_rol = QComboBox()
         self.tipo_rol.addItems(["Gestor", "Transmisor", "Productor"])
@@ -205,6 +206,7 @@ class FactorDialog(QDialog):
         form.addRow("Diversidad:", self.diversidad)
         form.addRow("Masa Crítica:", self.masa_critica)
         form.addRow("Orden:", self.orden)
+        form.addRow("Entropía:", self.entropia)
         form.addRow("Calidad:", self.calidad)
         form.addRow("Coef. de Crecimiento:", self.coef_crecimiento)
         form.addRow("Coef. de Mantenimiento:", self.coef_mantenimiento)
@@ -395,6 +397,7 @@ class FactorDialog(QDialog):
             "diversidad": float(self.diversidad.value()),
             "masa_critica": float(self.masa_critica.value()),
             "orden": float(self.orden.value()),
+            "entropía": float(self.entropia.value()),
             "calidad": float(self.calidad.value()),
             "coef_crecimiento": float(self.coef_crecimiento.value()),
             "coef_mantenimiento": float(self.coef_mantenimiento.value()),
@@ -407,7 +410,7 @@ class FactorDialog(QDialog):
         try:
             props = self._collect_data()
 
-            # Compatibilidad con tu Validacion: validar_campos(nombre, diversidad, masa, orden, calidad, coef_crec, coef_mant)
+            # Compatibilidad con tu Validacion: validar_campos(nombre, diversidad, masa, orden, entropía, calidad, coef_crec, coef_mant)
             if Validacion is None:
                 proceed = QMessageBox.question(
                     self, "Validación no disponible",
@@ -424,6 +427,7 @@ class FactorDialog(QDialog):
                     str(props["diversidad"]),
                     str(props["masa_critica"]),
                     str(props["orden"]),
+                    str(props["entropía"]),
                     str(props["calidad"]),
                     str(props["coef_crecimiento"]),
                     str(props["coef_mantenimiento"]),

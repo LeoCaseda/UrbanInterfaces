@@ -1,70 +1,52 @@
-#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-#///////////////////////////////////////////////////////   IMPORTACIONES   ///////////////////////////////////////////////////////////////////////////
-#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 from PyQt5.QtWidgets import (
     QGraphicsView, QGraphicsScene, QGraphicsPixmapItem, QGraphicsPolygonItem, 
     QFileDialog, QGraphicsLineItem, QGraphicsPathItem, QAbstractScrollArea
 )
-from PyQt5.QtGui import QPixmap, QPen, QColor, QPainter, QPainterPath
-from PyQt5.QtCore import Qt, QLineF, QPointF, QRectF, pyqtSignal, QPoint
+from PyQt5.QtGui import QPixmap, QPen, QColor, QPainter, QPainterPath, QBrush, QPolygonF
+from PyQt5.QtCore import Qt, QLineF, QPointF, QRectF, pyqtSignal, QPoint, QTimer
 from .editable_path_item_2 import EditablePathItem, HandleItem
-
 from ui.load_frame import FactorDialog
-
 import math
-#Agregar esta biblioteca para el comando undo/redo
+
 from PyQt5.QtWidgets import QUndoCommand 
 try:
     from .commands import AddItemCommand, DeleteItemCommand
 except ImportError:
     AddItemCommand = None
     DeleteItemCommand = None
-    
-#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-#///////////////////////////////////////////////////////   VISTA DE DIBUJO   /////////////////////////////////////////////////////////////////////////
-#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 class DrawingView(QGraphicsView):
     
-    # señal que emite x,y en coordenadas de escena
     cursorMoved = pyqtSignal(float, float)
-    # señal que emite el nuevo nivel de zoom
     zoomChanged = pyqtSignal(float)
-    # señal que emite el item (o None)
     selectedShapeChanged = pyqtSignal(object)  
     
     def __init__(self):
         super().__init__()
+        
+        self._intersection_visuals = []
+        self._intersection_timer = QTimer()
+        self._intersection_timer.setSingleShot(True)
+        self._intersection_timer.timeout.connect(self._delayed_show_intersections)
 
         self.scene = QGraphicsScene()
         self.setScene(self.scene)
 
-        self.undo_stack = None #Esta variable es para guardar la pila
+        self.undo_stack = None
         self.shapes = []
-
         self.file_path = None
         
         # Configuración View
         self.setMouseTracking(True)
         self.setRenderHint(QPainter.Antialiasing)
+        self.setRenderHint(QPainter.SmoothPixmapTransform)
         self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
         self.setResizeAnchor(QGraphicsView.AnchorUnderMouse)
         self.setFocusPolicy(Qt.StrongFocus)
-        self.load_background_image()  
-        
         
         # Configuracion del viewport
-        self.setMouseTracking(True)
         self.viewport().setMouseTracking(True)
-        self.setRenderHint(QPainter.Antialiasing)
-        self.setRenderHint(QPainter.SmoothPixmapTransform)
         
-        #Esto es lo que ayuda a que el zoom se sienta natural
-        self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
-        self.setResizeAnchor(QGraphicsView.AnchorUnderMouse)
-                             
-        self.setFocusPolicy(Qt.StrongFocus)  # para que funcione keyPressEvent
-
-
         self.draw_mode = "Polyline"
         self.pan_mode = False
         self._panning = False
@@ -81,101 +63,195 @@ class DrawingView(QGraphicsView):
         self.freehand_rdp_eps_default  = 3.0
         self.freehand_chaikin_default = 0.0
 
-        #Variables de dibujo
         self._last_mouse_viewport_pos = None
+        
+        # Cargar imagen de fondo
+        self.load_background_image()
+
+    # =================================================================
+    # INTERSECCIONES MEJORADAS
+    # =================================================================
     
-#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-#///////////////////////////////////////////////////////  RETROCEDER Y AVANZAR  //////////////////////////////////////////////////////////////////////
-#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    def show_intersections(self):
+        """
+        Programa el cálculo de intersecciones con un pequeño retraso
+        para evitar cálculos repetitivos durante el arrastre.
+        """
+        self._intersection_timer.stop()
+        self._intersection_timer.start(100)  # 100ms de retraso
+    
+    def _delayed_show_intersections(self):
+        """
+        Calcula y muestra las intersecciones visuales entre figuras.
+        VERSIÓN CORREGIDA Y OPTIMIZADA
+        """
+        # 1. Limpieza de intersecciones previas
+        for item in self._intersection_visuals:
+            try:
+                if item.scene() == self.scene:
+                    self.scene.removeItem(item)
+            except RuntimeError:
+                pass  # El objeto ya fue destruido
+        self._intersection_visuals.clear()
+
+        # 2. Filtrar figuras válidas
+        valid_shapes = []
+        for s in self.shapes:
+            if s is None:
+                continue
+            try:
+                # Verificar que el item existe y está en la escena
+                if s.scene() == self.scene and isinstance(s, EditablePathItem):
+                    valid_shapes.append(s)
+            except RuntimeError:
+                # El objeto C++ fue destruido
+                continue
+        
+        if len(valid_shapes) < 2:
+            return
+
+        # 3. Configuración visual (ROJO BRILLANTE Y VISIBLE)
+        brush = QBrush(QColor(255, 0, 0, 180), Qt.SolidPattern)  # Más opaco
+        pen = QPen(QColor(255, 100, 100), 2)  # Borde visible
+        pen.setStyle(Qt.SolidLine)
+
+        # 4. Comparar todas las figuras entre sí
+        for i in range(len(valid_shapes)):
+            for j in range(i + 1, len(valid_shapes)):
+                item_A = valid_shapes[i]
+                item_B = valid_shapes[j]
+
+                try:
+                    # Obtener la intersección
+                    intersection_path = self._calculate_intersection(item_A, item_B)
+                    
+                    if intersection_path and not intersection_path.isEmpty():
+                        # Verificar que la intersección es significativa
+                        bounds = intersection_path.boundingRect()
+                        if bounds.width() > 1.0 and bounds.height() > 1.0:
+                            # Crear el item visual
+                            visual_item = QGraphicsPathItem(intersection_path)
+                            visual_item.setBrush(brush)
+                            visual_item.setPen(pen)
+                            visual_item.setZValue(9999)  # Siempre arriba
+                            visual_item.setFlag(QGraphicsPathItem.ItemIsSelectable, False)
+                            visual_item.setAcceptedMouseButtons(Qt.NoButton)
+                            
+                            self.scene.addItem(visual_item)
+                            self._intersection_visuals.append(visual_item)
+                            
+                except Exception as e:
+                    print(f"Error calculando intersección: {e}")
+                    continue
+
+    def _calculate_intersection(self, item_A: EditablePathItem, item_B: EditablePathItem) -> QPainterPath:
+        """
+        Calcula la intersección entre dos EditablePathItem.
+        Retorna un QPainterPath con el área de intersección.
+        """
+        try:
+            # MÉTODO 1: Usar el path interno del item
+            path_A = item_A.path()
+            path_B = item_B.path()
+            
+            # Mapear a coordenadas de escena
+            path_A_scene = item_A.mapToScene(path_A)
+            path_B_scene = item_B.mapToScene(path_B)
+            
+            # Convertir a polígonos sólidos
+            poly_A = path_A_scene.toFillPolygon()
+            poly_B = path_B_scene.toFillPolygon()
+            
+            # Asegurar que los polígonos están cerrados
+            if not poly_A.isClosed():
+                poly_A.append(poly_A.first())
+            if not poly_B.isClosed():
+                poly_B.append(poly_B.first())
+            
+            # Crear paths sólidos
+            shape_A = QPainterPath()
+            shape_A.addPolygon(poly_A)
+            shape_A.closeSubpath()
+            
+            shape_B = QPainterPath()
+            shape_B.addPolygon(poly_B)
+            shape_B.closeSubpath()
+            
+            # Calcular intersección
+            intersection = shape_A.intersected(shape_B)
+            
+            return intersection
+            
+        except Exception as e:
+            print(f"Error en _calculate_intersection: {e}")
+            return QPainterPath()
+
+    def clear_intersections(self):
+        """Limpia todas las intersecciones visuales."""
+        for item in self._intersection_visuals:
+            try:
+                if item.scene() == self.scene:
+                    self.scene.removeItem(item)
+            except RuntimeError:
+                pass
+        self._intersection_visuals.clear()
+
+    # =================================================================
+    # RESTO DEL CÓDIGO (con llamadas a show_intersections agregadas)
+    # =================================================================
+    
     def set_undo_stack(self, stack):
         self.undo_stack = stack
-#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-#///////////////////////////////////////////////////////  ZOOM   /////////////////////////////////////////////////////////////////////////////////////
-#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
     def get_zoom_percent(self) -> float:
-        # Usa la escala de la transformacion para estimar el zoom actual
         return round(self.transform().m11() * 100.0, 1)
     
     def zoom_to_percent(self, percent: float):
-        # Limites razonables de zoom
         if percent < 10:
             percent = 10
         elif percent > 400:
             percent = 400
-
-        # Reset y aplicar escala
         self.resetTransform()
         scale = percent / 100.0
         self.scale(scale, scale)
-        
-    # --- helpers de zoom centrado en un punto ---
-    def zoom_at_viewport_pos(self, vp_pos, factor: float):
-        if vp_pos is None:
-            vp_pos = self.viewport().rect().center()
-        old_scene_pos = self.mapToScene(vp_pos)
-        self.scale(factor, factor)
-        new_scene_pos = self.mapToScene(vp_pos)
-        delta = new_scene_pos - old_scene_pos
-        self.translate(delta.x(), delta.y())
 
     def zoom_in_at_cursor(self):
-            """Acerca la imagen un 15%."""
-            self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
-            self.scale(1.15, 1.15)
-            # IMPORTANTE: Esto avisa a la UI que cambió el zoom
-            self.zoomChanged.emit(self.get_zoom_percent())
+        self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
+        self.scale(1.15, 1.15)
+        self.zoomChanged.emit(self.get_zoom_percent())
 
     def zoom_out_at_cursor(self):
-            """Aleja la imagen."""
-            self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
-            self.scale(1 / 1.15, 1 / 1.15)
-            # Avisa a la UI
-            self.zoomChanged.emit(self.get_zoom_percent())
+        self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
+        self.scale(1 / 1.15, 1 / 1.15)
+        self.zoomChanged.emit(self.get_zoom_percent())
         
     def zoom_to_percent_at(self, percent: float):
-            """Fija el zoom a un porcentaje específico (ej: 100 para tamaño original)."""
-            # Limitar para que no se rompa
-            percent = max(10.0, min(400.0, float(percent)))
-            
-            # Calcular el factor necesario para llegar al porcentaje deseado
-            current_zoom = self.transform().m11()
-            target_zoom = percent / 100.0
-            factor = target_zoom / current_zoom
-            
-            self.setTransformationAnchor(QGraphicsView.AnchorViewCenter)
-            self.scale(factor, factor)
-            
-            self.zoomChanged.emit(self.get_zoom_percent())
-
-#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-#///////////////////////////////////////////////////////   PAN   /////////////////////////////////////////////////////////////////////////////////////
-#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+        percent = max(10.0, min(400.0, float(percent)))
+        current_zoom = self.transform().m11()
+        target_zoom = percent / 100.0
+        factor = target_zoom / current_zoom
+        self.setTransformationAnchor(QGraphicsView.AnchorViewCenter)
+        self.scale(factor, factor)
+        self.zoomChanged.emit(self.get_zoom_percent())
 
     def set_pan_mode(self, enabled: bool):
         self.pan_mode = enabled
-        self.setDragMode(QGraphicsView.NoDrag)   # ✅ no usar ScrollHandDrag
+        self.setDragMode(QGraphicsView.NoDrag)
         self.setCursor(Qt.OpenHandCursor if enabled else Qt.ArrowCursor)
 
-#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-#///////////////////////////////////////////////////////  IMAGEN DE FONDO   //////////////////////////////////////////////////////////////////////////
-#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////  
     def load_background_image_from_path(self, path: str):
         if not path:
             return
         pixmap = QPixmap(path)
         if pixmap.isNull():
             return
-        # Opcional: limpiar fondo anterior
         for it in self.scene.items():
-            # z=-1 lo usamos para el fondo
             if hasattr(it, "zValue") and it.zValue() == -1:
                 self.scene.removeItem(it)
         item = QGraphicsPixmapItem(pixmap)
         item.setZValue(-1)
         self.scene.addItem(item)
         self.file_path = path
-        
-        # Ajustar vista inicial
         self.setSceneRect(item.boundingRect())
         self.fitInView(item, Qt.KeepAspectRatio)
         self.zoomChanged.emit(self.get_zoom_percent())
@@ -186,10 +262,6 @@ class DrawingView(QGraphicsView):
         )
         if path:
             self.load_background_image_from_path(path)
-
-#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-#///////////////////////////////////////////////////////  CONFIGURACIONES DE DIBUJO  /////////////////////////////////////////////////////////////////
-#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
     def set_pen_width(self, width: float):
         try:
@@ -214,25 +286,17 @@ class DrawingView(QGraphicsView):
         if (edge >= 0):
             self.pen.setColor(QColor("Red"))
             self.color = "Red"
-            
-#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-#///////////////////////////////////////////////////////   EVENTOS   /////////////////////////////////////////////////////////////////////////////////
-#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
     def wheelEvent(self, event):
         if event.modifiers() & Qt.ControlModifier:
             old_ta = self.transformationAnchor()
             old_ra = self.resizeAnchor()
-
             self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
             self.setResizeAnchor(QGraphicsView.AnchorUnderMouse)
-
             factor = 1.15 if event.angleDelta().y() > 0 else (1 / 1.15)
             self.scale(factor, factor)
-
-            # restaurar
             self.setTransformationAnchor(old_ta)
             self.setResizeAnchor(old_ra)
-
             event.accept()
             self.zoomChanged.emit(self.get_zoom_percent())
         else:
@@ -249,28 +313,24 @@ class DrawingView(QGraphicsView):
         if self._panning and self._pan_last is not None:
             delta = event.pos() - self._pan_last
             self._pan_last = event.pos()
-
             hbar = self.horizontalScrollBar()
             vbar = self.verticalScrollBar()
             hbar.setValue(hbar.value() - delta.x())
             vbar.setValue(vbar.value() - delta.y())
-
             event.accept()
             return
 
-        # ✅ Si un HandleItem tiene capturado el mouse, NO agregues puntos (dejá que se arrastre)
         grabber = self.scene.mouseGrabberItem()
         if isinstance(grabber, HandleItem):
+            # IMPORTANTE: Recalcular intersecciones mientras arrastras
+            self.show_intersections()
             return super().mouseMoveEvent(event)
 
-        # ✅ Solo dibujar freehand mientras estamos en “modo trazo” (no en edición)
         if self.draw_mode == "Freehand" and self._freehand_drawing_active and self.editable_item is not None and (event.buttons() & Qt.LeftButton):
             self.editable_item.add_point(scene_pos, self.pen)
             return
 
         return super().mouseMoveEvent(event)
-
-
 
     def mousePressEvent(self, event):
         if self.pan_mode and event.button() == Qt.LeftButton:
@@ -281,18 +341,12 @@ class DrawingView(QGraphicsView):
             return
         
         scene_pos = self.mapToScene(event.pos())
-        
         item = self.itemAt(event.pos())
 
-        # --- SELECT: click izquierdo sobre figura guardada => volverla editable ---
         if event.button() == Qt.LeftButton and self.draw_mode == "Select":
-            scene_pos = self.mapToScene(event.pos())
-
-            # 1) Prioridad absoluta: si hay un HandleItem bajo el cursor, dejar que lo maneje
-            items = self.scene.items(scene_pos)  # ordenados de arriba hacia abajo
+            items = self.scene.items(scene_pos)
             for it in items:
                 if isinstance(it, HandleItem):
-                    # Si querés: opcionalmente activar como seleccionada su figura padre
                     editable = self._editable_from_clicked_item(it)
                     if editable is not None and editable in self.shapes:
                         if self._selected_shape is not None and self._selected_shape is not editable:
@@ -300,10 +354,8 @@ class DrawingView(QGraphicsView):
                         self._selected_shape = editable
                         self.editable_item = editable
                         editable.setEditable(True)
-
                     return super().mousePressEvent(event)
 
-            # 2) Si no hay handle, seleccionar figura (EditablePathItem) clickeada
             top = self.itemAt(event.pos())
             editable = self._editable_from_clicked_item(top)
             if editable is not None and editable in self.shapes:
@@ -315,7 +367,6 @@ class DrawingView(QGraphicsView):
                 editable.setEditable(True)
                 return super().mousePressEvent(event)
             
-            # 3) Click en vacío: deseleccionar
             if self._selected_shape is not None:
                 self._selected_shape.setEditable(False)
             self._selected_shape = None
@@ -323,18 +374,18 @@ class DrawingView(QGraphicsView):
             self.editable_item = None
             return super().mousePressEvent(event)
 
-
-        # Si NO estamos en Select, y clickeo un HandleItem, dejo que el item maneje el drag.
         if isinstance(item, HandleItem):
-            return super().mousePressEvent(event)        
+            return super().mousePressEvent(event)
+            
         elif event.button() == Qt.LeftButton and self.draw_mode == "Polyline":
             if self.editable_item is None:
                 self.editable_item = EditablePathItem(self.pen, scene_pos, "Polyline")
-                self.scene.addItem(self.editable_item)  # o self.scene().addItem(...)
+                self.scene.addItem(self.editable_item)
                 self.setFocus()
             else:
                 self.editable_item.add_point(scene_pos, self.pen)
             return
+            
         elif event.button() == Qt.LeftButton and self.draw_mode == "Freehand" and self.editable_item is None:
             self.editable_item = EditablePathItem(self.pen, scene_pos, "Freehand")
             self.editable_item.set_simplify_params(
@@ -348,7 +399,6 @@ class DrawingView(QGraphicsView):
             return
         return super().mousePressEvent(event)
 
-
     def mouseReleaseEvent(self, event):
         if self._panning and event.button() == Qt.LeftButton:
             self._panning = False
@@ -361,39 +411,33 @@ class DrawingView(QGraphicsView):
                 self.editable_item.simplify_freehand()
                 self.editable_item.close(self.pen)
                 dlg = FactorDialog(parent=self.window())
-                if dlg.exec_(): # Si el usuario da OK en el diálogo
-                    
-                    # Agregar comando a la pila de deshacer
+                if dlg.exec_():
                     if self.undo_stack is not None and AddItemCommand is not None:
                         cmd = AddItemCommand(self.scene, self.editable_item, self.shapes, "Forma libre")
-                        self.undo_stack.push(cmd) # <--- ESTO ACTIVA EL DESHACER
+                        self.undo_stack.push(cmd)
                     else:
-                        # Fallback por si no hay undo_stack
                         self.shapes.append(self.editable_item)
-                
                 else:
-                    # Si cancela el diálogo, borramos el dibujo
                     self.scene.removeItem(self.editable_item)
                 self.editable_item = None
                 self._freehand_drawing_active = False
+                self.show_intersections()  # ← CLAVE
             return
-        return super().mouseReleaseEvent(event)
+        super().mouseReleaseEvent(event)
+        self.show_intersections()  # ← CLAVE
 
     def keyPressEvent(self, event):
-        # --- CASO 1: SELECT -> ELIMINAR NODO O FORMA ---
         if self.draw_mode == "Select" and self._selected_shape is not None:
             if event.key() in (Qt.Key_Delete, Qt.Key_Backspace):
-
-                # 1) si hay un nodo seleccionado, borrar solo ese nodo
                 h = self._current_selected_handle()
                 if h is not None:
                     try:
                         self._selected_shape.remove_handle(h)
+                        self.show_intersections()  # ← CLAVE
                     except Exception:
                         pass
                     return
 
-                # 2) si no hay nodo, borrar la figura completa (tu lógica actual)
                 if hasattr(self, 'undo_stack') and self.undo_stack is not None:
                     cmd = DeleteItemCommand(self.scene, self._selected_shape, self.shapes)
                     self.undo_stack.push(cmd)
@@ -407,12 +451,11 @@ class DrawingView(QGraphicsView):
 
                 self._selected_shape = None
                 self.editable_item = None
+                self.show_intersections()  # ← CLAVE
                 return
 
-        # --- CASO 2: CONFIRMAR CREACIÓN (ENTER) ---
         if self.editable_item is not None:
             if event.key() in (Qt.Key_Return, Qt.Key_Enter):
-
                 if self.draw_mode == "Polyline":
                     self.editable_item.close(self.pen)
 
@@ -423,13 +466,12 @@ class DrawingView(QGraphicsView):
                         self.undo_stack.push(cmd)
                     else:
                         self.shapes.append(self.editable_item)
-
                     self.editable_item = None
+                    self.show_intersections()  # ← CLAVE
                 else:
                     pass
                 return
 
-            # --- CASO 3: EDICIÓN DE NODOS ---
             elif event.key() == Qt.Key_E:
                 try:
                     visible = not self.editable_item.handles()[0].isVisible()
@@ -442,10 +484,10 @@ class DrawingView(QGraphicsView):
                 h = self._current_selected_handle()
                 if h is not None:
                     self.editable_item.remove_handle(h)
+                    self.show_intersections()  # ← CLAVE
                 return
 
         return super().keyPressEvent(event)
-
 
     def _current_selected_handle(self):
         item = self._selected_shape if self._selected_shape is not None else self.editable_item
@@ -455,55 +497,30 @@ class DrawingView(QGraphicsView):
             if h.isSelected():
                 return h
         return None
-
-    
     
     def _editable_from_clicked_item(self, item):
-        """
-        Dado un item clickeado (puede ser HandleItem/SegmentItem u otro hijo),
-        sube por la jerarquía hasta encontrar un EditablePathItem.
-        """
         it = item
         while it is not None and not isinstance(it, EditablePathItem):
             it = it.parentItem()
         return it if isinstance(it, EditablePathItem) else None
 
-
     def _set_active_editable(self, editable: EditablePathItem | None):
-        """
-        Desactiva el editable actual (si existe) y activa el nuevo (si pertenece a self.shapes).
-        """
         if self.editable_item is not None and self.editable_item is not editable:
             self.editable_item.setEditable(False)
-
         self.editable_item = editable
-
         if self.editable_item is not None:
-            # Solo permitir edición si es una figura “guardada”
             if self.editable_item in self.shapes:
                 self.editable_item.setEditable(True)
                 self.setFocus()
             else:
-                # Si por algún motivo no está en shapes, no la dejamos editable
                 self.editable_item.setEditable(False)
                 self.editable_item = None
-    
-
-#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-#///////////////////////////////////////////////////////   CONFIGURACION FREEHAND   //////////////////////////////////////////////////////////////////
-#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
     def set_freehand_min_step(self, val): 
-        # Actualizamos la variable _default que usa el mousePressEvent
         self.freehand_min_step_default = float(val)
 
     def set_freehand_rdp(self, val): 
-        # Actualizamos la variable _default
         self.freehand_rdp_eps_default = float(val)
 
     def set_freehand_chaikin(self, val): 
-        val = int(val)
-        self.freehand_chaikin_default = val
-        
-    def set_undo_stack(self, stack): self.undo_stack = stack
-   
+        self.freehand_chaikin_default = int(val)

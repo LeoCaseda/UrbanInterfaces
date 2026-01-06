@@ -1,6 +1,6 @@
 class Validacion:
     
-    def validar_campos(self, nombre_factor, diversidad, masa_critica, orden, calidad, coef_crecimiento, coef_mantenimiento):
+    def validar_campos(self, nombre_factor, diversidad, masa_critica, orden, entropia, calidad, coef_crecimiento, coef_mantenimiento):
         """
         Valida que todos los campos del formulario.
         Retorna True si es válido, o un string con el mensaje de error si no lo es.
@@ -15,6 +15,8 @@ class Validacion:
             return "La masa crítica no puede estar vacía."
         if not orden.strip():
             return "El orden no puede estar vacío."
+        if not entropia.strip():
+            return "La entropía no puede estar vacía."
         if not calidad.strip():
             return "La calidad no puede estar vacía."
         if not coef_crecimiento.strip():
@@ -27,6 +29,7 @@ class Validacion:
             float(diversidad)
             float(masa_critica)
             float(orden)
+            float(entropia)
             float(calidad)
             float(coef_crecimiento)
             float(coef_mantenimiento)
