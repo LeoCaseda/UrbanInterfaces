@@ -198,6 +198,7 @@ class EditablePathItem(QGraphicsObject):
 
     def __init__(self, pen: QPen, first_point: QPointF, shape_type: str, parent=None):
         super().__init__(parent)
+        self._properties = {}
         self._shape_type = str(shape_type)
         self._handles = []
         self._segments = []
@@ -487,7 +488,39 @@ class EditablePathItem(QGraphicsObject):
     def current_segment_pen(self, i):
         return self._handles[i].penToNext()
 
+    # ========================================================================
+    # GESTIÓN DE DATOS Y SERIALIZACIÓN
+    # ========================================================================
+    
+    def set_properties(self, data_dict):
+        """Guarda los datos del formulario (FactorDialog)."""
+        self._properties = data_dict
 
+    def get_properties(self):
+        """Recupera los datos guardados."""
+        if not hasattr(self, '_properties'):
+            self._properties = {}
+        return self._properties
+
+    def to_dict(self):
+        """
+        Exporta el objeto completo a un diccionario serializable para JSON.
+        Guarda: Geometría (puntos), Propiedades (datos) y Estado (cerrado/abierto).
+        """
+        # 1. Convertir QPointF a lista de tuplas [x, y]
+        points_data = [[p.x(), p.y()] for p in self.current_points()]
+        
+        return {
+            "type": "EditablePathItem",
+            "shape_type": self._shape_type,
+            "closed": self._closed,
+            "points": points_data,
+            "properties": self.get_properties(), # Aquí van la Masa Critica, Diversidad, etc.
+            "pen_color": self._default_pen.color().name(),
+            "pen_width": self._default_pen.widthF(),
+            "z_value": self.zValue()
+        }
+        
 # =============================== helper geométrico ===============================
 def _project_point_on_segment(p: QPointF, a: QPointF, b: QPointF) -> QPointF:
     ax, ay = a.x(), a.y()

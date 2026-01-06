@@ -1,5 +1,7 @@
 import sys
 import os
+import json
+
 from PyQt5.QtWidgets import (
     QMainWindow, QAction, QDockWidget, QWidget, QVBoxLayout, QLineEdit, 
     QToolBar, QActionGroup, QFormLayout, QLabel, QSlider, QComboBox, 
@@ -506,43 +508,70 @@ class Drawing_Frame(QMainWindow):
         self.props_dock.show()
         self.props_dock.raise_()
 
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#///////////////////////////////////////////////////////   PROYECTO: GUARDAR Y CARGAR (JSON)   ///////////////////////////////////////////////////////
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
     def _save_project_dialog(self):
+        """Manejador del botón Guardar: Delega la serialización a la Vista."""
         path, _ = QFileDialog.getSaveFileName(self, "Guardar proyecto", "", "Proyecto (*.json)")
-        if not path: return
-        data = { "background_image": getattr(self.view, "file_path", None) }
+        if not path: 
+            return
+            
         try:
-            save_project(data, path)
+            # 1. Obtener datos de la escena (Figuras) llamando a drawing_view
+            project_data = self.view.get_scene_data()
+            
+            # 2. Agregar metadatos de la UI (Imagen de fondo si existe)
+            bg_path = getattr(self.view, "file_path", None)
+            if bg_path:
+                project_data["background_image"] = bg_path
+                
+            # 3. Escribir a disco
+            with open(path, 'w', encoding='utf-8') as f:
+                json.dump(project_data, f, indent=4)
+                
             self._show_styled_message_box("Proyecto", "Proyecto guardado correctamente.")
+            
         except Exception as e:
+            print(f"Error guardando: {e}")
             self._show_styled_message_box("Error", f"No se pudo guardar:\n{e}", QMessageBox.Critical)
 
     def _open_project_dialog(self):
+        """Manejador del botón Abrir: Lee JSON y delega la reconstrucción a la Vista."""
         path, _ = QFileDialog.getOpenFileName(self, "Abrir proyecto", "", "Proyecto (*.json)")
-        if not path: return
+        if not path: 
+            return
+            
         try:
-            data = load_project(path)
-            bg = data.get("background_image")
-            if bg: self.view.load_background_image_from_path(bg)
+            # 1. Leer disco
+            with open(path, 'r', encoding='utf-8') as f:
+                project_data = json.load(f)
+            
+            # 2. Restaurar imagen de fondo (si existe en el json y en el disco)
+            bg_path = project_data.get("background_image")
+            if bg_path and os.path.exists(bg_path):
+                self.view.load_background_image_from_path(bg_path)
+            
+            # 3. Restaurar figuras (Enviamos los datos a la vista)
+            self.view.load_scene_from_data(project_data)
+            
             self._show_styled_message_box("Proyecto", "Proyecto cargado correctamente.")
+            
         except Exception as e:
+            print(f"Error abriendo: {e}")
+            import traceback
+            traceback.print_exc()
             self._show_styled_message_box("Error", f"No se pudo abrir:\n{e}", QMessageBox.Critical)
 
     def _show_styled_message_box(self, title: str, text: str, icon: QMessageBox.Icon = QMessageBox.Information):
+        """Helper para mensajes bonitos (si no lo tenías ya)."""
         msg = QMessageBox(self)
         msg.setIcon(icon); msg.setWindowTitle(title); msg.setText(text)
         msg.setStyle(QStyleFactory.create("Fusion"))
-        msg.setStyleSheet("""
-            QMessageBox { background-color: #0f172a; }
-            QLabel { color: #e2e8f0; font-size: 14px; }
-        """)
+        msg.setStyleSheet("QMessageBox { background-color: #0f172a; } QLabel { color: #e2e8f0; font-size: 14px; }")
         ok_btn = msg.addButton(QMessageBox.Ok)
-        ok_btn.setStyleSheet("""
-            QPushButton {
-                background-color: #2563eb; color: white; border: 1px solid #1d4ed8;
-                border-radius: 10px; padding: 8px 14px; font-weight: 600; min-width: 60px;
-            }
-            QPushButton:hover { background-color: #1d4ed8; }
-        """)
+        ok_btn.setStyleSheet("QPushButton { background-color: #2563eb; color: white; border-radius: 6px; padding: 6px 12px; }")
         msg.exec_()
     
     def closeEvent(self, event):

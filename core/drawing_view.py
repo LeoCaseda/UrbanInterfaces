@@ -524,3 +524,109 @@ class DrawingView(QGraphicsView):
 
     def set_freehand_chaikin(self, val): 
         self.freehand_chaikin_default = int(val)
+        
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#/////////////////////////////////////////////////   GUARDADO Y CARGA DE FIGURAS   ///////////////////////////////////////////////////////////////////
+#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    def get_scene_data(self):
+        """
+        Devuelve un diccionario con TODOS los datos del proyecto actual.
+        No guarda en disco, solo retorna la estructura de datos.
+        """
+        items_data = []
+        
+        # Guardamos solo tus figuras personalizadas
+        # Asegúrate de importar EditablePathItem si es necesario para isinstance
+        for item in self.shapes:
+            if hasattr(item, 'to_dict'):
+                items_data.append(item.to_dict())
+        
+        return {
+            "version": "1.0",
+            "canvas_width": self.scene.width(), # Opcional
+            "canvas_height": self.scene.height(), # Opcional
+            "items": items_data
+        }
+
+    def load_scene_from_data(self, project_data):
+        """
+        Recibe un diccionario y reconstruye la escena.
+        """
+        # 1. Limpiar todo
+        self.scene.clear()
+        self.shapes.clear()
+        self._intersection_visuals.clear()
+        
+        # Necesitamos la clase para recrear los objetos
+        from core.editable_path_item_2 import EditablePathItem
+
+        items_list = project_data.get("items", [])
+
+        for item_dict in items_list:
+            points = item_dict.get("points", [])
+            if not points: continue
+
+            # A. Preparar datos básicos
+            first_pt = QPointF(points[0][0], points[0][1])
+            color = QColor(item_dict.get("pen_color", "#000000"))
+            width = item_dict.get("pen_width", 2.0)
+            pen = QPen(color, width)
+            shape_type = item_dict.get("shape_type", "Freehand")
+
+            # B. Instanciar
+            new_item = EditablePathItem(pen, first_pt, shape_type)
+
+            # C. Reconstruir geometría
+            qpoints = [QPointF(p[0], p[1]) for p in points]
+            new_item.rebuild_from_points(qpoints, pen)
+
+            # D. Cerrar y Propiedades
+            if item_dict.get("closed", False):
+                new_item.close(pen)
+            
+            # ¡IMPORTANTE! Cargar los datos del formulario (Masa critica, etc)
+            props = item_dict.get("properties", {})
+            new_item.set_properties(props)
+
+            # E. Agregar a escena
+            self.scene.addItem(new_item)
+            self.shapes.append(new_item)
+            
+            # Restaurar posición Z si la guardaste
+            if "z_value" in item_dict:
+                new_item.setZValue(item_dict["z_value"])
+
+        # 2. Recalcular intersecciones visuales
+        self.show_intersections()
+        
+        
+    def load_background_image_from_bytes(self, image_bytes):
+        """
+        Carga una imagen de fondo directamente desde datos binarios en memoria
+        (usado al abrir proyectos con imágenes embebidas).
+        """
+        # 1. Limpiar fondo anterior
+        if self.background_item:
+            self.scene.removeItem(self.background_item)
+            self.background_item = None
+        self.file_path = None # Ya no hay ruta física asociada
+
+        # 2. Crear Pixmap desde bytes
+        pixmap = QPixmap()
+        # loadFromData detecta automáticamente el formato (PNG, JPG, etc.)
+        success = pixmap.loadFromData(image_bytes)
+        
+        if not success:
+            print("Error: No se pudieron cargar los datos de imagen binaria.")
+            return
+
+        # 3. Crear y centrar el item en la escena
+        self.background_item = QGraphicsPixmapItem(pixmap)
+        self.background_item.setZValue(-100) # Al fondo
+        self.scene.addItem(self.background_item)
+        
+        # Centrar (opcional, usa tu lógica preferida aquí)
+        rect = pixmap.rect()
+        self.background_item.setPos(-rect.width() / 2, -rect.height() / 2)
+
+        print("Imagen de fondo cargada desde memoria.")
