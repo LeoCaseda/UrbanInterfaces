@@ -1,5 +1,4 @@
 import sys 
-
 import gc
 from PyQt5.QtCore import Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QIcon, QBrush, QColor, QPen 
@@ -7,12 +6,18 @@ from PyQt5.QtWidgets import (
     QApplication, QWidget, QLabel, QPushButton, QLineEdit, QVBoxLayout, 
     QHBoxLayout, QProgressBar, QGraphicsView, QGraphicsScene,
     QSplitter, QFrame, QSizePolicy, QComboBox, QGroupBox, QGridLayout,
-    QSpacerItem, QSpinBox, QStyleFactory 
+    QSpacerItem, QSpinBox, QStyleFactory, QFileDialog, QMessageBox
 )
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
 import matplotlib.pyplot as plt 
+import json
 import os
+
+try:
+    from core.main_view import MainView
+except ImportError:
+    MainView = QGraphicsView 
 
 # --- Stubs de simulación ---
 def run_step(v):
@@ -31,11 +36,8 @@ class BarChart(FigureCanvas):
     Gráfico de Matplotlib con tema oscuro integrado.
     """
     def __init__(self, parent=None):
-        # --- Limpieza Preventiva Global ---
-        # Cerramos cualquier figura que haya quedado colgando de sesiones anteriores
         plt.close('all')
 
-        # --- Colores del Tema ---
         self.BG_COLOR = "#0b1220"     
         self.PLOT_BG_COLOR = "#1e293b" 
         self.TEXT_COLOR = "#e2e8f0"   
@@ -43,7 +45,6 @@ class BarChart(FigureCanvas):
         self.LINE_COLOR = "#f59e0b"   
         self.BORDER_COLOR = "#334155" 
         
-        # Creamos la figura
         self.fig = Figure(figsize=(3.2, 2.2), tight_layout=True)
         self.fig.patch.set_facecolor(self.BG_COLOR) 
         
@@ -67,7 +68,6 @@ class BarChart(FigureCanvas):
         self.draw_bars()
 
     def draw_bars(self):
-        # Verificación de seguridad: si el objeto ha sido borrado, no dibujar
         if not self.figure or not self.ax: 
             return
 
@@ -91,25 +91,17 @@ class BarChart(FigureCanvas):
             self.ax.set_ylim(0, ymax)
             self.draw()
         except Exception:
-            pass # Evitar crash si se dibuja mientras se cierra
+            pass
 
     def cleanup(self):
         try:
-            # Desconectar eventos
             if self.fig:
                 self.fig.canvas.mpl_disconnect('all')
-                
-            # Cerrar figura
             if self.fig:
                 plt.close(self.fig)
-                
-            # Limpiar referencias
             self.ax = None
             self.fig = None
-            
-            # Remover del parent
             self.setParent(None)
-            
         except Exception as e:
             print(f"Error en cleanup: {e}")
 
@@ -118,12 +110,10 @@ class Main_Frame(QWidget):
     
     closed = pyqtSignal()
     
-    def __init__(self, rules=None, parent = None):
+    def __init__(self, rules=None, parent=None):
         super().__init__(parent)
         
-        # Habilitar destrucción automática al cerrar para liberar memoria C++
         self.setAttribute(Qt.WA_DeleteOnClose, True)
-
         self.setStyle(QStyleFactory.create("Fusion"))
         self.setObjectName("MainFrame") 
 
@@ -165,8 +155,11 @@ class Main_Frame(QWidget):
         row_proj = QHBoxLayout()
         btn_cargar_proy = QPushButton("Cargar Proyecto")
         btn_cargar_proy.setObjectName("Primary") 
+        btn_cargar_proy.clicked.connect(self._on_load_project_clicked) 
+        
         btn_delete = QPushButton("Delete")
         btn_delete.setObjectName("Danger") 
+        
         row_proj.addWidget(btn_cargar_proy)
         row_proj.addStretch(1)
         row_proj.addWidget(btn_delete)
@@ -174,8 +167,9 @@ class Main_Frame(QWidget):
 
         btn_cambiar_img = QPushButton("Cambiar imagen")
         btn_cambiar_img.setObjectName("Ghost") 
+        btn_cambiar_img.clicked.connect(self._on_change_image_clicked)
         lyt_controls.addWidget(btn_cambiar_img)
-
+        
         lyt_controls.addSpacerItem(QSpacerItem(0, 0, QSizePolicy.Minimum, QSizePolicy.Expanding))
 
         box = QGroupBox("PANEL DE MODIFICACIÓN DE VALORES")
@@ -231,8 +225,11 @@ class Main_Frame(QWidget):
         lyt_center = QVBoxLayout(center_panel)
         lyt_center.setContentsMargins(10, 15, 10, 10) 
 
-        self.scene = QGraphicsScene()
-        self.canvas = QGraphicsView(self.scene)
+        # ✅ CRÍTICO: Solo crear MainView UNA VEZ
+        self.view = MainView(self)
+        self.canvas = self.view
+        self.scene = self.view.scene  # Referencia a la escena de MainView
+        
         self.canvas.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         lyt_center.addWidget(self.canvas, 1)
 
@@ -272,7 +269,6 @@ class Main_Frame(QWidget):
 
         grp_chart = QGroupBox("Análisis de Factores") 
         grp_chart.setMinimumHeight(250)
-        # --- Guardamos el layout del gráfico para limpiarlo después ---
         self.lyt_chart = QVBoxLayout(grp_chart) 
         self.lyt_chart.setContentsMargins(8, 6, 8, 6)
         
@@ -345,12 +341,10 @@ class Main_Frame(QWidget):
 
         lyt_right.addWidget(grp_super)
 
-        # 1. Añadir widgets PRIMERO
         splitter.addWidget(controls_panel)
         splitter.addWidget(center_panel)
         splitter.addWidget(right_panel)
 
-        # 2. Configurar setCollapsible DESPUÉS
         splitter.setCollapsible(0, False) 
         splitter.setCollapsible(1, False) 
         splitter.setCollapsible(2, False) 
@@ -363,11 +357,8 @@ class Main_Frame(QWidget):
         root = QHBoxLayout(self)
         root.addWidget(splitter)
         self.setLayout(root)
-
-        self._draw_example()
         
         self._apply_styles()
-        
 
     def _start_demo(self):
         self.progress.setValue(0)
@@ -381,12 +372,10 @@ class Main_Frame(QWidget):
         self.btn_stop.setEnabled(False)
 
     def _tick_progress(self):
-        # 1. Chequeo de seguridad: ¿La ventana sigue visible?
         if not self.isVisible():
             self.timer.stop()
             return
 
-        # 2. Chequeo de seguridad: ¿El gráfico aún existe?
         if not hasattr(self, 'chart') or self.chart is None:
             self.timer.stop()
             return
@@ -401,33 +390,17 @@ class Main_Frame(QWidget):
             nia = compute_nia([7, 6, 3, 5, 4])
             self.lbl_nia.setText(f"NIA: {nia:.2f}")
         except RuntimeError:
-            # Si el objeto C++ ya murió, detener timer
-            self.timer.stop()
-
-    def _draw_example(self):
-        self.scene.clear()
-        pen = QPen(QColor("#94a3b8")) 
-        brush = QBrush(QColor("#1e293b")) 
-        
-        self.scene.addRect(40, 40, 220, 120, pen, brush)
-        self.scene.addEllipse(300, 100, 140, 140, pen, brush)
-        
-        text = self.scene.addText("Área de dibujo")
-        text.setDefaultTextColor(QColor("#e2e8f0"))
-        
+            self.timer.stop() 
   
     def closeEvent(self, event):
         """Limpia recursos ANTES de cerrar."""
-        # 1. Detener el timer
         if hasattr(self, 'timer') and self.timer.isActive():
             self.timer.stop()
             self.timer.deleteLater()
         
-        # 2. Limpiar el gráfico de Matplotlib (CRÍTICO)
         if hasattr(self, 'chart') and self.chart is not None:
             try:
                 self.chart.cleanup()
-                # Remover del layout
                 if self.lyt_chart is not None:
                     self.lyt_chart.removeWidget(self.chart)
                 self.chart.deleteLater()
@@ -435,194 +408,212 @@ class Main_Frame(QWidget):
             except Exception as e:
                 print(f"Error limpiando chart: {e}")
         
-        # 3. Limpiar la escena gráfica
         if hasattr(self, 'scene') and self.scene is not None:
-            self.scene.clear()
-            self.scene.deleteLater()
+            try:
+                self.scene.clear()
+                self.scene.deleteLater()
+            except RuntimeError:
+                pass  # Ya fue destruida
             self.scene = None
         
-        # 4. Emitir señal y cerrar
         self.closed.emit()
         event.accept()
-        
-        # 5. Forzar recolección de basura
         gc.collect()
+
+    def _on_load_project_clicked(self):
+        """Carga solo las figuras desde el JSON."""
+        path, _ = QFileDialog.getOpenFileName(self, "Cargar Proyecto", "", "Proyecto (*.json)")
+        if not path:
+            return
+            
+        try:
+            with open(path, 'r', encoding='utf-8') as f:
+                project_data = json.load(f)
+            
+            # ✅ Verificación de seguridad
+            if not hasattr(self, 'view') or self.view is None:
+                QMessageBox.critical(self, "Error", "La vista no está inicializada.")
+                return
+            
+            # Mandamos los datos puros a la vista
+            self.view.load_project_data(project_data)
+            
+            QMessageBox.information(self, "Éxito", "Figuras cargadas correctamente.")
+            
+        except Exception as e:
+            import traceback
+            print(f"Error cargando: {e}")
+            print(traceback.format_exc())
+            QMessageBox.critical(self, "Error", f"No se pudo cargar el proyecto:\n{e}")
+
+    def _on_change_image_clicked(self):
+        """Carga la imagen de fondo seleccionando un archivo local."""
+        path, _ = QFileDialog.getOpenFileName(self, "Seleccionar Imagen", "", "Imágenes (*.png *.jpg *.jpeg *.bmp)")
+        if not path:
+            return
+            
+        try:
+            self.view.load_background_image(path)
+        except Exception as e:
+            QMessageBox.critical(self, "Error", f"No se pudo cargar la imagen:\n{e}")
 
     def _apply_styles(self):
         self.setStyleSheet("""
-            /* --- Fondo Principal de la Ventana --- */
             QWidget#MainFrame {
-                background: #0f172a; /* slate-900 */
+                background: #0f172a;
             }
             
-            /* --- Paneles Laterales (Izquierda y Derecha) --- */
             QFrame#SidePanel {
-                background: #0b1220; /* Más oscuro */
+                background: #0b1220;
                 border-radius: 16px;
             }
 
-            /* --- Títulos (Azul claro de Login) --- */
             QLabel#Title {
-                color: #e2e8f0; /* slate-200 */
+                color: #e2e8f0;
                 font-size: 14px;
                 font-weight: 700;
             }
             
-            /* --- Subtítulos (Gris) --- */
             QLabel#Subtitle {
-                color: #94a3b8; /* slate-400 */
+                color: #94a3b8;
                 font-size: 12px;
             }
             
-            /* --- Etiqueta NIA (Grande) --- */
             QLabel#NIA_Label {
-                color: #e2e8f0; /* slate-200 */
+                color: #e2e8f0;
                 font-size: 20px;
                 font-weight: 700;
                 padding: 5px 0;
             }
 
-            /* --- Texto general --- */
             QLabel {
-                color: #e2e8f0; /* slate-200 */
+                color: #e2e8f0;
                 font-size: 13px; 
             }
             
-            /* --- QGroupBox (NUEVO) --- */
             QGroupBox {
-                background: #0f172a; /* slate-900 */
-                border: 1px solid #1e293b; /* slate-800 */
+                background: #0f172a;
+                border: 1px solid #1e293b;
                 border-radius: 10px;
-                margin-top: 20px; /* Espacio para el título */
+                margin-top: 20px;
                 padding: 10px;
             }
             QGroupBox::title {
                 subcontrol-origin: margin;
                 subcontrol-position: top left;
                 padding: 0px 8px;
-                left: 10px; /* Alinea el título con el padding */
-                background-color: #0f172a; /* slate-900 */
-                color: #94a3b8; /* slate-400 */
+                left: 10px;
+                background-color: #0f172a;
+                color: #94a3b8;
                 font-size: 11px;
                 font-weight: 600;
                 border-radius: 4px;
             }
 
-            /* --- Estilo para Inputs: QLineEdit, QComboBox, QSpinBox (NUEVO) --- */
             QLineEdit, QComboBox, QSpinBox {
-                background: #111827; /* gray-900 */
-                color: #e5e7eb; /* gray-200 */
-                border: 1px solid #334155; /* slate-700 */
-                border-radius: 8px; /* Menos redondeado para esta UI */
+                background: #111827;
+                color: #e5e7eb;
+                border: 1px solid #334155;
+                border-radius: 8px;
                 padding: 6px 8px;
                 font-size: 13px;
             }
             QComboBox::drop-down { border: 0px; }
             
-            /* Estilo de la lista desplegable del ComboBox */
             QComboBox QAbstractItemView {
-                background: #1e293b; /* slate-800 */
+                background: #1e293b;
                 color: #e5e7eb;
-                border: 1px solid #334155; /* slate-700 */
-                selection-background-color: #2563eb; /* blue-600 */
+                border: 1px solid #334155;
+                selection-background-color: #2563eb;
                 selection-color: white;
                 padding: 4px;
-                outline: 0px; /* Sin borde de foco */
+                outline: 0px;
             }
             
-            /* --- QGraphicsView (Lienzo - NUEVO) --- */
             QGraphicsView {
-                background-color: #0b1220; /* Fondo del lienzo */
-                border: 1px solid #334155; /* slate-700 */
+                background-color: #0b1220;
+                border: 1px solid #334155;
                 border-radius: 10px;
             }
 
-            /* --- QProgressBar (NUEVO) --- */
             QProgressBar {
-                border: 1px solid #334155; /* slate-700 */
+                border: 1px solid #334155;
                 border-radius: 8px;
-                background-color: #1e293b; /* slate-800 */
+                background-color: #1e293b;
                 text-align: center;
                 color: white;
                 font-weight: 600;
             }
             QProgressBar::chunk {
-                background-color: #2563eb; /* blue-600 */
+                background-color: #2563eb;
                 border-radius: 8px;
             }
             
-            /* --- QSplitter Handle (NUEVO) --- */
             QSplitter::handle:horizontal {
-                background: #1e293b; /* slate-800 */
+                background: #1e293b;
                 width: 5px;
                 margin: 2px 0;
                 border-left: 1px solid #334155;
                 border-right: 1px solid #334155;
             }
 
-            /* --- Estilo general de botón --- */
             QPushButton {
                 border-radius: 8px;
                 padding: 8px 12px;
                 font-weight: 600;
                 font-size: 13px;
-                background: #334155; /* slate-700 */
+                background: #334155;
                 color: white;
             }
             QPushButton:hover {
-                background: #475569; /* slate-600 */
+                background: #475569;
             }
 
-            /* --- Botón Primario (azul) --- */
             QPushButton#Primary {
-                background: #2563eb; /* blue-600 */
+                background: #2563eb;
                 color: white;
-                border: 1px solid #1d4ed8; /* blue-700 */
+                border: 1px solid #1d4ed8;
             }
             QPushButton#Primary:hover {
                 background: #1d4ed8;
             }
             
-            /* --- Botón de Peligro (Rojo - NUEVO) --- */
             QPushButton#Danger {
-                background: #dc2626; /* red-600 */
+                background: #dc2626;
                 color: white;
-                border: 1px solid #b91c1c; /* red-700 */
+                border: 1px solid #b91c1c;
             }
             QPushButton#Danger:hover {
                 background: #b91c1c;
             }
             QPushButton#Danger:disabled {
-                background: #451a1a; /* red-900/800 */
+                background: #451a1a;
                 color: #9ca3af;
                 border-color: #451a1a;
             }
 
-            /* --- Botón Fantasma (transparente) --- */
             QPushButton#Ghost {
                 background: transparent;
-                color: #93c5fd; /* blue-300 */
-                border: 1px solid #334155; /* slate-700 */
+                color: #93c5fd;
+                border: 1px solid #334155;
             }
             QPushButton#Ghost:hover {
-                background: #1e293b; /* slate-800 */
+                background: #1e293b;
             }
             
-            /* --- Botón Cancel (Gris) --- */
             QPushButton#CancelButton {
                 min-width: 65px; 
-                background: #475569; /* slate-600 */
-                border: 1px solid #334155; /* slate-700 */
-                color: #cbd5e1; /* slate-300 */
+                background: #475569;
+                border: 1px solid #334155;
+                color: #cbd5e1;
             }
             QPushButton#CancelButton:hover {
-                background: #64748b; /* slate-500 */
+                background: #64748b;
             }
             
-            /* --- Botón de Filtro (Checkeable - NUEVO) --- */
             QPushButton#FilterButton {
-                background: #1e293b; /* slate-800 */
-                color: #cbd5e1; /* slate-300 */
+                background: #1e293b;
+                color: #cbd5e1;
                 border: 1px solid #334155;
                 padding: 5px;
                 font-size: 12px;
@@ -632,18 +623,17 @@ class Main_Frame(QWidget):
                 max-height: 20px;
             }
             QPushButton#FilterButton:hover {
-                background: #334155; /* slate-700 */
+                background: #334155;
                 border-color: #475569;
             }
             QPushButton#FilterButton:checked {
-                background: #2563eb; /* blue-600 */
+                background: #2563eb;
                 color: white;
                 border-color: #1d4ed8;
             }
             
-            /* --- QSpinBox (corregido) --- */
             QSpinBox {
-                padding-right: 15px; /* espacio para botones */
+                padding-right: 15px;
                 text-align: left;
                 padding: 6px 8px;
             }
@@ -664,20 +654,10 @@ class Main_Frame(QWidget):
             QSpinBox::up-button:hover, QSpinBox::down-button:hover {
                 background: #334155;
             }
-            QSpinBox::up-arrow {
-                image: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiNlMmU4ZjAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtaW5lam9pbj0icm91bmQiPjxwb2x5bGluZSBwb2ludHM9IjYgMTUgMTIgOSAxOCAxNSI+PC9wb2x5bGluZT48L3N2Zz4=);
-                width: 10px; height: 10px;
-            }
-            QSpinBox::down-arrow {
-                image: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiNlMmU4ZjAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cG9seWxpbmUgcG9pbnRzPSI2IDkgMTIgMTUgMTggOSI+PC9wb2x5bGluZSB+PC9zdmc+);
-                width: 10px; height: 10px;
-            }
 
-            /* --- Tooltips --- */
             QToolTip {
                 background: #111827;
                 color: #e5e7eb;
                 border: 1px solid #374151;
             }
         """)
-

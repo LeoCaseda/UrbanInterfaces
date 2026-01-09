@@ -400,31 +400,68 @@ class DrawingView(QGraphicsView):
         return super().mousePressEvent(event)
 
     def mouseReleaseEvent(self, event):
+        # --- Lógica de Panning (Mano) ---
         if self._panning and event.button() == Qt.LeftButton:
             self._panning = False
             self._pan_last = None
             self.setCursor(Qt.ArrowCursor)
             event.accept()
             return
+            
+        # --- Lógica de Finalizar Dibujo (Forma Libre) ---
         elif event.button() == Qt.LeftButton and self.draw_mode == "Freehand" and self.editable_item is not None:
             if self._freehand_drawing_active:
+                
+                # 1. Simplificar y cerrar la figura
                 self.editable_item.simplify_freehand()
                 self.editable_item.close(self.pen)
-                dlg = FactorDialog(parent=self.window())
+                
+                # 2. DEFINIR EL CALLBACK PARA GUARDAR DATOS
+                # Guardamos una referencia local a la figura actual
+                current_shape = self.editable_item
+
+                def save_callback(propiedades):
+                    """Esta función se llama automáticamente al dar 'Guardar' en el diálogo"""
+                    if hasattr(current_shape, 'set_properties'):
+                        current_shape.set_properties(propiedades)
+                        print("Datos guardados en la figura.")
+
+                # 3. ABRIR EL DIÁLOGO CON EL CALLBACK
+                # Pasamos on_save_callback para que el diálogo sepa a quién enviarle los datos
+                dlg = FactorDialog(on_save_callback=save_callback, parent=self.window())
+                
+                # 4. Verificar si el usuario guardó (exec_ devuelve True)
                 if dlg.exec_():
-                    if self.undo_stack is not None and AddItemCommand is not None:
-                        cmd = AddItemCommand(self.scene, self.editable_item, self.shapes, "Forma libre")
-                        self.undo_stack.push(cmd)
+                    # Si guardó, agregamos la figura a la escena/historial
+                    if self.undo_stack is not None:
+                        # Si usas UndoStack y tienes el comando importado
+                        # (Asegúrate de importar AddItemCommand si lo usas)
+                        try:
+                            from core.commands import AddItemCommand # Ajusta según donde tengas tus comandos
+                            cmd = AddItemCommand(self.scene, self.editable_item, self.shapes, "Forma libre")
+                            self.undo_stack.push(cmd)
+                        except ImportError:
+                            # Fallback si no hay sistema de comandos
+                            self.shapes.append(self.editable_item)
                     else:
                         self.shapes.append(self.editable_item)
                 else:
+                    # Si canceló o cerró forzosamente, borramos la figura
                     self.scene.removeItem(self.editable_item)
+                
+                # 5. Limpieza
                 self.editable_item = None
                 self._freehand_drawing_active = False
-                self.show_intersections()  # ← CLAVE
+                
+                # 6. Recalcular intersecciones
+                self.show_intersections()
             return
+            
+        # --- Comportamiento estándar para otras herramientas ---
         super().mouseReleaseEvent(event)
-        self.show_intersections()  # ← CLAVE
+        
+        # Actualizar intersecciones por si moviste algo
+        self.show_intersections()
 
     def keyPressEvent(self, event):
         if self.draw_mode == "Select" and self._selected_shape is not None:
@@ -600,33 +637,3 @@ class DrawingView(QGraphicsView):
         self.show_intersections()
         
         
-    def load_background_image_from_bytes(self, image_bytes):
-        """
-        Carga una imagen de fondo directamente desde datos binarios en memoria
-        (usado al abrir proyectos con imágenes embebidas).
-        """
-        # 1. Limpiar fondo anterior
-        if self.background_item:
-            self.scene.removeItem(self.background_item)
-            self.background_item = None
-        self.file_path = None # Ya no hay ruta física asociada
-
-        # 2. Crear Pixmap desde bytes
-        pixmap = QPixmap()
-        # loadFromData detecta automáticamente el formato (PNG, JPG, etc.)
-        success = pixmap.loadFromData(image_bytes)
-        
-        if not success:
-            print("Error: No se pudieron cargar los datos de imagen binaria.")
-            return
-
-        # 3. Crear y centrar el item en la escena
-        self.background_item = QGraphicsPixmapItem(pixmap)
-        self.background_item.setZValue(-100) # Al fondo
-        self.scene.addItem(self.background_item)
-        
-        # Centrar (opcional, usa tu lógica preferida aquí)
-        rect = pixmap.rect()
-        self.background_item.setPos(-rect.width() / 2, -rect.height() / 2)
-
-        print("Imagen de fondo cargada desde memoria.")
