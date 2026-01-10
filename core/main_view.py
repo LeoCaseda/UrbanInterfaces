@@ -1,7 +1,7 @@
 import os
-from PyQt5.QtWidgets import QGraphicsView, QGraphicsScene, QGraphicsPixmapItem, QGraphicsPathItem
+from PyQt5.QtWidgets import QGraphicsView, QGraphicsScene, QGraphicsPixmapItem, QGraphicsPathItem, QGraphicsItem
 from PyQt5.QtGui import QPainter, QPixmap, QColor, QPen
-from PyQt5.QtCore import Qt, QPointF
+from PyQt5.QtCore import Qt, QPointF, pyqtSignal
 
 # Importamos tu clase de figura
 try:
@@ -14,12 +14,16 @@ class MainView(QGraphicsView):
     Vista de visualización para la ventana principal.
     Usa la misma lógica de carga que DrawingView pero en modo Solo Lectura.
     """
+    shapeSelected = pyqtSignal(dict)
     def __init__(self, parent=None):
         super().__init__(parent)
         
         # Escena
         self.scene = QGraphicsScene(self)
         self.setScene(self.scene)
+        
+        # Selección   
+        self.scene.selectionChanged.connect(self._on_selection_changed)
         
         # Configuración visual
         self.setRenderHint(QPainter.Antialiasing)
@@ -35,6 +39,23 @@ class MainView(QGraphicsView):
         # Ocultar barras
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+
+    def _on_selection_changed(self):
+        """Detecta qué se seleccionó y envía los datos."""
+        selected_items = self.scene.selectedItems()
+        
+        if not selected_items:
+            # Si no hay nada seleccionado, enviamos diccionario vacío
+            self.shapeSelected.emit({})
+            return
+
+        # Tomamos el primer ítem seleccionado (asumimos selección única)
+        item = selected_items[0]
+        
+        # Si el ítem tiene el método para obtener propiedades, las enviamos
+        if hasattr(item, 'get_properties'):
+            props = item.get_properties()
+            self.shapeSelected.emit(props)
 
     def load_background_image(self, path):
         """Carga una imagen de fondo desde una ruta de archivo."""
@@ -108,6 +129,7 @@ class MainView(QGraphicsView):
                 # E. MODO SOLO LECTURA (La diferencia clave con DrawingView)
                 if hasattr(new_item, 'setEditable'):
                     new_item.setEditable(False)
+                new_item.setFlag(QGraphicsItem.ItemIsSelectable, True)
                 new_item.setAcceptHoverEvents(True) 
                 
                 # F. Agregar a escena

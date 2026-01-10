@@ -227,9 +227,12 @@ class Main_Frame(QWidget):
 
         # ✅ CRÍTICO: Solo crear MainView UNA VEZ
         self.view = MainView(self)
+        
+        self.view.shapeSelected.connect(self._update_properties_panel) #Para actualizar panel de propiedades
+        
         self.canvas = self.view
         self.scene = self.view.scene  # Referencia a la escena de MainView
-        
+            
         self.canvas.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         lyt_center.addWidget(self.canvas, 1)
 
@@ -419,6 +422,51 @@ class Main_Frame(QWidget):
         self.closed.emit()
         event.accept()
         gc.collect()
+        
+    def _update_properties_panel(self, props):
+        """
+        Recibe el diccionario de propiedades de la figura seleccionada
+        y actualiza los campos de texto del panel izquierdo.
+        """
+        # Si props está vacío (click en el vacío), limpiamos todo
+        if not props:
+            self.ed_mc.clear()
+            self.ed_di.clear()
+            self.ed_or.clear()
+            self.ed_eam.clear() # EN (Entorno/Entropia)
+            self.ed_ca.clear()
+            self.ed_en.clear() # ESoc
+            self.ed_crecim.clear()
+            self.ed_manten.clear()
+            self.ed_borde.clear()
+            self.Tipo.clear()
+            self.Permeabilidad.clear()
+            return
+
+        # Helpers para convertir a string seguro
+        def get_str(key):
+            val = props.get(key, "")
+            return str(val) if val is not None else ""
+
+        # Mapeamos las claves que guardaste en load_frame.py
+        # Keys del diccionario: masa_critica, diversidad, orden, entropía, calidad, etc.
+        
+        self.ed_mc.setText(get_str("masa_critica"))
+        self.ed_di.setText(get_str("diversidad"))
+        self.ed_or.setText(get_str("orden"))
+        self.ed_eam.setText(get_str("entropía")) # Asumiendo que EN es Entropía
+        self.ed_ca.setText(get_str("calidad"))
+        # ESoc no vi campo en tu load_frame, revisa si guardaste algo para esto
+        
+        self.ed_crecim.setText(get_str("coef_crecimiento"))
+        self.ed_manten.setText(get_str("coef_mantenimiento"))
+        
+        # Para Borde no vi un campo específico en load_frame, 
+        # pero si lo agregaste, úsalo aquí.
+        
+        # Actualizar campos informativos
+        self.Tipo.setText(get_str("tipo_factor"))
+        self.Permeabilidad.setText(get_str("tipo_permeabilidad"))    
 
     def _on_load_project_clicked(self):
         """Carga solo las figuras desde el JSON."""
