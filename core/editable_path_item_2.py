@@ -196,8 +196,9 @@ class EditablePathItem(QGraphicsObject):
     
     segmentAdded = pyqtSignal(QGraphicsPathItem)
 
-    def __init__(self, pen: QPen, first_point: QPointF, shape_type: str, parent=None):
+    def __init__(self, pen: QPen, first_point: QPointF, shape_type: str, parent=None, shape_id: int | None = None):
         super().__init__(parent)
+        self._id = int(shape_id) if shape_id is not None else None  # <-- NUEVO ID
         self._properties = {}
         self._shape_type = str(shape_type)
         self._handles = []
@@ -475,6 +476,13 @@ class EditablePathItem(QGraphicsObject):
 
     def isClosed(self) -> bool:
         return self._closed
+    
+    def get_id(self) -> int | None:
+        return getattr(self, "_id", None)
+
+    def set_id(self, new_id: int):
+        self._id = int(new_id)
+
 
     def handles(self):
         return list(self._handles)
@@ -503,24 +511,19 @@ class EditablePathItem(QGraphicsObject):
         return self._properties
 
     def to_dict(self):
-        """
-        Exporta el objeto completo a un diccionario serializable para JSON.
-        Guarda: Geometría (puntos), Propiedades (datos) y Estado (cerrado/abierto).
-        """
-        # 1. Convertir QPointF a lista de tuplas [x, y]
         points_data = [[p.x(), p.y()] for p in self.current_points()]
-        
         return {
             "type": "EditablePathItem",
+            "id": self.get_id(),  # <-- NUEVO ID
             "shape_type": self._shape_type,
             "closed": self._closed,
             "points": points_data,
-            "properties": self.get_properties(), # Aquí van la Masa Critica, Diversidad, etc.
+            "properties": self.get_properties(),
             "pen_color": self._default_pen.color().name(),
             "pen_width": self._default_pen.widthF(),
             "z_value": self.zValue()
         }
-        
+
 # =============================== helper geométrico ===============================
 def _project_point_on_segment(p: QPointF, a: QPointF, b: QPointF) -> QPointF:
     ax, ay = a.x(), a.y()

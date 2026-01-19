@@ -24,8 +24,10 @@ class DrawingView(QGraphicsView):
     shapeSelected = pyqtSignal(dict) 
     
     def __init__(self, parent=None, enable_drawing: bool = True):
-        super().__init__()
+        super().__init__(parent)
         
+        self._next_shape_id = 1  # <-- NUEVO ID
+        self._intersections_data = []  # <-- NUEVO (opcional, para consultar luego)
         self._intersection_visuals = []
         self._intersection_timer = QTimer()
         self._intersection_timer.setSingleShot(True)
@@ -86,15 +88,23 @@ class DrawingView(QGraphicsView):
     def _delayed_show_intersections(self):
         """
         Calcula y muestra las intersecciones visuales entre figuras VISIBLES.
+        Además, cada intersección guarda metadata con los IDs de las figuras que la forman.
         """
+
         # 1. Limpieza de intersecciones previas
         for item in self._intersection_visuals:
             try:
                 if item.scene() == self.scene:
                     self.scene.removeItem(item)
             except RuntimeError:
-                pass 
+                pass
         self._intersection_visuals.clear()
+
+        # (Opcional) lista de metadata, por si la querés consultar sin ir a los items
+        if not hasattr(self, "_intersections_data"):
+            self._intersections_data = []
+        else:
+            self._intersections_data.clear()
 
         # 2. Filtrar figuras válidas Y VISIBLES
         valid_shapes = []
@@ -106,11 +116,11 @@ class DrawingView(QGraphicsView):
                     valid_shapes.append(s)
             except RuntimeError:
                 continue
-        
+
         if len(valid_shapes) < 2:
             return
 
-        # 3. Configuración visual (ROJO BRILLANTE Y VISIBLE)
+        # 3. Configuración visual (ROJO BRILLANTE Y VISIBLE)  <-- intacto
         brush = QBrush(QColor(255, 0, 0, 180), Qt.SolidPattern)  # Más opaco
         pen = QPen(QColor(255, 100, 100), 2)  # Borde visible
         pen.setStyle(Qt.SolidLine)
@@ -124,7 +134,7 @@ class DrawingView(QGraphicsView):
                 try:
                     # Obtener la intersección
                     intersection_path = self._calculate_intersection(item_A, item_B)
-                    
+
                     if intersection_path and not intersection_path.isEmpty():
                         # Verificar que la intersección es significativa
                         bounds = intersection_path.boundingRect()
@@ -138,13 +148,34 @@ class DrawingView(QGraphicsView):
                             visual_item.setFlag(QGraphicsPathItem.ItemIsFocusable, False)
                             visual_item.setAcceptedMouseButtons(Qt.NoButton)
 
-                            
+                            # ✅ --- NUEVO: guardar IDs de las figuras que forman la intersección ---
+                            id_A = item_A.get_id() if hasattr(item_A, "get_id") else None
+                            id_B = item_B.get_id() if hasattr(item_B, "get_id") else None
+
+                            meta = {
+                                "a_id": id_A,
+                                "b_id": id_B,
+                                # opcional: por si después querés lógica/diagnóstico
+                                "a_props": item_A.get_properties() if hasattr(item_A, "get_properties") else {},
+                                "b_props": item_B.get_properties() if hasattr(item_B, "get_properties") else {},
+                            }
+
+                            # Guardar metadata dentro del item visual (clave 0)
+                            visual_item.setData(0, meta)
+
+                            # Tooltip opcional (para debug)
+                            visual_item.setToolTip(f"Intersección: {id_A} x {id_B}")
+
                             self.scene.addItem(visual_item)
                             self._intersection_visuals.append(visual_item)
-                            
+
+                            # (Opcional) guardar también en lista
+                            self._intersections_data.append(meta)
+
                 except Exception as e:
                     print(f"Error calculando intersección: {e}")
                     continue
+
 
     def _calculate_intersection(self, item_A: EditablePathItem, item_B: EditablePathItem) -> QPainterPath:
         """
@@ -661,6 +692,22 @@ class DrawingView(QGraphicsView):
 
     def set_freehand_chaikin(self, val): 
         self.freehand_chaikin_default = int(val)
+
+    def _allocate_shape_id(self) -> int:
+        v = int(getattr(self, "_next_shape_id", 1))
+        self._next_shape_id = v + 1
+        return v
+
+    def _sync_next_shape_id_from_shapes(self):
+        max_id = 0
+        for s in self.shapes:
+            try:
+                if hasattr(s, "get_id") and s.get_id() is not None:
+                    max_id = max(max_id, int(s.get_id()))
+            except Exception:
+                pass
+        self._next_shape_id = max_id + 1
+
         
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #/////////////////////////////////////////////////   GUARDADO Y CARGA DE FIGURAS   ///////////////////////////////////////////////////////////////////
@@ -728,9 +775,6 @@ class DrawingView(QGraphicsView):
         except Exception as e:
             print(f"No se pudo cargar la imagen de fondo: {e}")
 
-        # Necesitamos la clase para recrear los objetos
-        from core.editable_path_item_2 import EditablePathItem
-
         items_list = project_data.get("items", [])
 
         for item_dict in items_list:
@@ -746,7 +790,12 @@ class DrawingView(QGraphicsView):
             shape_type = item_dict.get("shape_type", "Freehand")
 
             # B. Instanciar
-            new_item = EditablePathItem(base_pen, first_pt, shape_type)
+            loaded_id = item_dict.get("id", None)
+            new_item = EditablePathItem(base_pen, first_pt, shape_type, shape_id=loaded_id)
+
+            # por si te llega como string:
+            if loaded_id is not None and hasattr(new_item, "set_id"):
+                new_item.set_id(int(loaded_id))
 
             # C. Reconstruir geometría
             qpoints = [QPointF(p[0], p[1]) for p in points]
