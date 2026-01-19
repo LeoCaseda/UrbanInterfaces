@@ -150,14 +150,15 @@ class Main_Frame(QWidget):
         cmb_factor.addItem("Seleccione un factor") # Opción por defecto
         if loaded_factors:
             cmb_factor.addItems(loaded_factors)
-        else:
-            # Fallback por si falla la carga del archivo
-            cmb_factor.addItems(["MC", "DI", "OR", "EN", "CA", "ESoc"])
-            
+                    
+        cmb_factor.currentTextChanged.connect(self._on_factor_filter_changed) #Esto es para filtrar en la vista cuando se seleccione un factor
+        self.cmb_factor = cmb_factor
+
         lyt_controls.addWidget(lbl_factor)
         lyt_controls.addWidget(cmb_factor)
         lyt_controls.addSpacing(10)
-
+        
+        
         row_proj = QHBoxLayout()
         btn_cargar_proy = QPushButton("Cargar Proyecto")
         btn_cargar_proy.setObjectName("Primary") 
@@ -551,6 +552,12 @@ class Main_Frame(QWidget):
             self.view.load_background_image(path)
         except Exception as e:
             QMessageBox.critical(self, "Error", f"No se pudo cargar la imagen:\n{e}")
+            
+    def _on_factor_filter_changed(self, text):
+        """Llamado cuando el usuario cambia el valor del combo de factores."""
+        if hasattr(self, 'view') and self.view:
+            self.view.filter_by_component(text)
+            self.view.show_intersections()
 
     def _apply_styles(self):
         self.setStyleSheet("""
