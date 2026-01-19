@@ -593,10 +593,7 @@ class DrawingView(QGraphicsView):
         self.scene.clear()
         self.shapes.clear()
         self._intersection_visuals.clear()
-        
-        # Necesitamos la clase para recrear los objetos
-        from core.editable_path_item_2 import EditablePathItem
-
+    
         items_list = project_data.get("items", [])
 
         for item_dict in items_list:
