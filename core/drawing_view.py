@@ -19,9 +19,10 @@ class DrawingView(QGraphicsView):
     
     cursorMoved = pyqtSignal(float, float)
     zoomChanged = pyqtSignal(float)
-    selectedShapeChanged = pyqtSignal(object)  
+    selectedShapeChanged = pyqtSignal(object) 
+    shapeSelected = pyqtSignal(dict) 
     
-    def __init__(self):
+    def __init__(self, parent=None, enable_drawing: bool = True):
         super().__init__()
         
         self._intersection_visuals = []
@@ -46,8 +47,9 @@ class DrawingView(QGraphicsView):
         
         # Configuracion del viewport
         self.viewport().setMouseTracking(True)
-        
-        self.draw_mode = "Polyline"
+
+        self.enable_drawing = bool(enable_drawing)
+        self.draw_mode = "Polyline" if self.enable_drawing else "Select"
         self.pan_mode = False
         self._panning = False
         self._pan_last = None
@@ -65,8 +67,7 @@ class DrawingView(QGraphicsView):
 
         self._last_mouse_viewport_pos = None
         
-        # Cargar imagen de fondo
-        self.load_background_image()
+        if self.enable_drawing: self.load_background_image()
 
     # =================================================================
     # INTERSECCIONES MEJORADAS
@@ -135,7 +136,9 @@ class DrawingView(QGraphicsView):
                             visual_item.setPen(pen)
                             visual_item.setZValue(9999)  # Siempre arriba
                             visual_item.setFlag(QGraphicsPathItem.ItemIsSelectable, False)
+                            visual_item.setFlag(QGraphicsPathItem.ItemIsFocusable, False)
                             visual_item.setAcceptedMouseButtons(Qt.NoButton)
+
                             
                             self.scene.addItem(visual_item)
                             self._intersection_visuals.append(visual_item)
@@ -367,38 +370,94 @@ class DrawingView(QGraphicsView):
         scene_pos = self.mapToScene(event.pos())
         item = self.itemAt(event.pos())
 
-        if event.button() == Qt.LeftButton and self.draw_mode == "Select":
+        if self.draw_mode == "Select":
             items = self.scene.items(scene_pos)
+
+            # ------------------------------------------------------------
+            # 1) PRIORIDAD: si ya hay figura seleccionada, agarrar SU handle
+            # ------------------------------------------------------------
+            if self._selected_shape is not None:
+                for it in items:
+                    if isinstance(it, HandleItem):
+                        try:
+                            if it.parentItem() is self._selected_shape:
+                                self._dragging_handle = it
+                                return super().mousePressEvent(event)
+                        except Exception:
+                            pass
+
+            # ------------------------------------------------------------
+            # 2) Si no hay handle de la seleccionada, agarrar cualquier handle
+            #    y seleccionar la figura dueña de ese handle
+            # ------------------------------------------------------------
             for it in items:
                 if isinstance(it, HandleItem):
-                    editable = self._editable_from_clicked_item(it)
-                    if editable is not None and editable in self.shapes:
-                        if self._selected_shape is not None and self._selected_shape is not editable:
-                            self._selected_shape.setEditable(False)
-                        self._selected_shape = editable
-                        self.editable_item = editable
-                        editable.setEditable(True)
-                    return super().mousePressEvent(event)
+                    parent_shape = it.parentItem()
+                    if isinstance(parent_shape, EditablePathItem) and parent_shape in self.shapes:
+                        if self._selected_shape is not None and self._selected_shape is not parent_shape:
+                            try:
+                                self._selected_shape.setEditable(False)
+                            except Exception:
+                                pass
 
-            top = self.itemAt(event.pos())
-            editable = self._editable_from_clicked_item(top)
-            if editable is not None and editable in self.shapes:
+                        self._selected_shape = parent_shape
+                        self.selectedShapeChanged.emit(parent_shape)
+
+                        if hasattr(parent_shape, "get_properties"):
+                            self.shapeSelected.emit(parent_shape.get_properties())
+                        else:
+                            self.shapeSelected.emit({})
+
+                        self.editable_item = parent_shape
+                        parent_shape.setEditable(True)
+
+                        self._dragging_handle = it
+                        return super().mousePressEvent(event)
+
+            # ------------------------------------------------------------
+            # 3) Si no hay handles: seleccionar figura (si hay varias, elegir la más chica)
+            #    Esto arregla el caso "una figura dentro de otra"
+            # ------------------------------------------------------------
+            editables = [it for it in items if isinstance(it, EditablePathItem) and it in self.shapes]
+
+            if editables:
+                def area(item):
+                    r = item.boundingRect()
+                    return r.width() * r.height()
+
+                # Elegimos la más chica para favorecer la figura interna
+                editable = min(editables, key=area)
+
                 if self._selected_shape is not None and self._selected_shape is not editable:
-                    self._selected_shape.setEditable(False)
+                    try:
+                        self._selected_shape.setEditable(False)
+                    except Exception:
+                        pass
+
                 self._selected_shape = editable
                 self.selectedShapeChanged.emit(editable)
+
+                if hasattr(editable, "get_properties"):
+                    self.shapeSelected.emit(editable.get_properties())
+                else:
+                    self.shapeSelected.emit({})
+
                 self.editable_item = editable
                 editable.setEditable(True)
                 return super().mousePressEvent(event)
-            
+
+            # ------------------------------------------------------------
+            # 4) Click en vacío: limpiar selección
+            # ------------------------------------------------------------
             if self._selected_shape is not None:
-                self._selected_shape.setEditable(False)
+                try:
+                    self._selected_shape.setEditable(False)
+                except Exception:
+                    pass
+
             self._selected_shape = None
             self.selectedShapeChanged.emit(None)
-            self.editable_item = None
-            return super().mousePressEvent(event)
-
-        if isinstance(item, HandleItem):
+            self.shapeSelected.emit({})
             return super().mousePressEvent(event)
             
         elif event.button() == Qt.LeftButton and self.draw_mode == "Polyline":

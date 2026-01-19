@@ -11,13 +11,10 @@ from PyQt5.QtWidgets import (
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
 import matplotlib.pyplot as plt 
+from core.drawing_view import DrawingView
 import json
 import os
 
-try:
-    from core.main_view import MainView
-except ImportError:
-    MainView = QGraphicsView 
 
 # --- Stubs de simulación ---
 def run_step(v):
@@ -234,16 +231,17 @@ class Main_Frame(QWidget):
         lyt_center = QVBoxLayout(center_panel)
         lyt_center.setContentsMargins(10, 15, 10, 10) 
 
-        # ✅ CRÍTICO: Solo crear MainView UNA VEZ
-        self.view = MainView(self)
-        
-        self.view.shapeSelected.connect(self._update_properties_panel) #Para actualizar panel de propiedades
-        
+        # ✅ CRÍTICO: Solo crear DrawingView UNA VEZ
+        self.view = DrawingView(parent=self, enable_drawing=False)
+
+        self.view.shapeSelected.connect(self._update_properties_panel)
+
         self.canvas = self.view
-        self.scene = self.view.scene  # Referencia a la escena de MainView
-            
+        self.scene = self.view.scene  # (atributo) referencia a la escena
+
         self.canvas.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         lyt_center.addWidget(self.canvas, 1)
+
 
         self.progress = QProgressBar()
         self.progress.setRange(0, 100)
@@ -533,7 +531,7 @@ class Main_Frame(QWidget):
                 return
             
             # Mandamos los datos puros a la vista
-            self.view.load_project_data(project_data)
+            self.view.load_scene_from_data(project_data)
             
             QMessageBox.information(self, "Éxito", "Figuras cargadas correctamente.")
             
