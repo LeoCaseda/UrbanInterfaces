@@ -163,6 +163,7 @@ class Main_Frame(QWidget):
         btn_cargar_proy = QPushButton("Cargar Proyecto")
         btn_cargar_proy.setObjectName("Primary") 
         btn_cargar_proy.clicked.connect(self._on_load_project_clicked) 
+        ##btn_cargar_proy.clicked.connect(self.debug_load_and_print_rules)
         
         btn_delete = QPushButton("Delete")
         btn_delete.setObjectName("Danger") 
@@ -558,6 +559,131 @@ class Main_Frame(QWidget):
         if hasattr(self, 'view') and self.view:
             self.view.filter_by_component(text)
             self.view.show_intersections()
+            
+    def _compile_rules_for_simulation(self, raw_rules_data):
+        """
+        Convierte el JSON crudo (diccionarios anidados) a la estructura optimizada en memoria.
+        NO modifica el archivo, solo genera una estructura temporal para usar en simulación.
+        
+        Salida: Diccionario { "FACTOR_A|FACTOR_B": [ (row, col, driver, req, eff), ... ] }
+        """
+        compiled_db = {}
+        raw_rules = raw_rules_data.get("reglas", {})
+        
+        print("\n--- INICIANDO COMPILACIÓN DE REGLAS ---")
+
+        for key, matrix_data in raw_rules.items():
+            # key ejemplo: "1 - TRAZADO|2 - PARCELARIO"
+            f1, f2 = key.split('|')
+            
+            # Caso Coeficientes (Mismo Factor)
+            if f1 == f2:
+                # Extraemos los valores de las posiciones fijas (1,1) y (3,3)
+                # Nota: En el JSON las claves son strings "1", "3"
+                row1 = matrix_data.get("1", {})
+                coef_c = row1.get("1", 1.0)
+                
+                row3 = matrix_data.get("3", {})
+                coef_m = row3.get("3", 1.0) # Corregido: Mantenimiento suele estar en (3,3) o (5,5) según tu diseño
+
+                compiled_db[key] = {
+                    "type": "coefficients",
+                    "growth": float(coef_c),
+                    "maintenance": float(coef_m)
+                }
+            
+            # Caso Interacción (Distintos Factores)
+            else:
+                rules_list = []
+                
+                # Recorremos las claves de fila "1" a "5"
+                for r in range(1, 6):
+                    row_str = str(r)
+                    if row_str not in matrix_data: continue
+                    
+                    row_data = matrix_data[row_str]
+                    
+                    # Recorremos las claves de columna "1" a "5"
+                    for c in range(1, 6):
+                        col_str = str(c)
+                        if col_str not in row_data: continue
+                        
+                        cell_list = row_data[col_str]
+                        
+                        # cell_list es [[op1, target, op2], ...]
+                        if isinstance(cell_list, list):
+                            for cond in cell_list:
+                                if len(cond) == 3:
+                                    # Extraer datos crudos
+                                    eff = cond[0]      # Efecto (+1, 0, -1)
+                                    target_raw = cond[1] # Disparador (1..5)
+                                    req = cond[2]      # Requisito (+1, 0, -1)
+                                    
+                                    # Convertir a 0-based
+                                    row_idx = r - 1
+                                    col_idx = c - 1
+                                    driver_idx = target_raw - 1
+                                    
+                                    # TUPLA EXACTA: (row, col, driver, req, eff)
+                                    rule_tuple = (row_idx, col_idx, driver_idx, req, eff)
+                                    rules_list.append(rule_tuple)
+                
+                compiled_db[key] = {
+                    "type": "interaction",
+                    "rules": rules_list
+                }
+                
+        print("--- COMPILACIÓN FINALIZADA ---\n")
+        return compiled_db
+
+    def debug_load_and_print_rules(self):
+        """
+        Función de prueba: Abre un archivo de reglas, lo compila en memoria 
+        y muestra el resultado en la consola para verificar.
+        """
+        path, _ = QFileDialog.getOpenFileName(self, "Cargar Reglas para Test", "", "Archivos JSON (*.json)")
+        if not path: return
+
+        try:
+            with open(path, 'r', encoding='utf-8') as f:
+                raw_data = json.load(f)
+            
+            # 1. Compilar en memoria
+            compiled = self._compile_rules_for_simulation(raw_data)
+            
+            # 2. Imprimir bonito en consola
+            print(f"ARCHIVO CARGADO: {os.path.basename(path)}")
+            print("="*60)
+            
+            for key, data in compiled.items():
+                print(f"\nINTERACCIÓN: {key}")
+                
+                if data["type"] == "coefficients":
+                    print(f"  > Tipo: Coeficientes")
+                    print(f"  > Crecimiento: {data['growth']}")
+                    print(f"  > Mantenimiento: {data['maintenance']}")
+                    
+                elif data["type"] == "interaction":
+                    print(f"  > Tipo: Reglas de Interacción ({len(data['rules'])} reglas encontradas)")
+                    print("  > Formato: (Fila, Columna, Disparador, Req, Efecto)")
+                    print("  ----------------------------------------------------")
+                    for rule in data["rules"]:
+                        # Traducimos índices a texto para que sea más fácil de leer en consola
+                        nombres = ["MC", "OR", "CA", "EN", "DI"]
+                        r, c, d, req, eff = rule
+                        
+                        txt_row = nombres[r]
+                        txt_col = nombres[c]
+                        txt_driver = nombres[d]
+                        
+                        # Mostramos la tupla cruda Y la explicación
+                        print(f"    {rule}  ->  En celda [{txt_row}, {txt_col}]: Si {txt_driver} tendencia {req}, entonces {txt_col} tendencia {eff}")
+
+            print("\n" + "="*60)
+            QMessageBox.information(self, "Test", "Revisa la consola para ver las reglas compiladas.")
+
+        except Exception as e:
+            print(f"Error en test: {e}")
 
     def _apply_styles(self):
         self.setStyleSheet("""
