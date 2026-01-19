@@ -56,6 +56,7 @@ class DrawingView(QGraphicsView):
         self.editable_item = None
         self._selected_shape = None
         self._freehand_drawing_active = False
+        self._dragging_handle = None
 
         self.pen = QPen(Qt.black, 2)
         self.temp_pen = QPen(Qt.red, 2, Qt.DashLine)
@@ -483,68 +484,70 @@ class DrawingView(QGraphicsView):
         return super().mousePressEvent(event)
 
     def mouseReleaseEvent(self, event):
+        # --- NUEVO: limpiar drag de handle siempre ---
+        was_dragging_handle = (getattr(self, "_dragging_handle", None) is not None)
+        self._dragging_handle = None
+
         # --- Lógica de Panning (Mano) ---
         if self._panning and event.button() == Qt.LeftButton:
             self._panning = False
             self._pan_last = None
             self.setCursor(Qt.ArrowCursor)
             event.accept()
+
+            # Si venías de editar algo (o querés consistencia visual), recalculá
+            if was_dragging_handle:
+                self.show_intersections()
             return
-            
+
         # --- Lógica de Finalizar Dibujo (Forma Libre) ---
         elif event.button() == Qt.LeftButton and self.draw_mode == "Freehand" and self.editable_item is not None:
             if self._freehand_drawing_active:
-                
+
                 # 1. Simplificar y cerrar la figura
                 self.editable_item.simplify_freehand()
                 self.editable_item.close(self.pen)
-                
+
                 # 2. DEFINIR EL CALLBACK PARA GUARDAR DATOS
-                # Guardamos una referencia local a la figura actual
                 current_shape = self.editable_item
 
                 def save_callback(propiedades):
-                    """Esta función se llama automáticamente al dar 'Guardar' en el diálogo"""
                     if hasattr(current_shape, 'set_properties'):
                         current_shape.set_properties(propiedades)
                         print("Datos guardados en la figura.")
 
                 # 3. ABRIR EL DIÁLOGO CON EL CALLBACK
-                # Pasamos on_save_callback para que el diálogo sepa a quién enviarle los datos
                 dlg = FactorDialog(on_save_callback=save_callback, parent=self.window())
-                
-                # 4. Verificar si el usuario guardó (exec_ devuelve True)
+
+                # 4. Verificar si el usuario guardó
                 if dlg.exec_():
-                    # Si guardó, agregamos la figura a la escena/historial
                     if self.undo_stack is not None:
-                        # Si usas UndoStack y tienes el comando importado
-                        # (Asegúrate de importar AddItemCommand si lo usas)
                         try:
-                            from core.commands import AddItemCommand # Ajusta según donde tengas tus comandos
+                            from core.commands import AddItemCommand
                             cmd = AddItemCommand(self.scene, self.editable_item, self.shapes, "Forma libre")
                             self.undo_stack.push(cmd)
                         except ImportError:
-                            # Fallback si no hay sistema de comandos
                             self.shapes.append(self.editable_item)
                     else:
                         self.shapes.append(self.editable_item)
                 else:
-                    # Si canceló o cerró forzosamente, borramos la figura
                     self.scene.removeItem(self.editable_item)
-                
+
                 # 5. Limpieza
                 self.editable_item = None
                 self._freehand_drawing_active = False
-                
+
                 # 6. Recalcular intersecciones
                 self.show_intersections()
             return
-            
+
         # --- Comportamiento estándar para otras herramientas ---
         super().mouseReleaseEvent(event)
-        
-        # Actualizar intersecciones por si moviste algo
+
+        # --- Recalcular intersecciones (incluye mover handles) ---
+        # Si moviste handles o moviste figuras, esto mantiene todo consistente
         self.show_intersections()
+
 
     def keyPressEvent(self, event):
         if self.draw_mode == "Select" and self._selected_shape is not None:
