@@ -273,7 +273,31 @@ class DrawingView(QGraphicsView):
             pass
     
     def set_draw_mode(self, mode):
+        # Si hay una figura en progreso que NO fue confirmada (no está en self.shapes),
+        # y el usuario cambia de herramienta, la descartamos para que no quede “fantasma”.
+        if self.editable_item is not None and self.editable_item not in self.shapes:
+            try:
+                # Si estabas en freehand dibujando, apagar flag
+                self._freehand_drawing_active = False
+
+                # Remover de la escena
+                if self.editable_item.scene() == self.scene:
+                    self.scene.removeItem(self.editable_item)
+            except Exception:
+                pass
+            finally:
+                self.editable_item = None
+
+        # (opcional pero recomendado) al pasar a Select, desactivar edición previa
+        if mode == "Select":
+            if self._selected_shape is not None:
+                try:
+                    self._selected_shape.setEditable(False)
+                except Exception:
+                    pass
+
         self.draw_mode = mode
+        self.show_intersections()
 
     def set_draw_color(self, color):
         self.pen.setColor(QColor(color))
@@ -496,17 +520,33 @@ class DrawingView(QGraphicsView):
                 if self.draw_mode == "Polyline":
                     self.editable_item.close(self.pen)
 
-                dlg = FactorDialog(parent=self.window())
+                # ✅ Guardar referencia al item actual
+                current_shape = self.editable_item
+
+                def save_callback(propiedades):
+                    if hasattr(current_shape, "set_properties"):
+                        current_shape.set_properties(propiedades)
+                        print("Datos guardados en la figura (Polyline).")
+
+                # ✅ Pasar callback igual que en Freehand
+                dlg = FactorDialog(on_save_callback=save_callback, parent=self.window())
+
                 if dlg.exec_():
                     if hasattr(self, 'undo_stack') and self.undo_stack is not None:
                         cmd = AddItemCommand(self.scene, self.editable_item, self.shapes, "Crear Forma")
                         self.undo_stack.push(cmd)
                     else:
                         self.shapes.append(self.editable_item)
+
                     self.editable_item = None
-                    self.show_intersections()  # ← CLAVE
+                    self.show_intersections()
                 else:
-                    pass
+                    # (recomendado) si “cancelan”, borrá la figura para no dejar basura
+                    try:
+                        self.scene.removeItem(self.editable_item)
+                    except Exception:
+                        pass
+                    self.editable_item = None
                 return
 
             elif event.key() == Qt.Key_E:
@@ -589,13 +629,21 @@ class DrawingView(QGraphicsView):
         """
         Recibe un diccionario y reconstruye la escena.
         """
+
         # 1. Limpiar todo
         self.scene.clear()
         self.shapes.clear()
         self._intersection_visuals.clear()
-        
-        # Necesitamos la clase para recrear los objetos
-        from core.editable_path_item_2 import EditablePathItem
+
+        # 1.1 Restaurar imagen de fondo (si viene en el JSON)
+        bg_path = project_data.get("background_image")
+        try:
+            import os
+            if bg_path and os.path.exists(bg_path):
+                # Usamos el helper existente
+                self.load_background_image_from_path(bg_path)
+        except Exception as e:
+            print(f"No se pudo cargar la imagen de fondo: {e}")
 
         items_list = project_data.get("items", [])
 

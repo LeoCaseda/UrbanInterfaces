@@ -44,7 +44,7 @@ class FactorDialog(QDialog):
     def __init__(self, on_save_callback=None, parent=None):
         super().__init__(parent)
         self.on_save_callback = on_save_callback
-        self._saved = False  # bloquear cierre hasta guardar (mismo comportamiento que tu Tk)
+        #self._saved = False  # bloquear cierre hasta guardar (mismo comportamiento que tu Tk)
 
         # --- Ventana ---
         self.setWindowTitle("Ingreso de datos de interface")
