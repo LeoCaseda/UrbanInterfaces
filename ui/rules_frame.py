@@ -388,53 +388,78 @@ class RulesFrameWindow(QMainWindow):
         self.matriz_container.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.matriz_container.setMinimumHeight(600) 
         
-        matriz_layout = QGridLayout(self.matriz_container)
-        matriz_layout.setSpacing(5) 
-        matriz_layout.setContentsMargins(10, 10, 10, 10) 
+        self.matriz_layout = QGridLayout(self.matriz_container) # CAMBIO: Guardamos el layout en self
+        self.matriz_layout.setSpacing(5) 
+        self.matriz_layout.setContentsMargins(10, 10, 10, 10) 
 
         for i, factor in enumerate(self.matriz_factors):
             col_header = QLabel(factor)
             col_header.setObjectName("MatrixHeader")
             col_header.setAlignment(Qt.AlignCenter)
             col_header.setWordWrap(True)
-            matriz_layout.addWidget(col_header, 0, i + 1)
+            self.matriz_layout.addWidget(col_header, 0, i + 1)
             
             row_header = QLabel(factor)
             row_header.setObjectName("MatrixHeader")
             row_header.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
             row_header.setStyleSheet("padding-right: 10px;") 
-            matriz_layout.addWidget(row_header, i + 1, 0)
+            self.matriz_layout.addWidget(row_header, i + 1, 0)
         
         spacer_widget = QFrame()
         spacer_widget.setObjectName("MatrixCornerSpacer") 
-        matriz_layout.addWidget(spacer_widget, 0, 0)
+        self.matriz_layout.addWidget(spacer_widget, 0, 0)
 
-        # Bucle 5x5 modificado
+        # Configuración de estiramiento
+        for k in range(5):
+            self.matriz_layout.setColumnStretch(k + 1, 1)
+            self.matriz_layout.setRowStretch(k + 1, 1)
+        self.matriz_layout.setColumnStretch(0, 0)
+        self.matriz_layout.setRowStretch(0, 0)
+        
+        # --- POBLAR MATRIZ INICIAL ---
+        f1 = self.combo_f1.currentText()
+        f2 = self.combo_f2.currentText()
+        # Aquí determinamos si son iguales para la construcción inicial
+        self._populate_matrix(f1 == f2)
+        
+        content_layout.addWidget(self.matriz_container)
+
+    def _populate_matrix(self, same_factor):
+        """
+        Reconstruye la parte interna de la matriz (las 25 celdas).
+        Si same_factor es True, pone celdas especiales en (0,0) y (2,2).
+        Si False, pone celdas normales en todo.
+        """
+        # 1. Limpiar celdas anteriores (solo las del diccionario 5x5)
         for i in range(5):
             for j in range(5):
-                # CASO ESPECIAL 1: Masa Crítica vs Masa Crítica (0,0)
-                if i == 0 and j == 0:
-                    cell_widget = CoefficientCellWidget("Coef.\nCrecimiento")
+                if (i, j) in self.matriz_widgets:
+                    w = self.matriz_widgets[(i, j)]
+                    self.matriz_layout.removeWidget(w)
+                    w.deleteLater()
+                    del self.matriz_widgets[(i, j)]
+
+        # 2. Rellenar
+        for i in range(5):
+            for j in range(5):
+                cell_widget = None
                 
-                # CASO ESPECIAL 2: Calidad vs Calidad (2,2)
-                # "Calidad" es el índice 2 en tu lista self.matriz_factors
-                elif i == 2 and j == 2:
-                    cell_widget = CoefficientCellWidget("Coef.\nMantenimiento")
+                # SOLO si estamos combinando el mismo factor aplicamos la lógica especial
+                if same_factor:
+                    # CASO ESPECIAL 1: Masa Critica vs Masa Critica (0,0)
+                    if i == 0 and j == 0:
+                        cell_widget = CoefficientCellWidget("Coef.\nCrecimiento")
+                    
+                    # CASO ESPECIAL 2: Calidad vs Calidad (2,2)
+                    elif i == 2 and j == 2:
+                        cell_widget = CoefficientCellWidget("Coef.\nMantenimiento")
                 
-                # CASO NORMAL: Resto de celdas
-                else:
+                # En todos los demás casos (o si same_factor es False), celda normal
+                if cell_widget is None:
                     cell_widget = MatrixCellWidget(self.matriz_factors)
                 
                 self.matriz_widgets[(i, j)] = cell_widget
-                matriz_layout.addWidget(cell_widget, i + 1, j + 1)
-        
-        for k in range(5):
-            matriz_layout.setColumnStretch(k + 1, 1)
-            matriz_layout.setRowStretch(k + 1, 1)
-        matriz_layout.setColumnStretch(0, 0)
-        matriz_layout.setRowStretch(0, 0)
-        
-        content_layout.addWidget(self.matriz_container)
+                self.matriz_layout.addWidget(cell_widget, i + 1, j + 1)
 
 
     def _crear_menu(self):
@@ -555,9 +580,25 @@ class RulesFrameWindow(QMainWindow):
 #////////////////////////////////////////////////   NAVEGACIÓN DE COMBINACIONES Y MATRIZ   ///////////////////////////////////////////////////////////
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     def _on_combo_changed(self):
+        # 1. Guardar el estado actual (del grid que se ve ahora)
         self._save_current_grid_to_memory()
+        
+        # 2. Obtener la nueva selección
         self.current_f1_text = self.combo_f1.currentText()
         self.current_f2_text = self.combo_f2.currentText()
+        
+        # 3. VERIFICAR SI HAY QUE RECONSTRUIR EL GRID
+        new_is_same = (self.current_f1_text == self.current_f2_text)
+        
+        # Detectamos qué tipo de celda hay actualmente en (0,0)
+        widget_00 = self.matriz_widgets.get((0,0))
+        current_is_coefficient = isinstance(widget_00, CoefficientCellWidget)
+        
+        # Si la lógica de "mismo factor" no coincide con el widget actual, reconstruimos
+        if new_is_same != current_is_coefficient:
+            self._populate_matrix(new_is_same)
+
+        # 4. Cargar los datos para la nueva combinación
         self._load_current_grid_from_memory()
         
     def _navegar_prev(self):
@@ -769,7 +810,11 @@ class RulesFrameWindow(QMainWindow):
                     self.current_f1_text = self.combo_f1.currentText()
                     self.current_f2_text = self.combo_f2.currentText()
                     
-                    # 3. IMPORTANTE: Llamamos DIRECTAMENTE a cargar (saltándonos el guardar)
+                    # 3. Forzamos la lógica de reconstrucción si es necesario
+                    is_same = (self.current_f1_text == self.current_f2_text)
+                    self._populate_matrix(is_same)
+
+                    # 4. IMPORTANTE: Llamamos DIRECTAMENTE a cargar (saltándonos el guardar)
                     self._load_current_grid_from_memory()
 
             finally:

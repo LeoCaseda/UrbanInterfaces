@@ -143,11 +143,20 @@ class Main_Frame(QWidget):
         lyt_controls.addWidget(lbl_archivo)
         lyt_controls.addWidget(cmb_archivo)
         lyt_controls.addSpacing(10)
-
+        
+        
         lbl_factor = QLabel("Seleccione un factor\npara ver sus interfaces")
         lbl_factor.setObjectName("Title") 
         cmb_factor = QComboBox()
-        cmb_factor.addItems(["Seleccione un factor", "MC", "DI", "OR", "EN", "CA", "ESoc"])
+        # --- CARGA DINÁMICA DE FACTORES ---
+        loaded_factors = self._load_factors_from_json()
+        cmb_factor.addItem("Seleccione un factor") # Opción por defecto
+        if loaded_factors:
+            cmb_factor.addItems(loaded_factors)
+        else:
+            # Fallback por si falla la carga del archivo
+            cmb_factor.addItems(["MC", "DI", "OR", "EN", "CA", "ESoc"])
+            
         lyt_controls.addWidget(lbl_factor)
         lyt_controls.addWidget(cmb_factor)
         lyt_controls.addSpacing(10)
@@ -395,6 +404,46 @@ class Main_Frame(QWidget):
         except RuntimeError:
             self.timer.stop() 
   
+  
+    def _load_factors_from_json(self):
+        """Intenta cargar los factores desde data/factores.json de forma robusta."""
+        try:
+            # Opción 1: Intentar usar tu gestor de datos existente (si tienes core.data_manager)
+            try:
+                from core.data_manager import load_factores
+                factores = load_factores()
+                if factores: return factores
+            except ImportError:
+                pass
+
+            # Opción 2: Buscar el archivo manualmente
+            # Buscamos subir un nivel (..) asumiendo que main_frame está en una subcarpeta (ej: UI/)
+            base_dir = os.path.dirname(os.path.abspath(__file__)) 
+            
+            # Posibles rutas donde podría estar la carpeta 'data'
+            paths_to_check = [
+                os.path.join(base_dir, "..", "data", "factores.json"), # Si main_frame está en UI/
+                os.path.join(base_dir, "data", "factores.json"),       # Si main_frame está en raiz
+            ]
+
+            for path in paths_to_check:
+                path = os.path.abspath(path) # Normalizar ruta
+                if os.path.exists(path):
+                    with open(path, 'r', encoding='utf-8') as f:
+                        data = json.load(f)
+                        # El JSON podría ser una lista directa o un diccionario {"factores": [...]}
+                        if isinstance(data, list):
+                            return data
+                        elif isinstance(data, dict):
+                            return data.get("factores", [])
+            
+            print("Aviso: No se encontró data/factores.json")
+            return []
+
+        except Exception as e:
+            print(f"Error leyendo factores: {e}")
+            return []
+        
     def closeEvent(self, event):
         """Limpia recursos ANTES de cerrar."""
         if hasattr(self, 'timer') and self.timer.isActive():
@@ -510,6 +559,10 @@ class Main_Frame(QWidget):
             QWidget#MainFrame {
                 background: #0f172a;
             }
+            
+
+            QMessageBox { background-color: #0f172a; }
+            QLabel { color: #e2e8f0; }
             
             QFrame#SidePanel {
                 background: #0b1220;
