@@ -669,25 +669,49 @@ class DrawingView(QGraphicsView):
         """
         Devuelve un diccionario con TODOS los datos del proyecto actual.
         No guarda en disco, solo retorna la estructura de datos.
+        Ahora también guarda el QPen por-handle (penToNext).
         """
         items_data = []
-        
-        # Guardamos solo tus figuras personalizadas
-        # Asegúrate de importar EditablePathItem si es necesario para isinstance
+
         for item in self.shapes:
-            if hasattr(item, 'to_dict'):
-                items_data.append(item.to_dict())
-        
+            if not hasattr(item, "to_dict"):
+                continue
+
+            d = item.to_dict()
+
+            # --- NUEVO: guardar pen por handle (penToNext) ---
+            try:
+                if hasattr(item, "handles"):
+                    handle_pens = []
+                    for h in item.handles():
+                        if hasattr(h, "penToNext"):
+                            p = h.penToNext()
+                            handle_pens.append({
+                                "color": p.color().name(),
+                                "width": float(p.widthF()),
+                                # Si luego quisieras, también podrías guardar estilo/cap/join
+                                # "style": int(p.style()),
+                                # "cap": int(p.capStyle()),
+                                # "join": int(p.joinStyle()),
+                            })
+                    if handle_pens:
+                        d["handle_pens"] = handle_pens
+            except Exception as e:
+                print(f"[save] No se pudo serializar handle_pens: {e}")
+
+            items_data.append(d)
+
         return {
-            "version": "1.0",
-            "canvas_width": self.scene.width(), # Opcional
-            "canvas_height": self.scene.height(), # Opcional
+            "version": "1.1",
+            "canvas_width": self.scene.width(),
+            "canvas_height": self.scene.height(),
             "items": items_data
         }
 
     def load_scene_from_data(self, project_data):
         """
         Recibe un diccionario y reconstruye la escena.
+        Ahora también restaura el QPen por-handle (penToNext).
         """
 
         # 1. Limpiar todo
@@ -700,49 +724,80 @@ class DrawingView(QGraphicsView):
         try:
             import os
             if bg_path and os.path.exists(bg_path):
-                # Usamos el helper existente
                 self.load_background_image_from_path(bg_path)
         except Exception as e:
             print(f"No se pudo cargar la imagen de fondo: {e}")
+
+        # Necesitamos la clase para recrear los objetos
+        from core.editable_path_item_2 import EditablePathItem
 
         items_list = project_data.get("items", [])
 
         for item_dict in items_list:
             points = item_dict.get("points", [])
-            if not points: continue
+            if not points:
+                continue
 
             # A. Preparar datos básicos
             first_pt = QPointF(points[0][0], points[0][1])
-            color = QColor(item_dict.get("pen_color", "#000000"))
-            width = item_dict.get("pen_width", 2.0)
-            pen = QPen(color, width)
+            base_color = QColor(item_dict.get("pen_color", "#000000"))
+            base_width = float(item_dict.get("pen_width", 2.0))
+            base_pen = QPen(base_color, base_width)
             shape_type = item_dict.get("shape_type", "Freehand")
 
             # B. Instanciar
-            new_item = EditablePathItem(pen, first_pt, shape_type)
+            new_item = EditablePathItem(base_pen, first_pt, shape_type)
 
             # C. Reconstruir geometría
             qpoints = [QPointF(p[0], p[1]) for p in points]
-            new_item.rebuild_from_points(qpoints, pen)
+            new_item.rebuild_from_points(qpoints, base_pen)
 
-            # D. Cerrar y Propiedades
+            # D. Cerrar (si corresponde)
             if item_dict.get("closed", False):
-                new_item.close(pen)
-            
-            # ¡IMPORTANTE! Cargar los datos del formulario (Masa critica, etc)
+                # OJO: close() setea el pen del último tramo con el pen que le pases,
+                # pero luego vamos a restaurar handle_pens, así que no importa si pisa.
+                new_item.close(base_pen)
+
+            # E. Restaurar propiedades (Masa crítica, etc)
             props = item_dict.get("properties", {})
             new_item.set_properties(props)
 
-            # E. Agregar a escena
+            # --- NUEVO: restaurar pen por handle (penToNext) ---
+            handle_pens = item_dict.get("handle_pens", None)
+            if handle_pens and hasattr(new_item, "handles"):
+                try:
+                    hs = new_item.handles()
+                    n = min(len(hs), len(handle_pens))
+
+                    for i in range(n):
+                        hp = handle_pens[i] or {}
+                        c = QColor(hp.get("color", base_pen.color().name()))
+                        w = float(hp.get("width", base_pen.widthF()))
+                        p = QPen(c, w)
+
+                        # Si quisieras, podrías restaurar también style/cap/join:
+                        # if "style" in hp: p.setStyle(Qt.PenStyle(int(hp["style"])))
+                        # if "cap" in hp: p.setCapStyle(Qt.PenCapStyle(int(hp["cap"])))
+                        # if "join" in hp: p.setJoinStyle(Qt.PenJoinStyle(int(hp["join"])))
+
+                        hs[i].setPenToNext(p)
+
+                    # También actualizamos el default para consistencia (opcional)
+                    # new_item._default_pen = QPen(base_pen)  # si querés mantener tu base
+                except Exception as e:
+                    print(f"[load] No se pudo restaurar handle_pens: {e}")
+
+            # F. Agregar a escena
             self.scene.addItem(new_item)
             self.shapes.append(new_item)
-            
-            # Restaurar posición Z si la guardaste
+
+            # Restaurar Z si la guardaste
             if "z_value" in item_dict:
                 new_item.setZValue(item_dict["z_value"])
 
         # 2. Recalcular intersecciones visuales
         self.show_intersections()
+
         
     def filter_by_component(self, component_name):
         """
