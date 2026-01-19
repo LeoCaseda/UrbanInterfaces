@@ -483,7 +483,6 @@ class EditablePathItem(QGraphicsObject):
     def set_id(self, new_id: int):
         self._id = int(new_id)
 
-
     def handles(self):
         return list(self._handles)
 

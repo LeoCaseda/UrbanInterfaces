@@ -492,7 +492,9 @@ class DrawingView(QGraphicsView):
             
         elif event.button() == Qt.LeftButton and self.draw_mode == "Polyline":
             if self.editable_item is None:
-                self.editable_item = EditablePathItem(self.pen, scene_pos, "Polyline")
+                # Polyline (cuando editable_item es None)
+                new_id = self._allocate_shape_id()
+                self.editable_item = EditablePathItem(self.pen, scene_pos, "Polyline", shape_id=new_id)
                 self.scene.addItem(self.editable_item)
                 self.setFocus()
             else:
@@ -500,7 +502,9 @@ class DrawingView(QGraphicsView):
             return
             
         elif event.button() == Qt.LeftButton and self.draw_mode == "Freehand" and self.editable_item is None:
-            self.editable_item = EditablePathItem(self.pen, scene_pos, "Freehand")
+            # Freehand (cuando editable_item es None)
+            new_id = self._allocate_shape_id()
+            self.editable_item = EditablePathItem(self.pen, scene_pos, "Freehand", shape_id=new_id)
             self.editable_item.set_simplify_params(
                 min_step=getattr(self, "freehand_min_step_default", 2.0),
                 rdp_eps=getattr(self, "freehand_rdp_eps_default", 3.0),
