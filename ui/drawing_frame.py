@@ -53,7 +53,8 @@ class Drawing_Frame(QMainWindow):
         self.setObjectName("DrawingFrame")
          
         self.rules = rules or {}
-        self.view = DrawingView()
+        
+        self.view = DrawingView(parent=self, enable_drawing=True)
         self.view.selectedShapeChanged.connect(self._on_selected_shape_changed)
         self.setCentralWidget(self.view)
         
