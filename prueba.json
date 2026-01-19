@@ -1,0 +1,128 @@
+{
+    "version": "1.0",
+    "canvas_width": 1302.827004219409,
+    "canvas_height": 776.2447257383965,
+    "items": [
+        {
+            "type": "EditablePathItem",
+            "shape_type": "Polyline",
+            "closed": true,
+            "points": [
+                [
+                    140.084388185654,
+                    18.565400843881854
+                ],
+                [
+                    769.6202531645569,
+                    212.65822784810123
+                ],
+                [
+                    776.3713080168776,
+                    570.464135021097
+                ],
+                [
+                    37.13080168776371,
+                    484.3881856540084
+                ]
+            ],
+            "properties": {
+                "tipo_factor": "Fisicos",
+                "componente": "1 - TRAZADO",
+                "nombre_factor": "da",
+                "diversidad": 0.0,
+                "masa_critica": 0.0,
+                "orden": 0.0,
+                "entrop\u00eda": 0.0,
+                "calidad": 0.0,
+                "coef_crecimiento": 0.0,
+                "coef_mantenimiento": 0.0,
+                "tipo_permeabilidad": "Cerrado",
+                "tipo_rol": "Gestor"
+            },
+            "pen_color": "#000000",
+            "pen_width": 2.0,
+            "z_value": 0.0
+        },
+        {
+            "type": "EditablePathItem",
+            "shape_type": "Polyline",
+            "closed": true,
+            "points": [
+                [
+                    219.40928270042193,
+                    691.9831223628692
+                ],
+                [
+                    909.7046413502109,
+                    354.4303797468354
+                ],
+                [
+                    1046.4135021097045,
+                    693.6708860759493
+                ],
+                [
+                    585.6540084388186,
+                    784.8101265822784
+                ]
+            ],
+            "properties": {
+                "tipo_factor": "Fisicos",
+                "componente": "1 - TRAZADO",
+                "nombre_factor": "csa",
+                "diversidad": 0.0,
+                "masa_critica": 0.0,
+                "orden": 0.0,
+                "entrop\u00eda": 0.0,
+                "calidad": 0.0,
+                "coef_crecimiento": 0.0,
+                "coef_mantenimiento": 0.0,
+                "tipo_permeabilidad": "Cerrado",
+                "tipo_rol": "Gestor"
+            },
+            "pen_color": "#000000",
+            "pen_width": 2.0,
+            "z_value": 0.0
+        },
+        {
+            "type": "EditablePathItem",
+            "shape_type": "Polyline",
+            "closed": true,
+            "points": [
+                [
+                    -114.76793248945147,
+                    74.26160337552741
+                ],
+                [
+                    403.3755274261603,
+                    781.4345991561181
+                ],
+                [
+                    -33.755274261603375,
+                    735.8649789029535
+                ],
+                [
+                    -246.4135021097046,
+                    388.1856540084388
+                ]
+            ],
+            "properties": {
+                "tipo_factor": "Fisicos",
+                "componente": "2 - PARCELARIO",
+                "nombre_factor": "csa",
+                "diversidad": 0.0,
+                "masa_critica": 0.0,
+                "orden": 0.0,
+                "entrop\u00eda": 0.0,
+                "calidad": 0.0,
+                "coef_crecimiento": 0.0,
+                "coef_mantenimiento": 0.0,
+                "tipo_permeabilidad": "Cerrado",
+                "tipo_rol": "Gestor"
+            },
+            "pen_color": "#000000",
+            "pen_width": 2.0,
+            "z_value": 0.0
+        }
+    ],
+    "background_image": "C:/Users/leoca/OneDrive/Escritorio/Proyecto de Investigacion/nuevaversion-proyecto/mapa.jpg"
+}

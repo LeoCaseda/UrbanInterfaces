@@ -567,7 +567,7 @@ class RulesFrameWindow(QMainWindow):
                 self._show_styled_info("Duplicado", "Ya existe.", icon=QMessageBox.Warning)
                 return
             new_num = len(self.factores) + 1
-            new_factor_string = f"  {new_num} - {factor_limpio}"
+            new_factor_string = f"{new_num} - {factor_limpio}"
             self.factores.append(new_factor_string)
             self.combo_f1.addItem(new_factor_string)
             self.combo_f2.addItem(new_factor_string)
