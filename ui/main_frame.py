@@ -557,6 +557,7 @@ class Main_Frame(QWidget):
         """Llamado cuando el usuario cambia el valor del combo de factores."""
         if hasattr(self, 'view') and self.view:
             self.view.filter_by_component(text)
+            self.view.show_intersections()
 
     def _apply_styles(self):
         self.setStyleSheet("""

@@ -152,32 +152,3 @@ class MainView(QGraphicsView):
         else:
             super().wheelEvent(event)
             
-    def filter_by_component(self, component_name):
-        """
-        Muestra solo las figuras cuyo 'componente' coincida con el nombre dado.
-        Si el nombre es el valor por defecto, muestra todo.
-        """
-        # Valor que usas por defecto en el ComboBox
-        DEFAULT_OPTION = "Seleccione un factor" 
-
-        for item in self.shapes:
-            # 1. Por defecto visible
-            should_show = True
-            
-            # 2. Si hay un filtro específico seleccionado...
-            if component_name and component_name != DEFAULT_OPTION:
-                # Obtenemos las propiedades del item
-                props = {}
-                if hasattr(item, 'get_properties'):
-                    props = item.get_properties()
-                
-                # Obtenemos el componente guardado en la figura (ej: "1 - TRAZADO")
-                item_component = props.get("componente", "")
-                
-                # 3. Comparamos. Si no coinciden, ocultamos.
-                # Usamos str() para asegurar comparación de texto
-                if str(item_component) != str(component_name):
-                    should_show = False
-            
-            # 4. Aplicar visibilidad
-            item.setVisible(should_show)

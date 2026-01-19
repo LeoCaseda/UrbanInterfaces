@@ -6,6 +6,7 @@ from PyQt5.QtGui import QPixmap, QPen, QColor, QPainter, QPainterPath, QBrush, Q
 from PyQt5.QtCore import Qt, QLineF, QPointF, QRectF, pyqtSignal, QPoint, QTimer
 from .editable_path_item_2 import EditablePathItem, HandleItem
 from ui.load_frame import FactorDialog
+
 import math
 
 from PyQt5.QtWidgets import QUndoCommand 
@@ -84,8 +85,7 @@ class DrawingView(QGraphicsView):
     
     def _delayed_show_intersections(self):
         """
-        Calcula y muestra las intersecciones visuales entre figuras.
-        VERSIÓN CORREGIDA Y OPTIMIZADA
+        Calcula y muestra las intersecciones visuales entre figuras VISIBLES.
         """
         # 1. Limpieza de intersecciones previas
         for item in self._intersection_visuals:
@@ -93,20 +93,18 @@ class DrawingView(QGraphicsView):
                 if item.scene() == self.scene:
                     self.scene.removeItem(item)
             except RuntimeError:
-                pass  # El objeto ya fue destruido
+                pass 
         self._intersection_visuals.clear()
 
-        # 2. Filtrar figuras válidas
+        # 2. Filtrar figuras válidas Y VISIBLES
         valid_shapes = []
         for s in self.shapes:
             if s is None:
                 continue
             try:
-                # Verificar que el item existe y está en la escena
-                if s.scene() == self.scene and isinstance(s, EditablePathItem):
+                if s.scene() == self.scene and isinstance(s, EditablePathItem) and s.isVisible():
                     valid_shapes.append(s)
             except RuntimeError:
-                # El objeto C++ fue destruido
                 continue
         
         if len(valid_shapes) < 2:
@@ -524,7 +522,7 @@ class DrawingView(QGraphicsView):
                     if self.undo_stack is not None:
                         try:
                             from core.commands import AddItemCommand
-                            cmd = AddItemCommand(self.scene, self.editable_item, self.shapes, "Forma libre")
+                            cmd = AddItemCommand(self, self.scene, self.editable_item, self.shapes, "Forma libre")
                             self.undo_stack.push(cmd)
                         except ImportError:
                             self.shapes.append(self.editable_item)
@@ -562,7 +560,7 @@ class DrawingView(QGraphicsView):
                     return
 
                 if hasattr(self, 'undo_stack') and self.undo_stack is not None:
-                    cmd = DeleteItemCommand(self.scene, self._selected_shape, self.shapes)
+                    cmd = DeleteItemCommand(self, self.scene, self._selected_shape, self.shapes)
                     self.undo_stack.push(cmd)
                 else:
                     try:
@@ -595,7 +593,7 @@ class DrawingView(QGraphicsView):
 
                 if dlg.exec_():
                     if hasattr(self, 'undo_stack') and self.undo_stack is not None:
-                        cmd = AddItemCommand(self.scene, self.editable_item, self.shapes, "Crear Forma")
+                        cmd = AddItemCommand(self, self.scene, self.editable_item, self.shapes, "Crear Forma")
                         self.undo_stack.push(cmd)
                     else:
                         self.shapes.append(self.editable_item)
@@ -746,4 +744,32 @@ class DrawingView(QGraphicsView):
         # 2. Recalcular intersecciones visuales
         self.show_intersections()
         
-        
+    def filter_by_component(self, component_name):
+        """
+        Muestra solo las figuras cuyo 'componente' coincida con el nombre dado.
+        Si el nombre es el valor por defecto, muestra todo.
+        """
+        # Valor que usas por defecto en el ComboBox
+        DEFAULT_OPTION = "Seleccione un factor" 
+
+        for item in self.shapes:
+            # 1. Por defecto visible
+            should_show = True
+            
+            # 2. Si hay un filtro específico seleccionado...
+            if component_name and component_name != DEFAULT_OPTION:
+                # Obtenemos las propiedades del item
+                props = {}
+                if hasattr(item, 'get_properties'):
+                    props = item.get_properties()
+                
+                # Obtenemos el componente guardado en la figura (ej: "1 - TRAZADO")
+                item_component = props.get("componente", "")
+                
+                # 3. Comparamos. Si no coinciden, ocultamos.
+                # Usamos str() para asegurar comparación de texto
+                if str(item_component) != str(component_name):
+                    should_show = False
+            
+            # 4. Aplicar visibilidad
+            item.setVisible(should_show)   
