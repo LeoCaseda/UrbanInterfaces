@@ -1,13 +1,11 @@
 from PyQt5.QtWidgets import (
-    QGraphicsView, QGraphicsScene, QGraphicsPixmapItem, QGraphicsPolygonItem, 
-    QFileDialog, QGraphicsLineItem, QGraphicsPathItem, QAbstractScrollArea
+    QGraphicsView, QGraphicsScene, QGraphicsPixmapItem,
+    QFileDialog, QGraphicsPathItem
 )
 from PyQt5.QtGui import QPixmap, QPen, QColor, QPainter, QPainterPath, QBrush, QPolygonF
-from PyQt5.QtCore import Qt, QLineF, QPointF, QRectF, pyqtSignal, QPoint, QTimer
+from PyQt5.QtCore import Qt, QPointF, pyqtSignal, QTimer
 from .editable_path_item_2 import EditablePathItem, HandleItem
 from ui.load_frame import FactorDialog
-
-import math
 
 from PyQt5.QtWidgets import QUndoCommand 
 try:
@@ -15,6 +13,12 @@ try:
 except ImportError:
     AddItemCommand = None
     DeleteItemCommand = None
+
+#Import Intersecciones
+from itertools import combinations
+from shapely.geometry import Polygon, MultiPolygon, GeometryCollection
+from shapely.ops import unary_union
+
 
 class DrawingView(QGraphicsView):
     
@@ -76,7 +80,112 @@ class DrawingView(QGraphicsView):
     # =================================================================
     # INTERSECCIONES MEJORADAS
     # =================================================================
-    
+    def _editable_item_to_shapely(self, item: EditablePathItem):
+        """
+        Convierte un EditablePathItem a geometría Shapely en coordenadas de ESCENA.
+        Retorna Polygon/MultiPolygon o None si no se puede.
+        """
+        try:
+            path = item.path()
+            path_scene = item.mapToScene(path)
+            poly_qt = path_scene.toFillPolygon()
+            if poly_qt.size() < 3:
+                return None
+
+            coords = [(p.x(), p.y()) for p in poly_qt]
+            # Asegurar cierre
+            if coords[0] != coords[-1]:
+                coords.append(coords[0])
+
+            geom = Polygon(coords)
+
+            # Reparar geometrías inválidas (auto-intersecciones, etc.)
+            if not geom.is_valid:
+                geom = geom.buffer(0)
+
+            if geom.is_empty:
+                return None
+
+            # Si buffer(0) devolvió MultiPolygon o GeometryCollection, normalizamos
+            if isinstance(geom, GeometryCollection):
+                polys = [g for g in geom.geoms if isinstance(g, (Polygon, MultiPolygon)) and not g.is_empty]
+                if not polys:
+                    return None
+                geom = unary_union(polys)
+
+            return geom
+
+        except Exception as e:
+            print(f"Error _editable_item_to_shapely: {e}")
+            return None
+
+
+    def _shapely_polygon_to_qpath(self, poly: Polygon) -> QPainterPath:
+        """
+        Convierte un shapely Polygon a QPainterPath (incluye agujeros).
+        """
+        path = QPainterPath()
+        path.setFillRule(Qt.OddEvenFill)
+
+        # Exterior
+        ext = list(poly.exterior.coords)
+        qpoly = QPolygonF([QPointF(x, y) for (x, y) in ext])
+        path.addPolygon(qpoly)
+
+        # Holes (interiors)
+        for ring in poly.interiors:
+            coords = list(ring.coords)
+            qring = QPolygonF([QPointF(x, y) for (x, y) in coords])
+            path.addPolygon(qring)
+
+        return path
+
+
+    def _shapely_geom_to_qpath(self, geom) -> QPainterPath:
+        """
+        Convierte Polygon/MultiPolygon/GeometryCollection a QPainterPath.
+        """
+        out = QPainterPath()
+        out.setFillRule(Qt.OddEvenFill)
+
+        if geom is None or geom.is_empty:
+            return out
+
+        if isinstance(geom, Polygon):
+            out.addPath(self._shapely_polygon_to_qpath(geom))
+            return out
+
+        if isinstance(geom, MultiPolygon):
+            for p in geom.geoms:
+                if not p.is_empty:
+                    out.addPath(self._shapely_polygon_to_qpath(p))
+            return out
+
+        if isinstance(geom, GeometryCollection):
+            for g in geom.geoms:
+                if isinstance(g, (Polygon, MultiPolygon)) and not g.is_empty:
+                    out.addPath(self._shapely_geom_to_qpath(g))
+            return out
+
+        return out
+
+
+    def _avg_numeric_props(self, items):
+        """
+        Promedia props numéricas (int/float) de get_properties() en una sola dict.
+        """
+        acc = {}
+        count = {}
+
+        for it in items:
+            props = it.get_properties() if hasattr(it, "get_properties") else {}
+            for k, v in (props or {}).items():
+                if isinstance(v, (int, float)):
+                    acc[k] = acc.get(k, 0.0) + float(v)
+                    count[k] = count.get(k, 0) + 1
+
+        return {k: (acc[k] / count[k]) for k in acc if count.get(k, 0) > 0}
+
     def show_intersections(self):
         """
         Programa el cálculo de intersecciones con un pequeño retraso
@@ -87,10 +196,12 @@ class DrawingView(QGraphicsView):
     
     def _delayed_show_intersections(self):
         """
-        Calcula y muestra las intersecciones visuales entre figuras VISIBLES.
-        Además, cada intersección guarda metadata con los IDs de las figuras que la forman.
+        Calcula y muestra intersecciones visuales entre figuras VISIBLES.
+        Versión MULTI: calcula intersecciones para combinaciones 2..K usando Shapely.
         """
-        # 1. Limpieza de intersecciones previas
+        print("===================================================================")
+        print(len(self._intersection_visuals))
+        # 1) Limpiar intersecciones previas
         for item in self._intersection_visuals:
             try:
                 if item.scene() == self.scene:
@@ -99,112 +210,138 @@ class DrawingView(QGraphicsView):
                 pass
         self._intersection_visuals.clear()
 
-        # (Opcional) lista de metadata, por si la querés consultar sin ir a los items
         if not hasattr(self, "_intersections_data"):
             self._intersections_data = []
         else:
             self._intersections_data.clear()
 
-        # 2. Filtrar figuras válidas Y VISIBLES
-        valid_shapes = []
+        # 2) Filtrar figuras válidas y visibles
+        valid_items = []
         for s in self.shapes:
             if s is None:
                 continue
             try:
                 if s.scene() == self.scene and isinstance(s, EditablePathItem) and s.isVisible():
-                    valid_shapes.append(s)
+                    valid_items.append(s)
             except RuntimeError:
                 continue
 
-        if len(valid_shapes) < 2:
+        n = len(valid_items)
+        if n < 2:
             return
 
-        # 3. Configuración visual (ROJO BRILLANTE Y VISIBLE)  <-- intacto
-        brush = QBrush(QColor(255, 0, 0, 180), Qt.SolidPattern)  # Más opaco
-        pen = QPen(QColor(255, 100, 100), 2)  # Borde visible
+        # 3) Visual config
+        brush = QBrush(QColor(255, 0, 0, 180), Qt.SolidPattern)
+        pen = QPen(QColor(255, 100, 100), 2)
         pen.setStyle(Qt.SolidLine)
 
-        # 4. Comparar todas las figuras entre sí
-        for i in range(len(valid_shapes)):
-            for j in range(i + 1, len(valid_shapes)):
-                item_A = valid_shapes[i]
-                item_B = valid_shapes[j]
+        # 4) Parámetros de performance (AJUSTABLES)
+        #    OJO: combinatoria 2..N explota rápido. Por defecto limitamos a 4.
+        MAX_ORDER = min(4, n)         # <- si querés N completo: MAX_ORDER = n (pero puede congelar)
+        MIN_AREA = 4.0                # <- filtra "miguitas" (área en coords de escena)
+        MIN_BOUNDS = 1.0              # <- filtro extra por boundingRect
 
-                try:
-                    # Obtener la intersección
-                    intersection_path = self._calculate_intersection(item_A, item_B)
+        # 5) Pre-convertir a Shapely + bounds para pruning
+        geoms = []
+        ids = []
+        props_list = []
 
-                    if intersection_path and not intersection_path.isEmpty():
-                        # Verificar que la intersección es significativa
-                        bounds = intersection_path.boundingRect()
-                        if bounds.width() > 1.0 and bounds.height() > 1.0:
-                            # Crear el item visual
-                            visual_item = QGraphicsPathItem(intersection_path)
+        for it in valid_items:
+            g = self._editable_item_to_shapely(it)
+            if g is None or g.is_empty:
+                geoms.append(None)
+            else:
+                geoms.append(g)
+            ids.append(it.get_id() if hasattr(it, "get_id") else None)
+            props_list.append(it.get_properties() if hasattr(it, "get_properties") else {})
 
-                            # --- estilo BASE (como ya lo tenías, rojo semi transparente)
-                            base_brush = QBrush(QColor(255, 0, 0, 180), Qt.SolidPattern)
+        # bounds (minx, miny, maxx, maxy) o None
+        bounds = [g.bounds if (g is not None and not g.is_empty) else None for g in geoms]
 
-                            base_pen = QPen(QColor(255, 0, 0, 220))
-                            base_pen.setWidthF(2.0)
-                            base_pen.setJoinStyle(Qt.RoundJoin)
-                            base_pen.setCapStyle(Qt.RoundCap)
+        def bounds_intersect(b1, b2):
+            if b1 is None or b2 is None:
+                return False
+            return not (b1[2] < b2[0] or b2[2] < b1[0] or b1[3] < b2[1] or b2[3] < b1[1])
 
-                            visual_item.setBrush(base_brush)
-                            visual_item.setPen(base_pen)
-
-                            # --- estilo HIGHLIGHT (más estético y claro)
-                            # borde blanco "neón" y un poco más grueso
-                            hl_pen = QPen(QColor(255, 255, 255, 245))
-                            hl_pen.setWidthF(base_pen.widthF() + 2.5)
-                            hl_pen.setJoinStyle(Qt.RoundJoin)
-                            hl_pen.setCapStyle(Qt.RoundCap)
-
-                            # relleno rojo más intenso para diferenciar
-                            hl_brush = QBrush(QColor(255, 40, 40, 220), Qt.SolidPattern)
-
-                            # Guardamos estilos en el item (así no dependemos de variables globales)
-                            visual_item.setData(1, base_pen)
-                            visual_item.setData(2, base_brush)
-                            visual_item.setData(3, hl_pen)
-                            visual_item.setData(4, hl_brush)
-
-                            # ✅ Seleccionable SOLO en Select (y clickeable solo ahí)
-                            pickable = (self.draw_mode == "Select")
-                            visual_item.setFlag(QGraphicsPathItem.ItemIsSelectable, False) #Si no funciona probar poniendo pickable
-                            visual_item.setFlag(QGraphicsPathItem.ItemIsFocusable, False)
-                            visual_item.setAcceptedMouseButtons(Qt.LeftButton if pickable else Qt.NoButton)
-
-                            # zValue: abajo de handles, arriba de las figuras (ajustá si tus handles usan otro)
-                            visual_item.setZValue(6 if pickable else 9999)
-
-                            # ✅ --- NUEVO: guardar IDs de las figuras que forman la intersección ---
-                            id_A = item_A.get_id() if hasattr(item_A, "get_id") else None
-                            id_B = item_B.get_id() if hasattr(item_B, "get_id") else None
-
-                            meta = {
-                                "a_id": id_A,
-                                "b_id": id_B,
-                                # opcional: por si después querés lógica/diagnóstico
-                                "a_props": item_A.get_properties() if hasattr(item_A, "get_properties") else {},
-                                "b_props": item_B.get_properties() if hasattr(item_B, "get_properties") else {},
-                            }
-
-                            # Guardar metadata dentro del item visual (clave 0)
-                            visual_item.setData(0, meta)
-
-                            # Tooltip opcional (para debug)
-                            visual_item.setToolTip(f"Intersección: {id_A} x {id_B}")
-
-                            self.scene.addItem(visual_item)
-                            self._intersection_visuals.append(visual_item)
-
-                            # (Opcional) guardar también en lista
-                            self._intersections_data.append(meta)
-
-                except Exception as e:
-                    print(f"Error calculando intersección: {e}")
+        # 6) Combinatoria 2..MAX_ORDER
+        for k in range(2, MAX_ORDER + 1):
+            for comb in combinations(range(n), k):
+                # quick pruning por bounds: si alguna pareja dentro del combo no se solapa, es MUY probable que la intersección común sea vacía
+                # (esto es un pruning conservador pero útil)
+                ok = True
+                for a_i in range(len(comb)):
+                    for b_i in range(a_i + 1, len(comb)):
+                        if not bounds_intersect(bounds[comb[a_i]], bounds[comb[b_i]]):
+                            ok = False
+                            break
+                    if not ok:
+                        break
+                if not ok:
                     continue
 
+                # intersección acumulada
+                inter = geoms[comb[0]]
+                if inter is None:
+                    continue
+
+                empty = False
+                for idx in comb[1:]:
+                    g = geoms[idx]
+                    if g is None:
+                        empty = True
+                        break
+                    inter = inter.intersection(g)
+                    if inter.is_empty:
+                        empty = True
+                        break
+                if empty or inter.is_empty:
+                    continue
+
+                # filtrar por área (solo polígonos)
+                # Si viene GeometryCollection/MultiPolygon, igual lo dejamos pasar pero lo filtramos por área total si existe.
+                try:
+                    if hasattr(inter, "area") and inter.area < MIN_AREA:
+                        continue
+                except Exception:
+                    pass
+
+                # convertir a QPainterPath
+                qpath = self._shapely_geom_to_qpath(inter)
+                if qpath.isEmpty():
+                    continue
+
+                brect = qpath.boundingRect()
+                if brect.width() <= MIN_BOUNDS or brect.height() <= MIN_BOUNDS:
+                    continue
+
+                # crear item visual
+                visual_item = QGraphicsPathItem(qpath)
+                visual_item.setBrush(brush)
+                visual_item.setPen(pen)
+                visual_item.setZValue(9999)
+
+                # IMPORTANTÍSIMO: que no bloquee selección
+                visual_item.setFlag(QGraphicsPathItem.ItemIsSelectable, False)
+                visual_item.setFlag(QGraphicsPathItem.ItemIsFocusable, False)
+                visual_item.setAcceptedMouseButtons(Qt.NoButton)
+
+                # metadata
+                comb_ids = [ids[i] for i in comb]
+                comb_items = [valid_items[i] for i in comb]
+
+                meta = {
+                    "shape_ids": comb_ids,
+                    "order": k,
+                    "avg_props": self._avg_numeric_props(comb_items),
+                    "props": [props_list[i] for i in comb],
+                }
+
+                visual_item.setData(0, meta)
+                visual_item.setToolTip(f"Intersección {k}x: " + " x ".join(str(x) for x in comb_ids))
+
+                self.scene.addItem(visual_item)
+                self._intersection_visuals.append(visual_item)
+                self._intersections_data.append(meta)
 
     def _calculate_intersection(self, item_A: EditablePathItem, item_B: EditablePathItem) -> QPainterPath:
         """
