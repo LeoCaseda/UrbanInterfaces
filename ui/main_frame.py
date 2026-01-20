@@ -550,7 +550,7 @@ class Main_Frame(QWidget):
             return
             
         try:
-            self.view.load_background_image(path)
+            self.view.load_background_image_from_path(path)
         except Exception as e:
             QMessageBox.critical(self, "Error", f"No se pudo cargar la imagen:\n{e}")
             
