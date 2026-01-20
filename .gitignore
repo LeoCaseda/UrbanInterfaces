@@ -1,0 +1,6 @@
+# Byte-compiled / Optimized / DLL files
+__pycache__/
+*.pyc
+
+# Virtual Environments
+.venv/
