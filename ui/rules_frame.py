@@ -81,12 +81,10 @@ class ConditionRow(QWidget):
 
     def set_data(self, data):
         """Establece los valores en los combos (recibe texto o números convertidos)."""
-        # Si recibimos números (al cargar de memoria), convertimos a texto para la UI
         op1 = data.get("op1")
         target = data.get("target")
         op2 = data.get("op2")
 
-        # Conversión defensiva por si vienen ints o strings
         if isinstance(op1, int): op1 = OP_MAP_INV.get(op1, ">")
         if isinstance(target, int): target = MATRIZ_MAP_INV.get(target, "Masa Critica")
         if isinstance(op2, int): op2 = OP_MAP_INV.get(op2, ">")
@@ -97,7 +95,7 @@ class ConditionRow(QWidget):
 
 
 class MatrixCellWidget(QWidget):
-    """Celda contenedora de filas."""
+    """Celda contenedora de filas con selectores de Intensidad y Probabilidad."""
     def __init__(self, factor_list, parent=None):
         super().__init__(parent)
         self.factor_list = factor_list
@@ -106,6 +104,34 @@ class MatrixCellWidget(QWidget):
         main_layout = QVBoxLayout(self)
         main_layout.setContentsMargins(2, 2, 2, 2)
         main_layout.setSpacing(2)
+
+        # --- HEADER CON INTENSIDAD Y PROBABILIDAD ---
+        header_layout = QHBoxLayout()
+        header_layout.setSpacing(4)
+        
+        # Intensidad
+        lbl_int = QLabel("Int:")
+        lbl_int.setStyleSheet("font-size: 10px; color: #94a3b8;")
+        self.combo_int = QComboBox()
+        self.combo_int.addItems(["20%", "40%", "60%", "80%", "100%"])
+        self.combo_int.setCurrentText("100%")
+        self.combo_int.setStyleSheet("font-size: 10px; padding: 1px;")
+        
+        # Probabilidad
+        lbl_prob = QLabel("Prob:")
+        lbl_prob.setStyleSheet("font-size: 10px; color: #94a3b8;")
+        self.combo_prob = QComboBox()
+        self.combo_prob.addItems(["25%", "50%", "75%", "100%"])
+        self.combo_prob.setCurrentText("100%")
+        self.combo_prob.setStyleSheet("font-size: 10px; padding: 1px;")
+
+        header_layout.addWidget(lbl_int)
+        header_layout.addWidget(self.combo_int)
+        header_layout.addWidget(lbl_prob)
+        header_layout.addWidget(self.combo_prob)
+        
+        main_layout.addLayout(header_layout)
+        # --------------------------------------------
 
         self.scroll_area = QScrollArea()
         self.scroll_area.setWidgetResizable(True)
@@ -160,14 +186,33 @@ class MatrixCellWidget(QWidget):
             if item.widget():
                 item.widget().deleteLater()
 
-    def get_cell_data(self):
-        """Devuelve lista de condiciones en texto."""
+    def get_cell_rules(self):
+        """Devuelve solo la lista de condiciones (reglas)."""
         data = []
         for i in range(self.rows_layout.count() - 1):
             widget = self.rows_layout.itemAt(i).widget()
             if isinstance(widget, ConditionRow):
                 data.append(widget.get_data())
         return data
+    
+    def get_meta_values(self):
+        """Devuelve intensidad y probabilidad como floats."""
+        try:
+            int_val = float(self.combo_int.currentText().replace('%', '')) / 100.0
+        except: int_val = 1.0
+        
+        try:
+            prob_val = float(self.combo_prob.currentText().replace('%', '')) / 100.0
+        except: prob_val = 1.0
+        
+        return int_val, prob_val
+
+    def set_meta_values(self, int_val, prob_val):
+        """Setea los combos buscando el texto más cercano."""
+        i_str = f"{int(int_val*100)}%"
+        p_str = f"{int(prob_val*100)}%"
+        self.combo_int.setCurrentText(i_str)
+        self.combo_prob.setCurrentText(p_str)
 
     def setEnabled(self, enabled):
         super().setEnabled(enabled)
@@ -176,6 +221,23 @@ class MatrixCellWidget(QWidget):
         self.btn_del.setVisible(enabled)
         self.style().unpolish(self)
         self.style().polish(self)
+
+
+class AutoreforzanteCellWidget(QWidget):
+    """Celda bloqueada para propiedades autoreforzantes."""
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("MatrixCell")
+        layout = QVBoxLayout(self)
+        layout.setAlignment(Qt.AlignCenter)
+        
+        lbl = QLabel("PROPIEDAD\nAUTOREFORZANTE")
+        lbl.setAlignment(Qt.AlignCenter)
+        lbl.setWordWrap(True)
+        # Estilo grisáceo para indicar que es informativo
+        lbl.setStyleSheet("color: #64748b; font-weight: bold; font-size: 10px;")
+        
+        layout.addWidget(lbl)
 
 
 class FactorCardFrame(QFrame):
@@ -205,25 +267,22 @@ class CoefficientCellWidget(QWidget):
     """Celda especial para Coeficientes (Etiqueta + Input Numérico)."""
     def __init__(self, label_text, parent=None):
         super().__init__(parent)
-        self.setObjectName("MatrixCell") # Reusamos el estilo de la celda normal
+        self.setObjectName("MatrixCell") 
         
         layout = QVBoxLayout(self)
         layout.setAlignment(Qt.AlignCenter)
         layout.setSpacing(5)
         
-        # Etiqueta (Ej: Coef. Crecimiento)
         self.lbl_title = QLabel(label_text)
         self.lbl_title.setStyleSheet("color: #94a3b8; font-size: 12px; font-weight: bold;")
         self.lbl_title.setAlignment(Qt.AlignCenter)
         self.lbl_title.setWordWrap(True)
         
-        # Input numérico
         self.spin_value = QDoubleSpinBox()
         self.spin_value.setRange(0.0, 100.0)
         self.spin_value.setSingleStep(0.1)
-        self.spin_value.setValue(1.0) # Valor por defecto
+        self.spin_value.setValue(1.0) 
         self.spin_value.setAlignment(Qt.AlignCenter)
-        # Estilo específico para que resalte un poco
         self.spin_value.setStyleSheet("""
             QDoubleSpinBox { 
                 background: #0f172a; 
@@ -248,9 +307,7 @@ class CoefficientCellWidget(QWidget):
 
 class RulesFrameWindow(QMainWindow):
     closed = pyqtSignal()
-#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-#/////////////////////////////////////////////////   INICIALIZACIÓN Y CONFIGURACIÓN UI   /////////////////////////////////////////////////////////////
-#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Editor de Reglas y Combinaciones")
@@ -275,14 +332,7 @@ class RulesFrameWindow(QMainWindow):
             ]
 
         self.matriz_factors = ["Masa Critica", "Orden", "Calidad", "Entropía", "Diversidad"]
-        
-        # --- MEMORIA MAESTRA (Diccionario de DataFrames) ---
-        # Clave: "F1|F2" -> Valor: pd.DataFrame (5x5, indices 1-5, columnas 1-5)
         self.all_combinations_data = {} 
-        
-        self.current_f1_text = ""
-        self.current_f2_text = ""
-
         self.matriz_widgets = {} 
         self.factores_visibles = False
         self.factores_widgets = []
@@ -298,7 +348,7 @@ class RulesFrameWindow(QMainWindow):
         self.combo_f1.currentIndexChanged.connect(self._on_combo_changed)
         self.combo_f2.currentIndexChanged.connect(self._on_combo_changed)
         
-        # Cargar estado inicial (vacío)
+        # Cargar estado inicial
         self._load_current_grid_from_memory()
 
     def _init_ui(self):
@@ -388,7 +438,7 @@ class RulesFrameWindow(QMainWindow):
         self.matriz_container.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.matriz_container.setMinimumHeight(600) 
         
-        self.matriz_layout = QGridLayout(self.matriz_container) # CAMBIO: Guardamos el layout en self
+        self.matriz_layout = QGridLayout(self.matriz_container) 
         self.matriz_layout.setSpacing(5) 
         self.matriz_layout.setContentsMargins(10, 10, 10, 10) 
 
@@ -409,17 +459,14 @@ class RulesFrameWindow(QMainWindow):
         spacer_widget.setObjectName("MatrixCornerSpacer") 
         self.matriz_layout.addWidget(spacer_widget, 0, 0)
 
-        # Configuración de estiramiento
         for k in range(5):
             self.matriz_layout.setColumnStretch(k + 1, 1)
             self.matriz_layout.setRowStretch(k + 1, 1)
         self.matriz_layout.setColumnStretch(0, 0)
         self.matriz_layout.setRowStretch(0, 0)
         
-        # --- POBLAR MATRIZ INICIAL ---
         f1 = self.combo_f1.currentText()
         f2 = self.combo_f2.currentText()
-        # Aquí determinamos si son iguales para la construcción inicial
         self._populate_matrix(f1 == f2)
         
         content_layout.addWidget(self.matriz_container)
@@ -427,10 +474,8 @@ class RulesFrameWindow(QMainWindow):
     def _populate_matrix(self, same_factor):
         """
         Reconstruye la parte interna de la matriz (las 25 celdas).
-        Si same_factor es True, pone celdas especiales en (0,0) y (2,2).
-        Si False, pone celdas normales en todo.
+        Aplica lógica de Coeficientes y Autoreforzante si same_factor es True.
         """
-        # 1. Limpiar celdas anteriores (solo las del diccionario 5x5)
         for i in range(5):
             for j in range(5):
                 if (i, j) in self.matriz_widgets:
@@ -439,22 +484,32 @@ class RulesFrameWindow(QMainWindow):
                     w.deleteLater()
                     del self.matriz_widgets[(i, j)]
 
-        # 2. Rellenar
         for i in range(5):
             for j in range(5):
                 cell_widget = None
                 
-                # SOLO si estamos combinando el mismo factor aplicamos la lógica especial
                 if same_factor:
                     # CASO ESPECIAL 1: Masa Critica vs Masa Critica (0,0)
                     if i == 0 and j == 0:
                         cell_widget = CoefficientCellWidget("Coef.\nCrecimiento")
                     
-                    # CASO ESPECIAL 2: Calidad vs Calidad (2,2)
+                    # CASO ESPECIAL 2: Orden vs Orden (1,1) -> AUTOREFORZANTE
+                    elif i == 1 and j == 1:
+                        cell_widget = AutoreforzanteCellWidget()
+
+                    # CASO ESPECIAL 3: Calidad vs Calidad (2,2)
                     elif i == 2 and j == 2:
                         cell_widget = CoefficientCellWidget("Coef.\nMantenimiento")
+
+                    # CASO ESPECIAL 4: Entropía vs Entropía (3,3) -> AUTOREFORZANTE
+                    elif i == 3 and j == 3:
+                        cell_widget = AutoreforzanteCellWidget()
+
+                    # CASO ESPECIAL 5: Diversidad vs Diversidad (4,4) -> AUTOREFORZANTE
+                    elif i == 4 and j == 4:
+                        cell_widget = AutoreforzanteCellWidget()
                 
-                # En todos los demás casos (o si same_factor es False), celda normal
+                # Celdas normales
                 if cell_widget is None:
                     cell_widget = MatrixCellWidget(self.matriz_factors)
                 
@@ -476,7 +531,6 @@ class RulesFrameWindow(QMainWindow):
         guardar_como_action = QAction(QIcon(), "Guardar como...", self)
         guardar_como_action.triggered.connect(self._guardar_como)
         opciones_menu.addAction(guardar_como_action)
-    # --- PANDAS & MEMORIA EN NUMÉRICO ---
 
     def _set_icon(self):
         icon_path = os.path.join(PROJECT_ROOT, "logo_interfases.ico")
@@ -580,25 +634,21 @@ class RulesFrameWindow(QMainWindow):
 #////////////////////////////////////////////////   NAVEGACIÓN DE COMBINACIONES Y MATRIZ   ///////////////////////////////////////////////////////////
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     def _on_combo_changed(self):
-        # 1. Guardar el estado actual (del grid que se ve ahora)
         self._save_current_grid_to_memory()
         
-        # 2. Obtener la nueva selección
         self.current_f1_text = self.combo_f1.currentText()
         self.current_f2_text = self.combo_f2.currentText()
         
-        # 3. VERIFICAR SI HAY QUE RECONSTRUIR EL GRID
         new_is_same = (self.current_f1_text == self.current_f2_text)
         
-        # Detectamos qué tipo de celda hay actualmente en (0,0)
+        # Detectamos si necesitamos reconstruir la matriz
+        # Simplemente chequeamos (0,0). Si esperamos Coef y hay MatrixCell (o viceversa), reconstruimos.
         widget_00 = self.matriz_widgets.get((0,0))
         current_is_coefficient = isinstance(widget_00, CoefficientCellWidget)
         
-        # Si la lógica de "mismo factor" no coincide con el widget actual, reconstruimos
         if new_is_same != current_is_coefficient:
             self._populate_matrix(new_is_same)
 
-        # 4. Cargar los datos para la nueva combinación
         self._load_current_grid_from_memory()
         
     def _navegar_prev(self):
@@ -629,18 +679,17 @@ class RulesFrameWindow(QMainWindow):
 #//////////////////////////////////////////   MOTOR DE DATOS (CONVERSIÓN UI <-> PANDAS)   ////////////////////////////////////////////////////////////
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-
     def _create_empty_df(self):
-        """Crea un DataFrame 5x5 vacío (listas vacías en cada celda). Indices 1-5."""
+        """Crea un DataFrame 5x5 vacío."""
         data = [[[] for _ in range(5)] for _ in range(5)]
-        # Indices y columnas de 1 a 5 (como pediste)
         df = pd.DataFrame(data, index=[1,2,3,4,5], columns=[1,2,3,4,5])
         return df
     
     def _ui_to_df(self):
         """
         Convierte el estado visual a DataFrame.
-        Maneja tanto celdas normales (listas) como coeficientes (floats).
+        Guarda diccionario complejo para celdas normales:
+        {'type': 'rules', 'data': [...], 'int': 1.0, 'prob': 1.0}
         """
         rows_data = {1: {}, 2: {}, 3: {}, 4: {}, 5: {}}
         
@@ -648,15 +697,15 @@ class RulesFrameWindow(QMainWindow):
             row_idx = r + 1
             col_idx = c + 1
             
-            # VERIFICAR TIPO DE WIDGET
             if isinstance(widget, CoefficientCellWidget):
-                # Guardamos el valor directo (float)
                 val = widget.get_value()
                 rows_data[row_idx][col_idx] = val
             
+            elif isinstance(widget, AutoreforzanteCellWidget):
+                rows_data[row_idx][col_idx] = {"type": "autoreforzante"}
+
             elif isinstance(widget, MatrixCellWidget):
-                # Lógica existente para celdas normales
-                cell_conditions_ui = widget.get_cell_data()
+                cell_conditions_ui = widget.get_cell_rules()
                 cell_conditions_num = []
                 for cond in cell_conditions_ui:
                     try:
@@ -665,8 +714,16 @@ class RulesFrameWindow(QMainWindow):
                         op2 = OP_MAP.get(cond["op2"], 0)
                         cell_conditions_num.append([op1, target, op2])
                     except Exception:
-                        continue 
-                rows_data[row_idx][col_idx] = cell_conditions_num
+                        continue
+                
+                # Guardamos estructura enriquecida
+                cell_data = {
+                    "type": "rules",
+                    "data": cell_conditions_num,
+                    "int": widget.get_meta_values()[0],
+                    "prob": widget.get_meta_values()[1]
+                }
+                rows_data[row_idx][col_idx] = cell_data
             
         df = pd.DataFrame.from_dict(rows_data, orient='index')
         df = df[[1, 2, 3, 4, 5]].sort_index()
@@ -674,7 +731,8 @@ class RulesFrameWindow(QMainWindow):
 
     def _df_to_ui(self, df):
             """
-            Puebla la UI. Diferencia entre celdas de coeficientes y normales.
+            Puebla la UI desde el DataFrame.
+            Maneja tipos: float (coeff), dict (rules/auto), list (legacy rules).
             """
             for r in range(5):
                 for c in range(5):
@@ -683,28 +741,45 @@ class RulesFrameWindow(QMainWindow):
                     
                     widget = self.matriz_widgets[(r, c)]
                     
-                    # Obtener datos del DF (puede ser lista o float/int)
                     try:
                         data_val = df.at[row_idx, col_idx]
                     except Exception:
-                        data_val = [] if isinstance(widget, MatrixCellWidget) else 1.0
+                        data_val = []
                     
-                    # LÓGICA DIFERENCIADA
+                    # 1. COEFICIENTES
                     if isinstance(widget, CoefficientCellWidget):
-                        # Si es coeficiente, esperamos un número
                         widget.set_value(data_val)
+                    
+                    # 2. AUTOREFORZANTE
+                    elif isinstance(widget, AutoreforzanteCellWidget):
+                        pass # Solo visual, no carga datos
                         
+                    # 3. MATRIZ NORMAL
                     elif isinstance(widget, MatrixCellWidget):
-                        # Si es celda normal, esperamos lista de listas
                         widget.clear_all_rows()
                         
-                        # Validación defensiva por si data_val viene sucio
-                        conditions_num = data_val if isinstance(data_val, list) else []
+                        rules_list = []
+                        int_val = 1.0
+                        prob_val = 1.0
                         
-                        if not conditions_num:
+                        # Detectar formato
+                        if isinstance(data_val, list):
+                            # Formato antiguo (solo lista de reglas)
+                            rules_list = data_val
+                        elif isinstance(data_val, dict) and data_val.get("type") == "rules":
+                            # Formato nuevo
+                            rules_list = data_val.get("data", [])
+                            int_val = data_val.get("int", 1.0)
+                            prob_val = data_val.get("prob", 1.0)
+                        
+                        # Setear metadatos
+                        widget.set_meta_values(int_val, prob_val)
+                        
+                        # Poblar reglas
+                        if not rules_list:
                             widget.add_condition_row()
                         else:
-                            for cond_num in conditions_num:
+                            for cond_num in rules_list:
                                 if isinstance(cond_num, list) and len(cond_num) == 3:
                                     op1 = OP_MAP_INV.get(cond_num[0], "=")
                                     target = MATRIZ_MAP_INV.get(cond_num[1], "Masa Critica")
@@ -718,7 +793,7 @@ class RulesFrameWindow(QMainWindow):
 
     def _save_current_grid_to_memory(self):
         key = self._get_combination_key(self.current_f1_text, self.current_f2_text)
-        df = self._ui_to_df() # Obtiene DF numérico
+        df = self._ui_to_df()
         self.all_combinations_data[key] = df
 
     def _load_current_grid_from_memory(self):
@@ -736,28 +811,19 @@ class RulesFrameWindow(QMainWindow):
 #///////////////////////////////////////////////////////   CARGA Y GUARDADO DE DATOS   ///////////////////////////////////////////////////////////////
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     def _recopilar_datos_archivo(self):
-            # 1. Guardar lo actual en memoria
             self._save_current_grid_to_memory()
             
-            # Función auxiliar para limpiar tipos de NumPy (int64, float64) que rompen el JSON
             import numpy as np
             def clean_data(obj):
-                if isinstance(obj, (np.integer, int)):
-                    return int(obj)
-                elif isinstance(obj, (np.floating, float)):
-                    return float(obj)
-                elif isinstance(obj, list):
-                    return [clean_data(x) for x in obj]
-                elif isinstance(obj, dict):
-                    return {k: clean_data(v) for k, v in obj.items()}
+                if isinstance(obj, (np.integer, int)): return int(obj)
+                elif isinstance(obj, (np.floating, float)): return float(obj)
+                elif isinstance(obj, list): return [clean_data(x) for x in obj]
+                elif isinstance(obj, dict): return {k: clean_data(v) for k, v in obj.items()}
                 return obj
 
-            # 2. Convertir DataFrames a dicts para JSON
             serializable_rules = {}
             for k, df in self.all_combinations_data.items():
-                # Convertimos el DF a diccionario
                 raw_dict = df.to_dict(orient='index')
-                # Limpiamos tipos numéricos incompatibles
                 serializable_rules[k] = clean_data(raw_dict)
                 
             return {
@@ -766,67 +832,43 @@ class RulesFrameWindow(QMainWindow):
             }
 
     def _cargar_datos_archivo(self, data):
-            # 1. Bloquear señales de los combos para evitar disparos accidentales
             self.combo_f1.blockSignals(True)
             self.combo_f2.blockSignals(True)
 
             try:
-                # --- PARTE A: CARGAR FACTORES ---
                 loaded_factors = data.get("factores", [])
                 if loaded_factors:
                     self.factores = loaded_factors
                     self._poblar_grid_factores()
                     self._toggle_factores(inicial=True)
-                    
-                    # Repoblar combos
-                    self.combo_f1.clear()
-                    self.combo_f1.addItems(self.factores)
-                    self.combo_f2.clear()
-                    self.combo_f2.addItems(self.factores)
+                    self.combo_f1.clear(); self.combo_f1.addItems(self.factores)
+                    self.combo_f2.clear(); self.combo_f2.addItems(self.factores)
 
-                # --- PARTE B: CARGAR REGLAS A MEMORIA ---
                 raw_rules = data.get("reglas", {})
                 self.all_combinations_data = {}
                 
                 for k, raw_dict in raw_rules.items():
-                    # Reconstruir DataFrame
                     df = pd.DataFrame.from_dict(raw_dict, orient='index')
-                    
-                    # Corregir tipos (str -> int) para índices y columnas
                     if not df.empty:
                         df.index = df.index.astype(int)
                         df.columns = df.columns.astype(int)
                         df = df.sort_index().sort_index(axis=1)
-                    
                     self.all_combinations_data[k] = df
                     
-                # --- PARTE C: REFRESCAR VISTA SIN SOBRESCRIBIR ---
                 if self.combo_f1.count() > 0:
-                    # 1. Ponemos los combos en la primera posición visualmente
                     self.combo_f1.setCurrentIndex(0)
                     self.combo_f2.setCurrentIndex(0)
-                    
-                    # 2. Actualizamos las variables de texto manualmente
                     self.current_f1_text = self.combo_f1.currentText()
                     self.current_f2_text = self.combo_f2.currentText()
-                    
-                    # 3. Forzamos la lógica de reconstrucción si es necesario
                     is_same = (self.current_f1_text == self.current_f2_text)
                     self._populate_matrix(is_same)
-
-                    # 4. IMPORTANTE: Llamamos DIRECTAMENTE a cargar (saltándonos el guardar)
                     self._load_current_grid_from_memory()
 
             finally:
-                # Desbloquear señales pase lo que pase
                 self.combo_f1.blockSignals(False)
                 self.combo_f2.blockSignals(False)
                 
     def _cargar_json_nativo(self, path):
-        """
-        Lee un archivo JSON desde 'path' y devuelve el diccionario.
-        Retorna None si hay error.
-        """
         try:
             with open(path, 'r', encoding='utf-8') as f:
                 return json.load(f)
@@ -835,10 +877,6 @@ class RulesFrameWindow(QMainWindow):
             return None
         
     def _guardar_json_nativo(self, path, data):
-        """
-        Guarda el diccionario 'data' en un archivo JSON en la ruta 'path'.
-        Devuelve True si funcionó, False si falló.
-        """
         try:
             with open(path, 'w', encoding='utf-8') as f:
                 json.dump(data, f, indent=4, ensure_ascii=False)
@@ -851,34 +889,23 @@ class RulesFrameWindow(QMainWindow):
             if not self.current_file_path:
                 self._guardar_como()
                 return
-                
             try:
-                # 1. Recopilar datos (con la limpieza de NumPy que hicimos antes)
                 data = self._recopilar_datos_archivo()
-                
-                # 2. GUARDAR USANDO EL MÉTODO LOCAL (No el externo)
                 success = self._guardar_json_nativo(self.current_file_path, data)
-                
                 if success:
                     self._show_styled_info("Guardado", "Archivo guardado exitosamente.")
                 else:
-                    self._show_styled_info("Error", "No se pudo escribir el archivo en disco.", QMessageBox.Critical)
-                    
+                    self._show_styled_info("Error", "No se pudo escribir el archivo.", QMessageBox.Critical)
             except Exception as e:
-                print(f"ERROR AL GUARDAR: {e}") 
-                import traceback
-                traceback.print_exc()
-                self._show_styled_info("Error Crítico", f"Excepción:\n{str(e)}", QMessageBox.Critical)
+                import traceback; traceback.print_exc()
+                self._show_styled_info("Error Crítico", f"{str(e)}", QMessageBox.Critical)
     
     def _guardar_como(self):
             path, _ = QFileDialog.getSaveFileName(self, "Guardar Reglas", "", "Archivos JSON (*.json)")
             if path:
                 self.current_file_path = path
-                
                 try:
                     data = self._recopilar_datos_archivo()
-                    
-                    # USAR MÉTODO LOCAL
                     if self._guardar_json_nativo(path, data):
                         self._show_styled_info("Guardado", f"Archivo guardado en:\n{path}")
                         self.setWindowTitle(f"Editor de Reglas - {os.path.basename(path)}")
@@ -889,33 +916,23 @@ class RulesFrameWindow(QMainWindow):
 
     def _abrir_archivo(self):
             path, _ = QFileDialog.getOpenFileName(self, "Abrir Reglas", "", "Archivos JSON (*.json)")
-            if not path:
-                return
+            if not path: return
 
-            # 1. USAR CARGA NATIVA
             data = self._cargar_json_nativo(path)
-            
             if data:
                 self.current_file_path = path
                 try:
-                    # 2. Intentar poblar la interfaz con los datos cargados
                     self._cargar_datos_archivo(data)
-                    
                     self.setWindowTitle(f"Editor de Reglas - {os.path.basename(path)}")
                     self._show_styled_info("Cargado", "Reglas cargadas correctamente.")
-                    
                 except Exception as e:
-                    # ERROR DE LÓGICA (Ej: formato de pandas incorrecto)
-                    print(f"ERROR PROCESANDO DATOS: {e}")
-                    import traceback
-                    traceback.print_exc()
-                    self._show_styled_info("Error de Datos", f"El archivo se leyó, pero los datos no son compatibles:\n{e}", QMessageBox.Critical)
+                    import traceback; traceback.print_exc()
+                    self._show_styled_info("Error de Datos", f"Datos incompatibles:\n{e}", QMessageBox.Critical)
             else:
-                # ERROR DE LECTURA (Ej: archivo vacío o JSON mal formado)
-                self._show_styled_info("Error", "El archivo está corrupto, vacío o no es un JSON válido.", QMessageBox.Critical)
+                self._show_styled_info("Error", "Archivo corrupto o inválido.", QMessageBox.Critical)
 
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-#/////////////////////////////////////////////////   DIÁLOGOS Y MENSAJES ESTILIZADOS   ///////////////////////////////////////////////////////////////
+#/////////////////////////////////////////////////   DIÁLOGOS Y ESTILOS   ////////////////////////////////////////////////////////////////////////////
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     def _show_styled_info(self, title, text, icon=QMessageBox.Information):
         msg = QMessageBox(self)
@@ -950,9 +967,6 @@ class RulesFrameWindow(QMainWindow):
         ok = dlg.exec_()
         return dlg.textValue(), ok
 
-#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-#///////////////////////////////////////////////////////   ESTILOS Y RECURSOS (QSS)   ////////////////////////////////////////////////////////////////
-#/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     def _get_messagebox_qss(self):
         return "QMessageBox { background-color: #0f172a; } QLabel { color: #e2e8f0; font-size: 14px; }"
 
@@ -1008,79 +1022,43 @@ class RulesFrameWindow(QMainWindow):
             QFrame#FactorCard:hover { background: #334155; }
             QLabel#FactorLabel { font-size: 11px; color: #cbd5e1; font-weight: 500; }
 
-            /* --- ESTILOS MATRIZ ACTUALIZADOS PARA SCROLL --- */
-            /* El scroll global */
-            QScrollArea#GlobalScrollArea {
-                border: none;
-                background: transparent;
-            }
-
-            QFrame#MatrixGridContainer {
-                background: #111827; 
-                border: 1px solid #334155; 
-                border-radius: 16px; 
-                padding: 10px;
-            }
+            /* --- ESTILOS MATRIZ ACTUALIZADOS --- */
+            QScrollArea#GlobalScrollArea { border: none; background: transparent; }
+            QFrame#MatrixGridContainer { background: #111827; border: 1px solid #334155; border-radius: 16px; padding: 10px; }
             QLabel#MatrixHeader, QFrame#MatrixCornerSpacer {
                 background-color: #1e293b; color: #e2e8f0; 
                 border: 1px solid #334155; border-radius: 8px; padding: 5px;
                 font-weight: 600; font-size: 13px;
             }
             
-            /* La Celda (MatrixCell) ahora contiene el ScrollArea */
-            QWidget#MatrixCell {
-                background: #1e293b; 
-                border: 1px solid #334155; 
-                border-radius: 8px;
-            }
+            QWidget#MatrixCell { background: #1e293b; border: 1px solid #334155; border-radius: 8px; }
+            QScrollArea#CellScrollArea { border: none; background: transparent; }
+            QWidget#CellScrollContent { background: transparent; }
             
-            /* El ScrollArea dentro de la celda */
-            QScrollArea#CellScrollArea {
-                border: none;
-                background: transparent;
-            }
-            /* El widget interno del scroll */
-            QWidget#CellScrollContent {
-                background: transparent;
-            }
-            
-            /* Botones pequeños "Ag." y "El." */
             QPushButton#MiniAddButton {
-                background: #0f766e; /* Verde oscuro */
-                color: #e2e8f0; border: none;
+                background: #0f766e; color: #e2e8f0; border: none;
                 border-radius: 4px; padding: 2px; font-size: 10px;
                 min-height: 15px; margin: 1px;
             }
             QPushButton#MiniAddButton:hover { background: #115e59; }
 
             QPushButton#MiniDelButton {
-                background: #991b1b; /* Rojo oscuro */
-                color: #e2e8f0; border: none;
+                background: #991b1b; color: #e2e8f0; border: none;
                 border-radius: 4px; padding: 2px; font-size: 10px;
                 min-height: 15px; margin: 1px;
             }
             QPushButton#MiniDelButton:hover { background: #7f1d1d; }
 
-            /* Estilos para los combos pequeños de la fila de condición */
             QWidget#ConditionRow QComboBox {
                 background: #0f172a; color: #e2e8f0;
                 border: 1px solid #475569; border-radius: 4px;
                 padding: 1px 4px; font-size: 11px; min-height: 18px;
             }
-            QLabel#SiLabel {
-                font-size: 11px; font-style: italic; color: #94a3b8;
-            }
+            QLabel#SiLabel { font-size: 11px; font-style: italic; color: #94a3b8; }
             
-            /* Scrollbars finas y oscuras */
-            QScrollBar:vertical {
-                border: none; background: #0f172a; width: 8px; margin: 0; border-radius: 4px;
-            }
-            QScrollBar::handle:vertical {
-                background: #475569; min-height: 20px; border-radius: 4px;
-            }
-            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
-                height: 0px;
-            }
+            QScrollBar:vertical { border: none; background: #0f172a; width: 8px; margin: 0; border-radius: 4px; }
+            QScrollBar::handle:vertical { background: #475569; min-height: 20px; border-radius: 4px; }
+            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0px; }
         """)
 
     def closeEvent(self, event):

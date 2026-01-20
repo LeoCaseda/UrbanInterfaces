@@ -198,6 +198,11 @@ class FactorDialog(QDialog):
         self.tipo_permeabilidad.addItems(["Cerrado", "Abierto"])
         self.tipo_permeabilidad.setCurrentText("Cerrado")
         self.tipo_permeabilidad.setToolTip("Condición de permeabilidad")
+        
+        self.valoracion_social = QComboBox()
+        self.valoracion_social.addItems(["Baja", "Media", "Alta"])
+        self.valoracion_social.setCurrentText("Media")
+        self.valoracion_social.setToolTip("Valoración social del factor")
 
         # Agregar al form
         form.addRow("Tipo de factor:", self.tipo_factor)
@@ -212,6 +217,7 @@ class FactorDialog(QDialog):
         form.addRow("Coef. de Mantenimiento:", self.coef_mantenimiento)
         form.addRow("Tipo de Rol:", self.tipo_rol)
         form.addRow("Tipo de Permeabilidad:", self.tipo_permeabilidad)
+        form.addRow("Valoración Social:", self.valoracion_social)
 
         card_layout.addLayout(form)
 
@@ -402,7 +408,8 @@ class FactorDialog(QDialog):
             "coef_crecimiento": float(self.coef_crecimiento.value()),
             "coef_mantenimiento": float(self.coef_mantenimiento.value()),
             "tipo_permeabilidad": self.tipo_permeabilidad.currentText(),
-            "tipo_rol": self.tipo_rol.currentText()
+            "tipo_rol": self.tipo_rol.currentText(),
+            "valoracion_social": self.valoracion_social.currentText()
         }
         return propiedades
 
