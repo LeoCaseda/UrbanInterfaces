@@ -16,8 +16,9 @@ except ImportError:
 
 #Import Intersecciones
 from itertools import combinations
-from shapely.geometry import Polygon, MultiPolygon, GeometryCollection
-from shapely.ops import unary_union
+from shapely.geometry import LineString, Polygon, MultiPolygon, GeometryCollection
+from shapely.ops import unary_union, polygonize
+
 
 
 class DrawingView(QGraphicsView):
@@ -82,8 +83,8 @@ class DrawingView(QGraphicsView):
     # =================================================================
     def _editable_item_to_shapely(self, item: EditablePathItem):
         """
-        Convierte un EditablePathItem a geometría Shapely en coordenadas de ESCENA.
-        Retorna Polygon/MultiPolygon o None si no se puede.
+        Convierte un EditablePathItem a región Shapely robusta.
+        Política: UNION de polygonize + filtro por área mínima de componentes.
         """
         try:
             path = item.path()
@@ -93,25 +94,42 @@ class DrawingView(QGraphicsView):
                 return None
 
             coords = [(p.x(), p.y()) for p in poly_qt]
-            # Asegurar cierre
             if coords[0] != coords[-1]:
                 coords.append(coords[0])
 
-            geom = Polygon(coords)
+            # 1) Interpretar el dibujo como contorno (línea)
+            line = LineString(coords)
+            if line.is_empty:
+                return None
 
-            # Reparar geometrías inválidas (auto-intersecciones, etc.)
-            if not geom.is_valid:
-                geom = geom.buffer(0)
+            # 2) Nodear intersecciones internas
+            noded = unary_union(line)
+
+            # 3) Reconstruir todas las caras cerradas
+            faces = [
+                p for p in polygonize(noded)
+                if p is not None and not p.is_empty and p.area > 0
+            ]
+
+            if not faces:
+                return None
+
+            # 4) Filtro de componentes por área mínima
+            #    (ajustable según escala de tu escena)
+            MIN_COMPONENT_AREA = 6.0
+
+            big_faces = [p for p in faces if p.area >= MIN_COMPONENT_AREA]
+
+            # Si todas son pequeñas, al menos quedarnos con la mayor
+            if not big_faces:
+                biggest = max(faces, key=lambda p: p.area)
+                big_faces = [biggest]
+
+            # 5) Unión final
+            geom = unary_union(big_faces)
 
             if geom.is_empty:
                 return None
-
-            # Si buffer(0) devolvió MultiPolygon o GeometryCollection, normalizamos
-            if isinstance(geom, GeometryCollection):
-                polys = [g for g in geom.geoms if isinstance(g, (Polygon, MultiPolygon)) and not g.is_empty]
-                if not polys:
-                    return None
-                geom = unary_union(polys)
 
             return geom
 
@@ -237,7 +255,7 @@ class DrawingView(QGraphicsView):
 
         # 4) Parámetros de performance (AJUSTABLES)
         #    OJO: combinatoria 2..N explota rápido. Por defecto limitamos a 4.
-        MAX_ORDER = min(4, n)         # <- si querés N completo: MAX_ORDER = n (pero puede congelar)
+        MAX_ORDER = min(5, n)         # <- si querés N completo: MAX_ORDER = n (pero puede congelar)
         MIN_AREA = 4.0                # <- filtra "miguitas" (área en coords de escena)
         MIN_BOUNDS = 1.0              # <- filtro extra por boundingRect
 
@@ -290,7 +308,15 @@ class DrawingView(QGraphicsView):
                     if g is None:
                         empty = True
                         break
+                    
+                    # 1) Intersección geométrica
                     inter = inter.intersection(g)
+
+                    # 2) Reparación SOLO del resultado
+                    if not inter.is_valid:
+                        inter = inter.buffer(0)
+
+                    # 3) Corte temprano si queda vacío
                     if inter.is_empty:
                         empty = True
                         break
@@ -342,48 +368,6 @@ class DrawingView(QGraphicsView):
                 self.scene.addItem(visual_item)
                 self._intersection_visuals.append(visual_item)
                 self._intersections_data.append(meta)
-
-    def _calculate_intersection(self, item_A: EditablePathItem, item_B: EditablePathItem) -> QPainterPath:
-        """
-        Calcula la intersección entre dos EditablePathItem.
-        Retorna un QPainterPath con el área de intersección.
-        """
-        try:
-            # MÉTODO 1: Usar el path interno del item
-            path_A = item_A.path()
-            path_B = item_B.path()
-            
-            # Mapear a coordenadas de escena
-            path_A_scene = item_A.mapToScene(path_A)
-            path_B_scene = item_B.mapToScene(path_B)
-            
-            # Convertir a polígonos sólidos
-            poly_A = path_A_scene.toFillPolygon()
-            poly_B = path_B_scene.toFillPolygon()
-            
-            # Asegurar que los polígonos están cerrados
-            if not poly_A.isClosed():
-                poly_A.append(poly_A.first())
-            if not poly_B.isClosed():
-                poly_B.append(poly_B.first())
-            
-            # Crear paths sólidos
-            shape_A = QPainterPath()
-            shape_A.addPolygon(poly_A)
-            shape_A.closeSubpath()
-            
-            shape_B = QPainterPath()
-            shape_B.addPolygon(poly_B)
-            shape_B.closeSubpath()
-            
-            # Calcular intersección
-            intersection = shape_A.intersected(shape_B)
-            
-            return intersection
-            
-        except Exception as e:
-            print(f"Error en _calculate_intersection: {e}")
-            return QPainterPath()
 
     def clear_intersections(self):
         """Limpia todas las intersecciones visuales."""
