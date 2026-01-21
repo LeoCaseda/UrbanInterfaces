@@ -309,7 +309,7 @@ class EditablePathItem(QGraphicsObject):
         if editable:
             self.setZValue(1000)
         else:
-            self.setZValue(getattr(self, "_base_z", 0))
+            self.setZValue(getattr(self, "_base_z", 1))
 
         for h in self._handles:
             h.setEditable(editable)

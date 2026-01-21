@@ -7,17 +7,19 @@ from PyQt5.QtCore import Qt, QPointF, pyqtSignal, QTimer
 from .editable_path_item_2 import EditablePathItem, HandleItem
 from ui.load_frame import FactorDialog
 
-from PyQt5.QtWidgets import QUndoCommand 
+#Import Intersecciones
+from itertools import combinations
+from shapely.geometry import LineString, Polygon, MultiPolygon, GeometryCollection
+from shapely.ops import unary_union, polygonize
+
+#Import Retroceder y Avanzar
 try:
     from .commands import AddItemCommand, DeleteItemCommand
 except ImportError:
     AddItemCommand = None
     DeleteItemCommand = None
 
-#Import Intersecciones
-from itertools import combinations
-from shapely.geometry import LineString, Polygon, MultiPolygon, GeometryCollection
-from shapely.ops import unary_union, polygonize
+
 
 
 
@@ -217,8 +219,7 @@ class DrawingView(QGraphicsView):
         Calcula y muestra intersecciones visuales entre figuras VISIBLES.
         Versión MULTI: calcula intersecciones para combinaciones 2..K usando Shapely.
         """
-        print("===================================================================")
-        print(len(self._intersection_visuals))
+
         # 1) Limpiar intersecciones previas
         for item in self._intersection_visuals:
             try:
@@ -250,7 +251,7 @@ class DrawingView(QGraphicsView):
 
         # 3) Visual config
         brush = QBrush(QColor(255, 0, 0, 180), Qt.SolidPattern)
-        pen = QPen(QColor(255, 100, 100), 2)
+        pen = QPen(QColor(255, 0, 0), 0)
         pen.setStyle(Qt.SolidLine)
 
         # 4) Parámetros de performance (AJUSTABLES)
@@ -344,12 +345,13 @@ class DrawingView(QGraphicsView):
                 visual_item = QGraphicsPathItem(qpath)
                 visual_item.setBrush(brush)
                 visual_item.setPen(pen)
-                visual_item.setZValue(9999)
+                visual_item.setZValue(0)
 
-                # IMPORTANTÍSIMO: que no bloquee selección
-                visual_item.setFlag(QGraphicsPathItem.ItemIsSelectable, False)
+                # ✅ Seleccionable SOLO en Select (y clickeable solo ahí)
+                pickable = (self.draw_mode == "Select")
+                visual_item.setFlag(QGraphicsPathItem.ItemIsSelectable, pickable)
                 visual_item.setFlag(QGraphicsPathItem.ItemIsFocusable, False)
-                visual_item.setAcceptedMouseButtons(Qt.NoButton)
+                visual_item.setAcceptedMouseButtons(Qt.LeftButton if pickable else Qt.NoButton)
 
                 # metadata
                 comb_ids = [ids[i] for i in comb]
@@ -801,7 +803,6 @@ class DrawingView(QGraphicsView):
                 def save_callback(propiedades):
                     if hasattr(current_shape, 'set_properties'):
                         current_shape.set_properties(propiedades)
-                        print("Datos guardados en la figura.")
 
                 # 3. ABRIR EL DIÁLOGO CON EL CALLBACK
                 dlg = FactorDialog(on_save_callback=save_callback, parent=self.window())
@@ -875,7 +876,6 @@ class DrawingView(QGraphicsView):
                 def save_callback(propiedades):
                     if hasattr(current_shape, "set_properties"):
                         current_shape.set_properties(propiedades)
-                        print("Datos guardados en la figura (Polyline).")
 
                 # ✅ Pasar callback igual que en Freehand
                 dlg = FactorDialog(on_save_callback=save_callback, parent=self.window())
