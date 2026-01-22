@@ -50,7 +50,7 @@ class ConnectorRow(QWidget):
         
         self.combo = QComboBox()
         self.combo.addItems(["AND", "OR", "XOR"])
-        self.combo.setFixedWidth(60)
+        self.combo.setFixedWidth(65)
         # Estilo naranja/dorado para diferenciarlo visualmente
         self.combo.setStyleSheet("""
             QComboBox {
