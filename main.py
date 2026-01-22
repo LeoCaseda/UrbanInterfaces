@@ -1,8 +1,16 @@
 from PyQt5.QtWidgets import QApplication
+from PyQt5.QtCore import Qt
 import sys
+import os
 from ui.login_frame import Login_Frame  # ajustá el import real
 
 if __name__ == "__main__":
+    #Se agrega esto para compatibilidad con todas las pantallas y sistemas operativos
+    if hasattr(Qt, 'AA_EnableHighDpiScaling'):
+        QApplication.setAttribute(Qt.AA_EnableHighDpiScaling, True)
+    if hasattr(Qt, 'AA_UseHighDpiPixmaps'):
+        QApplication.setAttribute(Qt.AA_UseHighDpiPixmaps, True)
+    
     app = QApplication(sys.argv)
     
     # Configurar manejo de excepciones

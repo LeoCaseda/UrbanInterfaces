@@ -5,7 +5,7 @@ from PyQt5.QtGui import QIcon, QDoubleValidator, QFont, QStandardItemModel, QSta
 from PyQt5.QtWidgets import (
     QApplication, QDialog, QWidget, QLabel, QComboBox, QLineEdit, QDoubleSpinBox,
     QPushButton, QFormLayout, QVBoxLayout, QHBoxLayout, QFrame, QMessageBox, QSpacerItem,
-    QSizePolicy
+    QSizePolicy, QScrollArea
 )
 
 # Importá tu clase de validación (como en tu Tkinter)
@@ -49,8 +49,34 @@ class FactorDialog(QDialog):
         # --- Ventana ---
         self.setWindowTitle("Ingreso de datos de interface")
         self.setWindowFlag(Qt.WindowCloseButtonHint, True)  # mostramos la X, pero la bloqueamos en closeEvent
-        self.setFixedSize(480, 640)  # tamaño fijo y prolijo
+        self.resize(500, 700) 
+        self.setMinimumWidth(450)
         self.setWindowIcon(QIcon())  # podés poner tu ícono aquí
+        
+        card = Card(self)
+        
+        scroll = QScrollArea()
+        scroll.setWidget(card)
+        scroll.setWidgetResizable(True)
+        
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setStyleSheet("""
+            QScrollArea { background: transparent; border: none; }
+            QScrollBar:vertical {
+                background: #0f172a;
+                width: 8px;
+                margin: 0;
+                border-radius: 4px;
+            }
+            QScrollBar::handle:vertical {
+                background: #334155;
+                min-height: 20px;
+                border-radius: 4px;
+            }
+            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+                height: 0px;
+            }
+        """)
 
         # --- Estilos (QSS) ---
         self.setStyleSheet("""

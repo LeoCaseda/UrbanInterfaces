@@ -307,6 +307,7 @@ class Main_Frame(QWidget):
             b = QPushButton(str(i + 1))
             b.setCheckable(True)
             b.setObjectName("FilterButton") 
+            b.clicked.connect(self._on_combo_buttons_changed)
             self.combo_buttons.append(b)
             r, c = divmod(i, cols)
             lyt_combo.addWidget(b, r, c)
@@ -559,6 +560,27 @@ class Main_Frame(QWidget):
         if hasattr(self, 'view') and self.view:
             self.view.filter_by_component(text)
             self.view.show_intersections()
+            
+    def _on_combo_buttons_changed(self):
+        """
+        Recorre los 32 botones, ve cuáles están presionados,
+        crea una lista de IDs y se la manda a la vista.
+        """
+        selected_ids = []
+        
+        for i, btn in enumerate(self.combo_buttons):
+            if btn.isChecked():
+                # El índice i empieza en 0, pero tus factores son "1 - ...", "2 - ..."
+                selected_ids.append(i + 1)
+        
+        # Enviamos la lista a DrawingView
+        if hasattr(self, 'view') and self.view:
+            self.view.filter_by_multiple_indices(selected_ids)
+            
+        # Opcional: Resetear el combo individual para no confundir filtros
+        self.cmb_factor.blockSignals(True)
+        self.cmb_factor.setCurrentIndex(0) 
+        self.cmb_factor.blockSignals(False)
             
     def _compile_rules_for_simulation(self, raw_rules_data):
         """

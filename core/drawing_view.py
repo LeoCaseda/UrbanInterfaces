@@ -1145,3 +1145,44 @@ class DrawingView(QGraphicsView):
             
             # 4. Aplicar visibilidad
             item.setVisible(should_show)   
+            
+    def filter_by_multiple_indices(self, selected_indices):
+        """
+        Filtra las figuras mostrando solo aquellas cuyo número de componente
+        esté en la lista 'selected_indices' (ej: [1, 3, 5]).
+        Si la lista está vacía, muestra TODO.
+        """
+        # Si no hay nada seleccionado, mostramos todo (reset)
+        if not selected_indices:
+            for item in self.shapes:
+                item.setVisible(True)
+            self.show_intersections()
+            return
+
+        for item in self.shapes:
+            should_show = False
+            
+            # 1. Obtener componente (ej: "1 - TRAZADO")
+            props = {}
+            if hasattr(item, 'get_properties'):
+                props = item.get_properties()
+            
+            comp_str = str(props.get("componente", ""))
+            
+            # 2. Extraer el número del string
+            try:
+                # Tomamos la parte antes del guion y convertimos a int
+                parts = comp_str.split(' - ')
+                if parts and parts[0].isdigit():
+                    comp_idx = int(parts[0])
+                    
+                    # 3. Verificar si ese número está en los seleccionados
+                    if comp_idx in selected_indices:
+                        should_show = True
+            except Exception:
+                pass
+            
+            item.setVisible(should_show)
+
+        # 4. Actualizar intersecciones
+        self.show_intersections()

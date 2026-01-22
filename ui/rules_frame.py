@@ -82,12 +82,12 @@ class ConditionRow(QWidget):
 
         self.combo_op1 = QComboBox()
         self.combo_op1.addItems([">", "<", "="])
-        self.combo_op1.setFixedWidth(40) 
+        self.combo_op1.setMinimumWidth(45)
         
         self.lbl_si = QLabel("si")
         self.lbl_si.setObjectName("SiLabel")
         self.lbl_si.setAlignment(Qt.AlignCenter)
-        self.lbl_si.setFixedWidth(15)
+        self.lbl_si.setMinimumWidth(20)
         
         self.combo_factor = QComboBox()
         self.combo_factor.addItems(factor_list)
@@ -95,7 +95,7 @@ class ConditionRow(QWidget):
         
         self.combo_op2 = QComboBox()
         self.combo_op2.addItems([">", "<", "="])
-        self.combo_op2.setFixedWidth(40)
+        self.combo_op2.setMinimumWidth(45)
 
         layout.addWidget(self.combo_op1)
         layout.addWidget(self.lbl_si)
@@ -987,11 +987,24 @@ class RulesFrameWindow(QMainWindow):
             QWidget#MatrixCell { background: #1e293b; border: 1px solid #334155; border-radius: 8px; }
             QScrollArea#CellScrollArea { border: none; background: transparent; }
             QWidget#CellScrollContent { background: transparent; }
-            QPushButton#MiniAddButton { background: #0f766e; color: #e2e8f0; border: none; border-radius: 4px; padding: 2px; font-size: 10px; min-height: 15px; margin: 1px; }
+            QPushButton#MiniAddButton {
+                background: #0f766e; color: #e2e8f0; border: none; border-radius: 4px; padding: 4px 8px;
+                font-size: 11px; font-weight: bold; margin: 1px;
+            }
             QPushButton#MiniAddButton:hover { background: #115e59; }
-            QPushButton#MiniDelButton { background: #991b1b; color: #e2e8f0; border: none; border-radius: 4px; padding: 2px; font-size: 10px; min-height: 15px; margin: 1px; }
+
+            QPushButton#MiniDelButton {
+                background: #991b1b; color: #e2e8f0; border: none; border-radius: 4px; 
+                padding: 4px 8px; /* Padding define el tamaño */ font-size: 11px; 
+                font-weight: bold; margin: 1px;
+            }
             QPushButton#MiniDelButton:hover { background: #7f1d1d; }
-            QWidget#ConditionRow QComboBox { background: #0f172a; color: #e2e8f0; border: 1px solid #475569; border-radius: 4px; padding: 1px 4px; font-size: 11px; min-height: 18px; }
+
+            /* Combos pequeños */
+            QWidget#ConditionRow QComboBox { background: #0f172a; color: #e2e8f0; 
+                border: 1px solid #475569; border-radius: 4px; padding: 2px 4px; /* Un poco más de aire */ 
+                font-size: 12px; min-height: 20px; /* Altura mínima segura */
+            }
             QLabel#SiLabel { font-size: 11px; font-style: italic; color: #94a3b8; }
             QScrollBar:vertical { border: none; background: #0f172a; width: 8px; margin: 0; border-radius: 4px; }
             QScrollBar::handle:vertical { background: #475569; min-height: 20px; border-radius: 4px; }
