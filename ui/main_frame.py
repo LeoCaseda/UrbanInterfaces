@@ -1,6 +1,6 @@
 import sys 
 import gc
-from PyQt5.QtCore import Qt, QTimer, pyqtSignal
+from PyQt5.QtCore import Qt, QTimer, pyqtSignal, QSettings
 from PyQt5.QtGui import QIcon, QBrush, QColor, QPen 
 from PyQt5.QtWidgets import (
     QApplication, QWidget, QLabel, QPushButton, QLineEdit, QVBoxLayout, 
@@ -133,6 +133,7 @@ class Main_Frame(QWidget):
         lyt_controls.setSpacing(10)
         lyt_controls.setContentsMargins(15, 15, 15, 15)
 
+        # 1. Archivo
         lbl_archivo = QLabel("Archivo")
         lbl_archivo.setObjectName("Title") 
         cmb_archivo = QComboBox()
@@ -141,38 +142,37 @@ class Main_Frame(QWidget):
         lyt_controls.addWidget(cmb_archivo)
         lyt_controls.addSpacing(10)
         
-        
+        # 2. Factores (CORREGIDO: Empieza vacío y usa self.cmb_factor)
         lbl_factor = QLabel("Seleccione un factor\npara ver sus interfaces")
         lbl_factor.setObjectName("Title") 
-        cmb_factor = QComboBox()
-        # --- CARGA DINÁMICA DE FACTORES ---
-        loaded_factors = self._load_factors_from_json()
-        cmb_factor.addItem("Seleccione un factor") # Opción por defecto
-        if loaded_factors:
-            cmb_factor.addItems(loaded_factors)
-                    
-        cmb_factor.currentTextChanged.connect(self._on_factor_filter_changed) #Esto es para filtrar en la vista cuando se seleccione un factor
-        self.cmb_factor = cmb_factor
+        
+        self.cmb_factor = QComboBox()
+        self.cmb_factor.addItem("Esperando reglas...")
+        self.cmb_factor.setEnabled(False) # Nace deshabilitado
+        self.cmb_factor.currentTextChanged.connect(self._on_factor_filter_changed)
 
         lyt_controls.addWidget(lbl_factor)
-        lyt_controls.addWidget(cmb_factor)
+        lyt_controls.addWidget(self.cmb_factor)
         lyt_controls.addSpacing(10)
         
-        
+        # 3. Botones Proyecto (CORREGIDO: Usa self.btn_load_proj)
         row_proj = QHBoxLayout()
-        btn_cargar_proy = QPushButton("Cargar Proyecto")
-        btn_cargar_proy.setObjectName("Primary") 
-        btn_cargar_proy.clicked.connect(self._on_load_project_clicked) 
-        ##btn_cargar_proy.clicked.connect(self.debug_load_and_print_rules)
+        
+        # IMPORTANTE: Usamos 'self.' para poder habilitarlo después
+        self.btn_load_proj = QPushButton("Cargar Proyecto")
+        self.btn_load_proj.setObjectName("Ghost") # Estilo gris inicial
+        self.btn_load_proj.setEnabled(False)      # Bloqueado inicial
+        self.btn_load_proj.clicked.connect(self._on_load_project_clicked)
         
         btn_delete = QPushButton("Delete")
         btn_delete.setObjectName("Danger") 
         
-        row_proj.addWidget(btn_cargar_proy)
+        row_proj.addWidget(self.btn_load_proj)
         row_proj.addStretch(1)
         row_proj.addWidget(btn_delete)
         lyt_controls.addLayout(row_proj)
 
+        # 4. Cambiar Imagen
         btn_cambiar_img = QPushButton("Cambiar imagen")
         btn_cambiar_img.setObjectName("Ghost") 
         btn_cambiar_img.clicked.connect(self._on_change_image_clicked)
@@ -372,6 +372,7 @@ class Main_Frame(QWidget):
         self.setLayout(root)
         
         self._apply_styles()
+        self._try_autoload_rules()
 
     def _start_demo(self):
         self.progress.setValue(0)
@@ -423,8 +424,7 @@ class Main_Frame(QWidget):
             
             # Posibles rutas donde podría estar la carpeta 'data'
             paths_to_check = [
-                os.path.join(base_dir, "..", "data", "factores.json"), # Si main_frame está en UI/
-                os.path.join(base_dir, "data", "factores.json"),       # Si main_frame está en raiz
+                os.path.join(base_dir, "..", "data", "factores.json")
             ]
 
             for path in paths_to_check:
@@ -706,6 +706,89 @@ class Main_Frame(QWidget):
 
         except Exception as e:
             print(f"Error en test: {e}")
+
+    def _try_autoload_rules(self):
+        """Intenta cargar el último archivo de reglas usado (convirtiendo ruta relativa a absoluta)."""
+        settings = QSettings("ProyectoSimulacion", "AppConfig")
+        rel_path = settings.value("last_rules_path")
+
+        if rel_path and isinstance(rel_path, str):
+            # Convertimos la relativa (data/reglas.json) a absoluta (C:/Users/.../data/reglas.json)
+            abs_path = os.path.abspath(rel_path)
+            
+            if os.path.exists(abs_path):
+                print(f"Autocargando reglas desde: {abs_path}")
+                self._load_rules_from_path(abs_path)
+            else:
+                print(f"El archivo guardado no existe en: {abs_path}")
+        else:
+            print("No hay reglas previas guardadas.")
+            
+    def _on_load_rules_clicked(self):
+        """Botón manual (por si quiere cambiar de archivo)."""
+        path, _ = QFileDialog.getOpenFileName(self, "Cargar Reglas", "", "Archivos JSON (*.json)")
+        if path:
+            self._load_rules_from_path(path)
+
+    def _load_rules_from_path(self, path):
+        """Lógica central de carga (usada por autoloader y botón manual)."""
+        try:
+            with open(path, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+
+            if "factores" not in data or "reglas" not in data:
+                # Si falla, no mostramos error crítico, solo print para no molestar al inicio
+                print("El archivo JSON no tiene el formato de reglas correcto.")
+                return
+
+            # Guardar datos
+            self.rules_data = data
+            self.factor_names = data["factores"]
+
+            # 1. Actualizar Combo de Factores (Ahora sí lo habilitamos)
+            self.cmb_factor.blockSignals(True)
+            self.cmb_factor.clear()
+            self.cmb_factor.addItem("Seleccione un factor")
+            self.cmb_factor.addItems(self.factor_names)
+            self.cmb_factor.setEnabled(True)
+            self.cmb_factor.blockSignals(False)
+
+            self._update_combo_buttons_labels(self.factor_names)
+
+            # 2. Habilitar carga de proyecto (Aquí es donde daba el error antes)
+            self.btn_load_proj.setEnabled(True)
+            self.btn_load_proj.setObjectName("Primary") # Lo ponemos azul
+            # Truco para refrescar el estilo inmediatamente:
+            self.btn_load_proj.style().unpolish(self.btn_load_proj)
+            self.btn_load_proj.style().polish(self.btn_load_proj)
+            
+            print(f"Reglas cargadas correctamente desde: {path}")
+
+        except Exception as e:
+            print(f"Error cargando reglas: {e}")
+            # No usar QMessageBox aquí si es autoload, para que sea silencioso
+
+    def _update_combo_buttons_labels(self, factor_list):
+        """
+        Actualiza los tooltips de los botones numéricos (1-32) del panel derecho
+        para que muestren el nombre del factor correspondiente al pasar el mouse.
+        """
+        # Calculamos cuántos botones podemos llenar (máximo 32 o los que haya en la lista)
+        limit = min(len(self.combo_buttons), len(factor_list))
+        
+        for i in range(len(self.combo_buttons)):
+            btn = self.combo_buttons[i]
+            
+            if i < limit:
+                # Si hay un factor para este botón (ej: índice 0 es "1 - TRAZADO")
+                factor_name = factor_list[i] 
+                btn.setEnabled(True)
+                btn.setToolTip(factor_name) # Esto hace que al dejar el mouse quieto se vea el nombre
+            else:
+                # Si no hay factor (ej: solo cargaste 10 factores, los botones 11-32 se apagan)
+                btn.setEnabled(False) 
+                btn.setToolTip("Sin asignar")
+                btn.setChecked(False)
 
     def _apply_styles(self):
         self.setStyleSheet("""
