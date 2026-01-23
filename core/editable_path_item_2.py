@@ -91,7 +91,7 @@ class SegmentItem(QGraphicsPathItem):
         super().__init__(parent)
         self._h1 = h1
         self._h2 = h2
-        self.setZValue(5)
+        self.setZValue(10)
 
         self._editable = False
         self._dragging_parent = False
@@ -309,7 +309,7 @@ class EditablePathItem(QGraphicsObject):
         if editable:
             self.setZValue(1000)
         else:
-            self.setZValue(getattr(self, "_base_z", 1))
+            self.setZValue(getattr(self, "_base_z", 2))
 
         for h in self._handles:
             h.setEditable(editable)

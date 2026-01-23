@@ -60,6 +60,14 @@ class DrawingView(QGraphicsView):
 
         self.enable_drawing = bool(enable_drawing)
         self.draw_mode = "Polyline" if self.enable_drawing else "Select"
+        # --- Modo selección solo-visual (Main_frame) ---
+        self.read_only_select = (not self.enable_drawing)
+        # --- Overlay para resaltar selección de figura (solo visual) ---
+        self._selection_overlay = None
+        # --- Overlay para resaltar selección de interseccion (solo visual) ---
+        self._intersection_overlay = None
+        # --- Intersección seleccionada (para resaltar sin depender del item) ---
+        self._selected_intersection_item = None
         self.pan_mode = False
         self._panning = False
         self._pan_last = None
@@ -189,7 +197,6 @@ class DrawingView(QGraphicsView):
 
         return out
 
-
     def _avg_numeric_props(self, items):
         """
         Promedia props numéricas (int/float) de get_properties() en una sola dict.
@@ -213,34 +220,59 @@ class DrawingView(QGraphicsView):
         """
         self._intersection_timer.stop()
         self._intersection_timer.start(100)  # 100ms de retraso
+
+    def _intersection_brush_for_order(self, k: int) -> QBrush:
+        """
+        Devuelve un brush rojo con intensidad (alpha) según el orden k.
+        k=2 más transparente, k grande más intenso.
+        """
+        # Escalón suave (ajustá a gusto)
+        alpha_map = {
+            2: 100,
+            3: 140,
+            4: 180,
+            5: 220,
+            6: 260,
+        }
+        a = alpha_map.get(int(k), 210)
+
+        # Rojo consistente con tu proyecto
+        return QBrush(QColor(255, 0, 0, a), Qt.SolidPattern)
+
     
     def _delayed_show_intersections(self):
         """
-        Calcula y muestra intersecciones visuales entre figuras VISIBLES.
-        Versión MULTI: calcula intersecciones para combinaciones 2..K usando Shapely.
+        Calcula y muestra intersecciones visuales EXCLUSIVAS entre figuras VISIBLES.
+        - Orden 2: solo regiones de exactamente 2 figuras
+        - Orden 3: solo regiones de exactamente 3 figuras
+        etc.
         """
 
-        # 1) Limpiar intersecciones previas
+        # --------------------------------------------------
+        # 1) LIMPIAR INTERSECCIONES PREVIAS
+        # --------------------------------------------------
         for item in self._intersection_visuals:
             try:
                 if item.scene() == self.scene:
                     self.scene.removeItem(item)
             except RuntimeError:
                 pass
+
         self._intersection_visuals.clear()
+        self._intersections_data.clear()
 
-        if not hasattr(self, "_intersections_data"):
-            self._intersections_data = []
-        else:
-            self._intersections_data.clear()
-
-        # 2) Filtrar figuras válidas y visibles
+        # --------------------------------------------------
+        # 2) FILTRAR FIGURAS VÁLIDAS
+        # --------------------------------------------------
         valid_items = []
         for s in self.shapes:
-            if s is None:
-                continue
             try:
-                if s.scene() == self.scene and isinstance(s, EditablePathItem) and s.isVisible():
+                if (
+                    s is not None
+                    and s.scene() == self.scene
+                    and isinstance(s, EditablePathItem)
+                    and s.isVisible()
+                ):
                     valid_items.append(s)
             except RuntimeError:
                 continue
@@ -249,48 +281,47 @@ class DrawingView(QGraphicsView):
         if n < 2:
             return
 
-        # 3) Visual config
-        brush = QBrush(QColor(255, 0, 0, 180), Qt.SolidPattern)
-        pen = QPen(QColor(255, 0, 0), 0)
-        pen.setStyle(Qt.SolidLine)
+        # --------------------------------------------------
+        # 3) PARÁMETROS
+        # --------------------------------------------------
+        MAX_ORDER = min(5, n)
+        MIN_AREA = 4.0
+        MIN_BOUNDS = 1.0
 
-        # 4) Parámetros de performance (AJUSTABLES)
-        #    OJO: combinatoria 2..N explota rápido. Por defecto limitamos a 4.
-        MAX_ORDER = min(5, n)         # <- si querés N completo: MAX_ORDER = n (pero puede congelar)
-        MIN_AREA = 4.0                # <- filtra "miguitas" (área en coords de escena)
-        MIN_BOUNDS = 1.0              # <- filtro extra por boundingRect
-
-        # 5) Pre-convertir a Shapely + bounds para pruning
+        # --------------------------------------------------
+        # 4) PRECONVERSIÓN A SHAPELY
+        # --------------------------------------------------
         geoms = []
         ids = []
         props_list = []
 
         for it in valid_items:
             g = self._editable_item_to_shapely(it)
-            if g is None or g.is_empty:
-                geoms.append(None)
-            else:
-                geoms.append(g)
+            geoms.append(g if g is not None and not g.is_empty else None)
             ids.append(it.get_id() if hasattr(it, "get_id") else None)
             props_list.append(it.get_properties() if hasattr(it, "get_properties") else {})
 
-        # bounds (minx, miny, maxx, maxy) o None
-        bounds = [g.bounds if (g is not None and not g.is_empty) else None for g in geoms]
+        bounds = [g.bounds if g else None for g in geoms]
 
         def bounds_intersect(b1, b2):
             if b1 is None or b2 is None:
                 return False
             return not (b1[2] < b2[0] or b2[2] < b1[0] or b1[3] < b2[1] or b2[3] < b1[1])
 
-        # 6) Combinatoria 2..MAX_ORDER
+        # --------------------------------------------------
+        # 5) CALCULAR INTERSECCIONES CRUDAS (NO VISUALES)
+        # --------------------------------------------------
+        base_geoms = {}   # frozenset(indices) -> shapely geom
+        base_meta = {}
+
         for k in range(2, MAX_ORDER + 1):
             for comb in combinations(range(n), k):
-                # quick pruning por bounds: si alguna pareja dentro del combo no se solapa, es MUY probable que la intersección común sea vacía
-                # (esto es un pruning conservador pero útil)
+
+                # pruning por bounds
                 ok = True
-                for a_i in range(len(comb)):
-                    for b_i in range(a_i + 1, len(comb)):
-                        if not bounds_intersect(bounds[comb[a_i]], bounds[comb[b_i]]):
+                for i in range(len(comb)):
+                    for j in range(i + 1, len(comb)):
+                        if not bounds_intersect(bounds[comb[i]], bounds[comb[j]]):
                             ok = False
                             break
                     if not ok:
@@ -298,7 +329,6 @@ class DrawingView(QGraphicsView):
                 if not ok:
                     continue
 
-                # intersección acumulada
                 inter = geoms[comb[0]]
                 if inter is None:
                     continue
@@ -309,67 +339,118 @@ class DrawingView(QGraphicsView):
                     if g is None:
                         empty = True
                         break
-                    
-                    # 1) Intersección geométrica
-                    inter = inter.intersection(g)
 
-                    # 2) Reparación SOLO del resultado
+                    inter = inter.intersection(g)
                     if not inter.is_valid:
                         inter = inter.buffer(0)
 
-                    # 3) Corte temprano si queda vacío
                     if inter.is_empty:
                         empty = True
                         break
+
                 if empty or inter.is_empty:
                     continue
 
-                # filtrar por área (solo polígonos)
-                # Si viene GeometryCollection/MultiPolygon, igual lo dejamos pasar pero lo filtramos por área total si existe.
                 try:
-                    if hasattr(inter, "area") and inter.area < MIN_AREA:
+                    if inter.area < MIN_AREA:
                         continue
                 except Exception:
                     pass
 
-                # convertir a QPainterPath
-                qpath = self._shapely_geom_to_qpath(inter)
-                if qpath.isEmpty():
-                    continue
+                key = frozenset(comb)
+                base_geoms[key] = inter
 
-                brect = qpath.boundingRect()
-                if brect.width() <= MIN_BOUNDS or brect.height() <= MIN_BOUNDS:
-                    continue
-
-                # crear item visual
-                visual_item = QGraphicsPathItem(qpath)
-                visual_item.setBrush(brush)
-                visual_item.setPen(pen)
-                visual_item.setZValue(0)
-
-                # ✅ Seleccionable SOLO en Select (y clickeable solo ahí)
-                pickable = (self.draw_mode == "Select")
-                visual_item.setFlag(QGraphicsPathItem.ItemIsSelectable, pickable)
-                visual_item.setFlag(QGraphicsPathItem.ItemIsFocusable, False)
-                visual_item.setAcceptedMouseButtons(Qt.LeftButton if pickable else Qt.NoButton)
-
-                # metadata
-                comb_ids = [ids[i] for i in comb]
-                comb_items = [valid_items[i] for i in comb]
-
-                meta = {
-                    "shape_ids": comb_ids,
+                base_meta[key] = {
+                    "shape_ids": [ids[i] for i in comb],
                     "order": k,
-                    "avg_props": self._avg_numeric_props(comb_items),
+                    "avg_props": self._avg_numeric_props([valid_items[i] for i in comb]),
                     "props": [props_list[i] for i in comb],
                 }
 
-                visual_item.setData(0, meta)
-                visual_item.setToolTip(f"Intersección {k}x: " + " x ".join(str(x) for x in comb_ids))
+        if not base_geoms:
+            return
 
-                self.scene.addItem(visual_item)
-                self._intersection_visuals.append(visual_item)
-                self._intersections_data.append(meta)
+        # --------------------------------------------------
+        # 6) CONSTRUIR INTERSECCIONES EXCLUSIVAS
+        # --------------------------------------------------
+        exclusive_geoms = {}
+        by_size = {}
+
+        for kset in base_geoms:
+            by_size.setdefault(len(kset), []).append(kset)
+
+        max_k = max(by_size.keys())
+
+        for key in sorted(base_geoms.keys(), key=lambda s: len(s), reverse=True):
+            geom = base_geoms[key]
+            k = len(key)
+
+            supersets = []
+            for kk in range(k + 1, max_k + 1):
+                for sup in by_size.get(kk, []):
+                    if key.issubset(sup):
+                        gsup = base_geoms.get(sup)
+                        if gsup and not gsup.is_empty:
+                            supersets.append(gsup)
+
+            if supersets:
+                try:
+                    geom = geom.difference(unary_union(supersets))
+                    if not geom.is_valid:
+                        geom = geom.buffer(0)
+                except Exception:
+                    pass
+
+            if geom.is_empty:
+                continue
+
+            try:
+                if geom.area < MIN_AREA:
+                    continue
+            except Exception:
+                pass
+
+            exclusive_geoms[key] = geom
+
+        # --------------------------------------------------
+        # 7) DIBUJAR INTERSECCIONES EXCLUSIVAS
+        # --------------------------------------------------
+        for key, geom in exclusive_geoms.items():
+            meta = base_meta[key]
+            k = meta["order"]
+
+            qpath = self._shapely_geom_to_qpath(geom)
+            if qpath.isEmpty():
+                continue
+
+            brect = qpath.boundingRect()
+            if brect.width() <= MIN_BOUNDS or brect.height() <= MIN_BOUNDS:
+                continue
+
+            visual_item = QGraphicsPathItem(qpath)
+
+            # estética coherente
+            visual_item.setBrush(self._intersection_brush_for_order(k))
+            edge_alpha = min(255, 120 + int(k) * 20)
+            #visual_item.setPen(QPen(QColor(255, 0, 0, edge_alpha), 0))
+            visual_item.setZValue(0)
+
+            visual_item.setAcceptedMouseButtons(Qt.NoButton)
+            visual_item.setFlag(QGraphicsPathItem.ItemIsSelectable, False)
+            visual_item.setFlag(QGraphicsPathItem.ItemIsFocusable, False)
+
+            meta_out = dict(meta)
+            meta_out["exclusive"] = True
+            visual_item.setData(0, meta_out)
+
+            visual_item.setToolTip(
+                f"Intersección EXACTA {k}x: " +
+                " x ".join(str(x) for x in meta["shape_ids"])
+            )
+
+            self.scene.addItem(visual_item)
+            self._intersection_visuals.append(visual_item)
+            self._intersections_data.append(meta_out)
 
     def clear_intersections(self):
         """Limpia todas las intersecciones visuales."""
@@ -381,38 +462,82 @@ class DrawingView(QGraphicsView):
                 pass
         self._intersection_visuals.clear()
 
-    def _unhighlight_selected_intersection(self):
-        it = getattr(self, "_selected_intersection_item", None)
-        if it is None:
+    def _clear_selection_overlay(self):
+        if self._selection_overlay is not None:
+            try:
+                if self._selection_overlay.scene() == self.scene:
+                    self.scene.removeItem(self._selection_overlay)
+            except Exception:
+                pass
+            self._selection_overlay = None
+
+    def _highlight_shape_readonly(self, item: EditablePathItem):
+        """Overlay estético para resaltar figura sin modificar su pen real."""
+        self._clear_selection_overlay()
+        if item is None:
             return
 
         try:
-            base_pen = it.data(1)
-            base_brush = it.data(2)
-            if isinstance(base_pen, QPen):
-                it.setPen(base_pen)
-            if isinstance(base_brush, QBrush):
-                it.setBrush(base_brush)
+            base_path = item.path()
+            scene_path = item.mapToScene(base_path)
         except Exception:
-            pass
+            return
 
-        self._selected_intersection_item = None
+        overlay = QGraphicsPathItem(scene_path)
+        overlay.setZValue(10000)
+        overlay.setAcceptedMouseButtons(Qt.NoButton)
+        overlay.setFlag(QGraphicsPathItem.ItemIsSelectable, False)
+        overlay.setFlag(QGraphicsPathItem.ItemIsFocusable, False)
 
-    def _highlight_intersection(self, it):
-        # primero des-resaltamos la anterior
-        self._unhighlight_selected_intersection()
+        # Estética: contorno celeste suave, grosor un poco mayor (coherente con tu UI dark)
+        pen = QPen(QColor(56, 189, 248, 220), 4.0)  # sky-ish
+        pen.setCapStyle(Qt.RoundCap)
+        pen.setJoinStyle(Qt.RoundJoin)
+        overlay.setPen(pen)
+        overlay.setBrush(QBrush(Qt.NoBrush))
 
-        try:
-            hl_pen = it.data(3)
-            hl_brush = it.data(4)
-            if isinstance(hl_pen, QPen):
-                it.setPen(hl_pen)
-            if isinstance(hl_brush, QBrush):
-                it.setBrush(hl_brush)
-        except Exception:
-            pass
+        self.scene.addItem(overlay)
+        self._selection_overlay = overlay
 
-        self._selected_intersection_item = it
+    def _clear_intersection_overlay(self):
+        if self._intersection_overlay is not None:
+            try:
+                if self._intersection_overlay.scene() == self.scene:
+                    self.scene.removeItem(self._intersection_overlay)
+            except Exception:
+                pass
+            self._intersection_overlay = None
+
+    def _highlight_intersection(self, it: QGraphicsPathItem):
+        """Highlight visible para intersección: overlay arriba (no modifica el item real)."""
+        if it is None:
+            return
+
+        self._clear_intersection_overlay()
+        self._clear_selection_overlay()  # si querés que no queden ambos a la vez
+
+        overlay = QGraphicsPathItem(it.path())
+        overlay.setAcceptedMouseButtons(Qt.NoButton)
+        overlay.setFlag(QGraphicsPathItem.ItemIsSelectable, False)
+        overlay.setFlag(QGraphicsPathItem.ItemIsFocusable, False)
+
+        # MUY ARRIBA para que se vea aunque la intersección real esté en z bajo
+        overlay.setZValue(20000)
+
+        # Estética consistente: relleno rojo más intenso + borde rojo suave
+        overlay.setBrush(QBrush(QColor(56, 189, 248, 220), Qt.SolidPattern))
+        pen = QPen(QColor(255, 0, 0, 0), 0)
+        pen.setCapStyle(Qt.RoundCap)
+        pen.setJoinStyle(Qt.RoundJoin)
+        overlay.setPen(pen)
+
+        self.scene.addItem(overlay)
+        self._intersection_overlay = overlay
+
+    def _unhighlight_intersection(self):
+        """Quita el overlay de intersección."""
+        self._clear_intersection_overlay()
+
 
     # =================================================================
     # RESTO DEL CÓDIGO (con llamadas a show_intersections agregadas)
@@ -574,6 +699,44 @@ class DrawingView(QGraphicsView):
 
         return super().mouseMoveEvent(event)
 
+    def mouseDoubleClickEvent(self, event):
+        # Solo para Main_frame (solo visual)
+        if not self.read_only_select or self.draw_mode != "Select" or event.button() != Qt.LeftButton:
+            return super().mouseDoubleClickEvent(event)
+
+        scene_pos = self.mapToScene(event.pos())
+        items = self.scene.items(scene_pos)
+
+        # Buscar intersección bajo el cursor
+        inter = None
+        for it in items:
+            if it in self._intersection_visuals:
+                inter = it
+                break
+
+        if inter is not None:
+            # limpiar highlight de figura
+            self._clear_selection_overlay()
+
+            # resaltar intersección
+            self._highlight_intersection(inter)
+
+            # emitir “props” de intersección al panel
+            meta = inter.data(0) or {}
+            props_out = {
+                "tipo": "interseccion",
+                "shape_ids": meta.get("shape_ids", []),
+                "order": meta.get("order", None),
+                "avg_props": meta.get("avg_props", {}),
+                "props": meta.get("props", []),
+            }
+            self.shapeSelected.emit(props_out)
+
+            event.accept()
+            return
+
+        event.accept()
+
     def mousePressEvent(self, event):
         if self.pan_mode and event.button() == Qt.LeftButton:
             self._panning = True
@@ -585,163 +748,110 @@ class DrawingView(QGraphicsView):
         scene_pos = self.mapToScene(event.pos())
         item = self.itemAt(event.pos())
 
-        if self.draw_mode == "Select":
+        if event.button() == Qt.LeftButton and self.draw_mode == "Select":
+            # 3) click vacío -> deseleccionar
+            if self._selected_shape is not None:
+                self._selected_shape.setEditable(False)
+            self._selected_shape = None
+            self.selectedShapeChanged.emit(None)
+            self.editable_item = None
+
+            scene_pos = self.mapToScene(event.pos())
             items = self.scene.items(scene_pos)
 
-            # Helper local: detectar si es un item de intersección
-            def is_intersection_item(it) -> bool:
-                try:
-                    if it in getattr(self, "_intersection_visuals", []):
-                        return True
-                    meta = it.data(0)
-                    return isinstance(meta, dict) and ("a_id" in meta and "b_id" in meta)
-                except Exception:
-                    return False
+            # =========================================================
+            # A) MAIN_FRAME: SOLO VISUAL (click = figura)
+            # =========================================================
+            if self.read_only_select:
+                # click simple: siempre “figura”, nunca intersección
+                self._unhighlight_intersection()   # si había una intersección resaltada, se apaga
 
-            # ------------------------------------------------------------
-            # 1) PRIORIDAD: si ya hay figura seleccionada, agarrar SU handle
-            # ------------------------------------------------------------
-            if self._selected_shape is not None:
+                clicked_shape = None
                 for it in items:
-                    if isinstance(it, HandleItem):
-                        try:
-                            if it.parentItem() is self._selected_shape:
-                                self._dragging_handle = it
-                                return super().mousePressEvent(event)
-                        except Exception:
-                            pass
+                    editable = self._editable_from_clicked_item(it)
+                    if editable is not None and editable in self.shapes:
+                        clicked_shape = editable
+                        break
 
-            # ------------------------------------------------------------
-            # 2) Si no hay handle de la seleccionada, agarrar cualquier handle
-            #    y seleccionar la figura dueña de ese handle
-            # ------------------------------------------------------------
-            for it in items:
-                if isinstance(it, HandleItem):
-                    parent_shape = it.parentItem()
-                    if isinstance(parent_shape, EditablePathItem) and parent_shape in self.shapes:
-                        if self._selected_shape is not None and self._selected_shape is not parent_shape:
-                            try:
-                                self._selected_shape.setEditable(False)
-                            except Exception:
-                                pass
+                self._clear_selection_overlay()
 
-                        self._selected_shape = parent_shape
-                        self.selectedShapeChanged.emit(parent_shape)
-
-                        if hasattr(parent_shape, "get_properties"):
-                            self.shapeSelected.emit(parent_shape.get_properties())
-                        else:
-                            self.shapeSelected.emit({})
-
-                        self.editable_item = parent_shape
-                        parent_shape.setEditable(True)
-
-                        self._dragging_handle = it
-                        return super().mousePressEvent(event)
-
-            # ------------------------------------------------------------
-            # 2.5) ✅ Click en intersección: seleccionarla (NO editable)
-            # ------------------------------------------------------------
-            if  not self.enable_drawing:
-                for it in items:
-                    if is_intersection_item(it):
-                        # Desactivar edición de figura previa si existía
-                        if self._selected_shape is not None:
-                            try:
-                                self._selected_shape.setEditable(False)
-                            except Exception:
-                                pass
-
-                        self._selected_shape = None
-                        self.editable_item = None
-                        self._dragging_handle = None
-
-                        # ✅ aplicar highlight visual
-                        self._highlight_intersection(it)
-
-                        # Selección visual de la intersección
-                        try:
-                            self.scene.clearSelection()
-                        except Exception:
-                            pass
-                        try:
-                            it.setSelected(True)
-                        except Exception:
-                            pass
-
-                        # Emitir metadata como "propiedades" para tu panel
-                        meta = {}
-                        try:
-                            meta = it.data(0) or {}
-                        except Exception:
-                            meta = {}
-
-                        props_out = {"tipo": "interseccion"}
-                        props_out["a_id"] = meta.get("a_id")
-                        props_out["b_id"] = meta.get("b_id")
-
-                        a_props = meta.get("a_props") or {}
-                        b_props = meta.get("b_props") or {}
-
-                        for k, v in a_props.items():
-                            props_out[f"a_{k}"] = v
-                        for k, v in b_props.items():
-                            props_out[f"b_{k}"] = v
-
-                        # Importante: no habilitamos edición, solo notificamos selección
-                        self.selectedShapeChanged.emit(None)
-                        self.shapeSelected.emit(props_out)
-
-                        return super().mousePressEvent(event)
-
-            # ------------------------------------------------------------
-            # 3) Si no hay handles: seleccionar figura (si hay varias, elegir la más chica)
-            #    Esto arregla el caso "una figura dentro de otra"
-            # ------------------------------------------------------------
-            self._unhighlight_selected_intersection()
-
-            editables = [it for it in items if isinstance(it, EditablePathItem) and it in self.shapes]
-
-            if editables:
-                def area(item):
-                    r = item.boundingRect()
-                    return r.width() * r.height()
-
-                # Elegimos la más chica para favorecer la figura interna
-                editable = min(editables, key=area)
-
-                if self._selected_shape is not None and self._selected_shape is not editable:
+                if clicked_shape is not None:
+                    # no editable
                     try:
-                        self._selected_shape.setEditable(False)
+                        clicked_shape.setEditable(False)
                     except Exception:
                         pass
 
-                self._selected_shape = editable
-                self.selectedShapeChanged.emit(editable)
+                    self._selected_shape = clicked_shape
+                    self.selectedShapeChanged.emit(clicked_shape)
 
-                if hasattr(editable, "get_properties"):
-                    self.shapeSelected.emit(editable.get_properties())
+                    # overlay estético
+                    self._highlight_shape_readonly(clicked_shape)
+
+                    # props al panel
+                    if hasattr(clicked_shape, "get_properties"):
+                        self.shapeSelected.emit(clicked_shape.get_properties())
+                    else:
+                        self.shapeSelected.emit({"tipo": "figura"})
                 else:
+                    # click en vacío
+                    self._selected_shape = None
+                    self.selectedShapeChanged.emit(None)
                     self.shapeSelected.emit({})
 
+                event.accept()
+                return
+
+            # =========================================================
+            # B) DRAWING_FRAME: EDITABLE (tu lógica actual)
+            # =========================================================
+
+            # 1) si tocó un handle -> habilitar edición del editable correspondiente
+            for it in items:
+                if isinstance(it, HandleItem):
+                    editable = self._editable_from_clicked_item(it)
+                    if editable is not None and editable in self.shapes:
+                        if self._selected_shape is not None and self._selected_shape is not editable:
+                            self._selected_shape.setEditable(False)
+                        self._selected_shape = editable
+                        self.editable_item = editable
+                        editable.setEditable(True)
+                    return super().mousePressEvent(event)
+
+            # 2) si tocó figura -> seleccionarla y habilitar edición
+            editable = None
+            for it in items:  # items = self.scene.items(scene_pos)
+                # SALTEAR intersecciones visuales
+                if it in self._intersection_visuals:
+                    continue
+                candidate = self._editable_from_clicked_item(it)
+                if candidate is not None and candidate in self.shapes:
+                    editable = candidate
+                    break
+
+            if editable is not None:
+                if self._selected_shape is not None and self._selected_shape is not editable:
+                    self._selected_shape.setEditable(False)
+                self._selected_shape = editable
+                self.selectedShapeChanged.emit(editable)
+                self.editable_item = editable
+                editable.setEditable(True)
+                return super().mousePressEvent(event)
+            if editable is not None and editable in self.shapes:
+                if self._selected_shape is not None and self._selected_shape is not editable:
+                    self._selected_shape.setEditable(False)
+                self._selected_shape = editable
+                self.selectedShapeChanged.emit(editable)
                 self.editable_item = editable
                 editable.setEditable(True)
                 return super().mousePressEvent(event)
 
-            # ------------------------------------------------------------
-            # 4) Click en vacío: limpiar selección
-            # ------------------------------------------------------------
-            self._unhighlight_selected_intersection()
-
+            # 3) click vacío -> deseleccionar
             if self._selected_shape is not None:
-                try:
-                    self._selected_shape.setEditable(False)
-                except Exception:
-                    pass
-
+                self._selected_shape.setEditable(False)
             self._selected_shape = None
             self.selectedShapeChanged.emit(None)
-            self.shapeSelected.emit({})
+            self.editable_item = None
             return super().mousePressEvent(event)
 
         elif event.button() == Qt.LeftButton and self.draw_mode == "Polyline":
