@@ -8,7 +8,7 @@ from PyQt5.QtWidgets import (
     QGridLayout, QSpacerItem, QSizePolicy, QStyleFactory,
     QInputDialog, QMessageBox, QScrollArea, QFileDialog, QDoubleSpinBox
 )
-from PyQt5.QtCore import pyqtSignal, Qt
+from PyQt5.QtCore import pyqtSignal, Qt, QSettings
 from PyQt5.QtGui import QIcon
 
 # Importar funciones de gestión de datos
@@ -370,6 +370,7 @@ class RulesFrameWindow(QMainWindow):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        
         self.setWindowTitle("Editor de Reglas y Combinaciones")
         self.setWindowState(Qt.WindowMaximized)
         
@@ -407,7 +408,9 @@ class RulesFrameWindow(QMainWindow):
         self.combo_f1.currentIndexChanged.connect(self._on_combo_changed)
         self.combo_f2.currentIndexChanged.connect(self._on_combo_changed)
         
+        self._try_autoload_state()
         self._load_current_grid_from_memory()
+        self.last_saved_state = self._get_current_state_string()
 
     def _init_ui(self):
         central_widget = QWidget(self)
@@ -658,7 +661,7 @@ class RulesFrameWindow(QMainWindow):
                 self._show_styled_info("Duplicado", "Ya existe.", icon=QMessageBox.Warning)
                 return
             new_num = len(self.factores) + 1
-            new_factor_string = f"  {new_num} - {factor_limpio}"
+            new_factor_string = f"{new_num} - {factor_limpio}"
             self.factores.append(new_factor_string)
             self.combo_f1.addItem(new_factor_string)
             self.combo_f2.addItem(new_factor_string)
@@ -887,42 +890,239 @@ class RulesFrameWindow(QMainWindow):
         
     def _guardar_json_nativo(self, path, data):
         try:
-            with open(path, 'w', encoding='utf-8') as f: json.dump(data, f, indent=4, ensure_ascii=False); return True
-        except Exception as e: print(f"Error JSON write: {e}"); return False
+            with open(path, 'w', encoding='utf-8') as f:
+                json.dump(data, f, indent=4, ensure_ascii=False)
+            self._update_last_rules_path(path)  #Actualiza la ruta del último archivo guardado de reglas
+            return True
+        except Exception as e:
+            print(f"Error escribiendo JSON: {e}")
+            return False
         
     def _guardar_archivo(self):
-            if not self.current_file_path: self._guardar_como(); return
-            try:
-                data = self._recopilar_datos_archivo()
-                if self._guardar_json_nativo(self.current_file_path, data): self._show_styled_info("Guardado", "Archivo guardado.")
-                else: self._show_styled_info("Error", "No se pudo escribir.", QMessageBox.Critical)
-            except Exception as e: self._show_styled_info("Error", f"{str(e)}", QMessageBox.Critical)
+        if not self.current_file_path:
+            self._guardar_como()
+            return
+        try:
+            data = self._recopilar_datos_archivo()
+            success = self._guardar_json_nativo(self.current_file_path, data)
+            if success:
+                self._show_styled_info("Guardado", "Archivo guardado exitosamente.")
+                self.last_saved_state = self._get_current_state_string()
+            else:
+                self._show_styled_info("Error", "No se pudo escribir el archivo.", QMessageBox.Critical)
+        except Exception as e:
+            self._show_styled_info("Error", f"Ocurrió un error: {e}", QMessageBox.Critical)
     
     def _guardar_como(self):
-            path, _ = QFileDialog.getSaveFileName(self, "Guardar Reglas", "", "Archivos JSON (*.json)")
-            if path:
-                self.current_file_path = path
-                try:
-                    data = self._recopilar_datos_archivo()
-                    if self._guardar_json_nativo(path, data):
-                        self._show_styled_info("Guardado", f"Archivo guardado en:\n{path}")
-                        self.setWindowTitle(f"Editor de Reglas - {os.path.basename(path)}")
-                    else: self._show_styled_info("Error", "No se pudo escribir.", QMessageBox.Critical)
-                except Exception as e: self._show_styled_info("Error", f"{str(e)}", QMessageBox.Critical)
+        path, _ = QFileDialog.getSaveFileName(self, "Guardar Reglas", "", "Archivos JSON (*.json)")
+        if path:
+            self.current_file_path = path
+            try:
+                data = self._recopilar_datos_archivo()
+                if self._guardar_json_nativo(path, data):
+                    self._show_styled_info("Guardado", f"Archivo guardado en:\n{path}")
+                    self.setWindowTitle(f"Editor de Reglas - {os.path.basename(path)}")
+                else: self._show_styled_info("Error", "No se pudo escribir.", QMessageBox.Critical)
+            except Exception as e: self._show_styled_info("Error", f"{str(e)}", QMessageBox.Critical)
 
     def _abrir_archivo(self):
-            path, _ = QFileDialog.getOpenFileName(self, "Abrir Reglas", "", "Archivos JSON (*.json)")
-            if not path: return
-            data = self._cargar_json_nativo(path)
-            if data:
-                self.current_file_path = path
-                try:
-                    self._cargar_datos_archivo(data)
-                    self.setWindowTitle(f"Editor de Reglas - {os.path.basename(path)}")
-                    self._show_styled_info("Cargado", "Reglas cargadas correctamente.")
-                except Exception as e: self._show_styled_info("Error", f"Datos incompatibles:\n{e}", QMessageBox.Critical)
-            else: self._show_styled_info("Error", "Archivo corrupto.", QMessageBox.Critical)
+        path, _ = QFileDialog.getOpenFileName(self, "Abrir Reglas", "", "Archivos JSON (*.json)")
+        if not path: return
+        data = self._cargar_json_nativo(path)
+        if data:
+            self.current_file_path = path
+            try:
+                self._cargar_datos_archivo(data)
+                self._update_last_rules_path(path)
+                self.setWindowTitle(f"Editor de Reglas - {os.path.basename(path)}")
+                self.last_saved_state = self._get_current_state_string()
+                self._show_styled_info("Cargado", "Reglas cargadas correctamente.")
+            except Exception as e: self._show_styled_info("Error", f"Datos incompatibles:\n{e}", QMessageBox.Critical)
+        else: self._show_styled_info("Error", "Archivo corrupto.", QMessageBox.Critical)
+            
+            
+    def _update_last_rules_path(self, path):
+        """Guarda la ruta RELATIVA del archivo en la configuración."""
+        try:
+            # Obtenemos la carpeta donde se está ejecutando el script (root del proyecto)
+            cwd = os.getcwd()
+            # Calculamos la ruta relativa (ej: "data/reglas.json")
+            rel_path = os.path.relpath(path, cwd)
+            
+            settings = QSettings("ProyectoSimulacion", "AppConfig")
+            settings.setValue("last_rules_path", rel_path)
+            print(f"Ruta guardada (relativa): {rel_path}")
+        except Exception as e:
+            print(f"No se pudo convertir a ruta relativa: {e}")
 
+
+    def _get_current_state_string(self):
+        """
+        Genera una representación en texto (JSON string) de todos los datos actuales.
+        Sirve para comparar si algo cambió.
+        """
+        # Aseguramos que lo visual pase a memoria antes de la foto
+        self._save_current_grid_to_memory()
+        data = self._recopilar_datos_archivo()
+        # sort_keys=True es vital para que el orden no afecte la comparación
+        return json.dumps(data, sort_keys=True, ensure_ascii=False)
+
+    def _has_valid_rules(self):
+        """
+        Verifica si existe al menos UNA regla real cargada en el sistema.
+        """
+        # Actualizamos memoria
+        self._save_current_grid_to_memory()
+        data = self._recopilar_datos_archivo()
+        reglas = data.get("reglas", {})
+        
+        if not reglas:
+            return False
+            
+        # Recorremos todas las interacciones
+        for key, matrix_data in reglas.items():
+            # matrix_data es un dict de filas
+            for r_key, r_val in matrix_data.items():
+                if isinstance(r_val, dict):
+                    for c_key, cell_data in r_val.items():
+                        # Verificamos si la celda tiene contenido
+                        # cell_data puede ser lista (legacy) o dict (v2)
+                        
+                        # Caso 1: Estructura nueva (dict)
+                        if isinstance(cell_data, dict):
+                            # Si es coeficiente y cambió del default (1.0) cuenta como regla
+                            if "growth" in cell_data and cell_data["growth"] != 1.0: return True
+                            if "maintenance" in cell_data and cell_data["maintenance"] != 1.0: return True
+                            
+                            # Si tiene reglas de interacción
+                            rules_data = cell_data.get("data", [])
+                            if rules_data: return True
+                            
+                        # Caso 2: Estructura vieja (lista)
+                        elif isinstance(cell_data, list) and len(cell_data) > 0:
+                            return True
+                            
+        return False
+    
+    def closeEvent(self, event):
+        """
+        Maneja el cierre de la ventana de forma segura e inteligente:
+        1. Bloquea la salida si no hay reglas mínimas.
+        2. Detecta cambios sin guardar.
+        3. Guarda la posición visual (combos) para la próxima vez.
+        """
+        
+        # ---------------------------------------------------------
+        # 1. VERIFICAR REGLAS MÍNIMAS (Seguridad Crítica)
+        # ---------------------------------------------------------
+        if not self._has_valid_rules():
+            self._show_styled_info(
+                "Imposible cerrar", 
+                "El sistema necesita reglas para funcionar.\n"
+                "Por favor, carga un archivo o crea al menos una regla.",
+                icon=QMessageBox.Warning
+            )
+            event.ignore()
+            return
+
+        # ---------------------------------------------------------
+        # 2. VERIFICAR CAMBIOS SIN GUARDAR
+        # ---------------------------------------------------------
+        current_state = self._get_current_state_string()
+        should_close = False
+        
+        if current_state != self.last_saved_state:
+            # Preparar diálogo de confirmación
+            reply = QMessageBox(self)
+            reply.setWindowTitle("Cambios sin guardar")
+            reply.setText("Hay cambios no guardados en las reglas.\n¿Desea guardarlos antes de salir?")
+            reply.setIcon(QMessageBox.Question)
+            
+            # Estilos
+            reply.setStyle(QStyleFactory.create("Fusion"))
+            reply.setStyleSheet(self._get_messagebox_qss())
+            
+            btn_save = reply.addButton("Guardar", QMessageBox.AcceptRole)
+            btn_discard = reply.addButton("No guardar", QMessageBox.DestructiveRole)
+            btn_cancel = reply.addButton("Cancelar", QMessageBox.RejectRole)
+            
+            btn_save.setStyleSheet(self._get_messagebox_button_qss(danger=False))
+            btn_discard.setStyleSheet(self._get_messagebox_button_qss(danger=True))
+            btn_cancel.setStyleSheet(self._get_messagebox_button_qss(danger=False))
+            
+            reply.exec_()
+            
+            if reply.clickedButton() == btn_save:
+                # Intentamos guardar
+                self._guardar_archivo()
+                # Verificamos si el guardado fue exitoso (el estado se igualó)
+                if self._get_current_state_string() == self.last_saved_state:
+                    should_close = True
+            
+            elif reply.clickedButton() == btn_discard:
+                should_close = True
+                
+            else: # Cancelar
+                should_close = False
+        else:
+            # No hay cambios, cerramos directo
+            should_close = True
+
+        # ---------------------------------------------------------
+        # 3. FINALIZAR CIERRE Y GUARDAR ESTADO VISUAL
+        # ---------------------------------------------------------
+        if should_close:
+            # Guardamos qué factores estabas mirando para restaurarlos al volver
+            try:
+                settings = QSettings("ProyectoSimulacion", "AppConfig")
+                settings.setValue("rules_last_f1_idx", self.combo_f1.currentIndex())
+                settings.setValue("rules_last_f2_idx", self.combo_f2.currentIndex())
+            except Exception as e:
+                print(f"No se pudo guardar estado visual: {e}")
+
+            self.closed.emit()
+            event.accept()
+        else:
+            event.ignore()
+            
+    def _try_autoload_state(self):
+        """
+        Carga el último archivo trabajado y restaura la posición de los combos.
+        """
+        settings = QSettings("ProyectoSimulacion", "AppConfig")
+        
+        # 1. Recuperar ruta (manejo relativo/absoluto)
+        rel_path = settings.value("last_rules_path")
+        if not rel_path: return
+
+        abs_path = os.path.abspath(rel_path)
+        if not os.path.exists(abs_path): return
+
+        # 2. Cargar datos silenciosamente
+        try:
+            data = self._cargar_json_nativo(abs_path)
+            if data:
+                self.current_file_path = abs_path
+                self._cargar_datos_archivo(data)
+                self.setWindowTitle(f"Editor de Reglas - {os.path.basename(abs_path)}")
+                
+                # Actualizar snapshot para que no detecte cambios falsos al abrir
+                self.last_saved_state = self._get_current_state_string()
+                
+                print(f"Estado restaurado desde: {abs_path}")
+
+                # 3. Restaurar posición de los combos (factores que estabas viendo)
+                idx1 = settings.value("rules_last_f1_idx", 0, type=int)
+                idx2 = settings.value("rules_last_f2_idx", 0, type=int)
+                
+                # Validamos que los índices existan (por si borraste factores)
+                if idx1 < self.combo_f1.count(): self.combo_f1.setCurrentIndex(idx1)
+                if idx2 < self.combo_f2.count(): self.combo_f2.setCurrentIndex(idx2)
+
+        except Exception as e:
+            print(f"Error restaurando estado: {e}")
+            
+                    
     # --- DIÁLOGOS Y ESTILOS ---
     def _show_styled_info(self, title, text, icon=QMessageBox.Information):
         msg = QMessageBox(self); msg.setIcon(icon); msg.setWindowTitle(title); msg.setText(text)
@@ -1011,10 +1211,7 @@ class RulesFrameWindow(QMainWindow):
             QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0px; }
         """)
 
-    def closeEvent(self, event):
-        self.closed.emit()
-        event.accept()
-
+    
 if __name__ == "__main__":
     app = QApplication(sys.argv)
     window = RulesFrameWindow() 
