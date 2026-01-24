@@ -367,6 +367,8 @@ class CoefficientCellWidget(QWidget):
 
 class RulesFrameWindow(QMainWindow):
     closed = pyqtSignal()
+    
+    _session_cache = None
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -1015,7 +1017,7 @@ class RulesFrameWindow(QMainWindow):
         # ---------------------------------------------------------
         # 1. VERIFICAR REGLAS MÍNIMAS (Seguridad Crítica)
         # ---------------------------------------------------------
-        if not self._has_valid_rules():
+        """if not self._has_valid_rules():
             self._show_styled_info(
                 "Imposible cerrar", 
                 "El sistema necesita reglas para funcionar.\n"
@@ -1023,7 +1025,7 @@ class RulesFrameWindow(QMainWindow):
                 icon=QMessageBox.Warning
             )
             event.ignore()
-            return
+            return"""
 
         # ---------------------------------------------------------
         # 2. VERIFICAR CAMBIOS SIN GUARDAR
@@ -1071,14 +1073,17 @@ class RulesFrameWindow(QMainWindow):
         # ---------------------------------------------------------
         # 3. FINALIZAR CIERRE Y GUARDAR ESTADO VISUAL
         # ---------------------------------------------------------
-        if should_close:
-            # Guardamos qué factores estabas mirando para restaurarlos al volver
-            try:
-                settings = QSettings("ProyectoSimulacion", "AppConfig")
-                settings.setValue("rules_last_f1_idx", self.combo_f1.currentIndex())
-                settings.setValue("rules_last_f2_idx", self.combo_f2.currentIndex())
-            except Exception as e:
-                print(f"No se pudo guardar estado visual: {e}")
+        if should_close: 
+            
+            self._save_current_grid_to_memory() # Asegurar actualización
+            
+            RulesFrameWindow._session_cache = {
+                "data": self._recopilar_datos_archivo(), # Todos los datos
+                "path": self.current_file_path,          # La ruta actual
+                "f1_idx": self.combo_f1.currentIndex(),  # Combo 1
+                "f2_idx": self.combo_f2.currentIndex()   # Combo 2
+            }
+            # ------------------------------
 
             self.closed.emit()
             event.accept()
@@ -1087,42 +1092,73 @@ class RulesFrameWindow(QMainWindow):
             
     def _try_autoload_state(self):
         """
-        Carga el último archivo trabajado y restaura la posición de los combos.
+        Intenta restaurar el estado desde la memoria de sesión (RAM).
+        - Si cerraste el programa: _session_cache es None -> Inicia VACÍO.
+        - Si solo cerraste la ventana: _session_cache tiene datos -> Restaura TODO.
         """
-        settings = QSettings("ProyectoSimulacion", "AppConfig")
+        cache = RulesFrameWindow._session_cache
         
-        # 1. Recuperar ruta (manejo relativo/absoluto)
-        rel_path = settings.value("last_rules_path")
-        if not rel_path: return
-
-        abs_path = os.path.abspath(rel_path)
-        if not os.path.exists(abs_path): return
-
-        # 2. Cargar datos silenciosamente
-        try:
-            data = self._cargar_json_nativo(abs_path)
-            if data:
-                self.current_file_path = abs_path
-                self._cargar_datos_archivo(data)
-                self.setWindowTitle(f"Editor de Reglas - {os.path.basename(abs_path)}")
+        if cache:
+            try:
+                # 1. Recuperar datos y ruta guardados
+                data = cache.get("data")
+                path = cache.get("path")
                 
-                # Actualizar snapshot para que no detecte cambios falsos al abrir
-                self.last_saved_state = self._get_current_state_string()
+                # Cargar la matriz
+                if data:
+                    self._cargar_datos_archivo(data)
                 
-                print(f"Estado restaurado desde: {abs_path}")
-
-                # 3. Restaurar posición de los combos (factores que estabas viendo)
-                idx1 = settings.value("rules_last_f1_idx", 0, type=int)
-                idx2 = settings.value("rules_last_f2_idx", 0, type=int)
+                # Restaurar ruta y título de ventana
+                self.current_file_path = path
+                if path:
+                    self.setWindowTitle(f"Editor de Reglas - {os.path.basename(path)}")
                 
-                # Validamos que los índices existan (por si borraste factores)
+                # 2. Restaurar posición visual exacta (qué estabas mirando)
+                idx1 = cache.get("f1_idx", 0)
+                idx2 = cache.get("f2_idx", 0)
+                
+                # Validamos índices por seguridad
                 if idx1 < self.combo_f1.count(): self.combo_f1.setCurrentIndex(idx1)
                 if idx2 < self.combo_f2.count(): self.combo_f2.setCurrentIndex(idx2)
+                
+                # Actualizamos el snapshot para que no detecte "cambios sin guardar" falsos al abrir
+                self.last_saved_state = self._get_current_state_string()
+                
+            except Exception as e:
+                print(f"Error restaurando sesión: {e}")
+        else:
+            print("Inicio limpio (sin sesión previa en memoria).")
 
-        except Exception as e:
-            print(f"Error restaurando estado: {e}")
             
-                    
+    def _restore_from_session(self):
+        """Restaura el estado desde la memoria temporal (RAM)."""
+        cache = RulesFrameWindow._session_cache
+        if not cache: return
+
+        try:
+            # 1. Recuperar datos y ruta
+            data = cache.get("data")
+            path = cache.get("path")
+            
+            if data:
+                self._cargar_datos_archivo(data)
+                self.current_file_path = path
+                if path:
+                    self.setWindowTitle(f"Editor de Reglas - {os.path.basename(path)}")
+
+            # 2. Restaurar posición visual (combos)
+            idx1 = cache.get("f1_idx", 0)
+            idx2 = cache.get("f2_idx", 0)
+            
+            if idx1 < self.combo_f1.count(): self.combo_f1.setCurrentIndex(idx1)
+            if idx2 < self.combo_f2.count(): self.combo_f2.setCurrentIndex(idx2)
+            
+            print("Sesión restaurada desde memoria.")
+            
+        except Exception as e:
+            print(f"Error restaurando sesión: {e}")
+            
+                        
     # --- DIÁLOGOS Y ESTILOS ---
     def _show_styled_info(self, title, text, icon=QMessageBox.Information):
         msg = QMessageBox(self); msg.setIcon(icon); msg.setWindowTitle(title); msg.setText(text)

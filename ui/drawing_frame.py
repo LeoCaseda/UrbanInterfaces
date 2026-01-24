@@ -1,4 +1,5 @@
 import sys
+import shutil 
 import os
 import json
 
@@ -6,7 +7,7 @@ from PyQt5.QtWidgets import (
     QMainWindow, QAction, QDockWidget, QWidget, QVBoxLayout, QLineEdit, 
     QToolBar, QActionGroup, QFormLayout, QLabel, QSlider, QComboBox, 
     QDoubleSpinBox, QSpinBox, QCheckBox, QPushButton, QFileDialog, 
-    QMessageBox, QStyleFactory, QApplication, QGraphicsView, QUndoStack
+    QMessageBox, QStyleFactory, QApplication, QGraphicsView, QUndoStack, QInputDialog
 )
 from PyQt5.QtCore import Qt, QSettings, pyqtSignal
 from PyQt5.QtGui import QIcon
@@ -514,32 +515,125 @@ class Drawing_Frame(QMainWindow):
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
     def _save_project_dialog(self):
-        """Manejador del botón Guardar: Delega la serialización a la Vista."""
-        path, _ = QFileDialog.getSaveFileName(self, "Guardar proyecto", "", "Proyecto (*.json)")
-        if not path: 
-            return
-            
+        """
+        Manejador del botón Guardar:
+        OBLIGA al usuario a guardar en la carpeta '/projects' de la raíz.
+        """
+        # 1. Definir rutas base
         try:
-            # 1. Obtener datos de la escena (Figuras) llamando a drawing_view
+            project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+            projects_dir = os.path.join(project_root, "projects")
+            os.makedirs(projects_dir, exist_ok=True)
+
+            # --- CORRECCIÓN VISUAL: Crear instancia de Diálogo para poder aplicar ESTILOS ---
+            dialog = QInputDialog(self)
+            dialog.setWindowTitle("Guardar Proyecto")
+            dialog.setLabelText("Nombre del proyecto (se guardará en /projects):")
+            dialog.setInputMode(QInputDialog.TextInput)
+            
+            # ESTILO OSCURO (Slate Theme) IGUAL AL RESTO DE TU APP
+            dialog.setStyleSheet("""
+                QDialog {
+                    background-color: #0f172a;
+                }
+                QLabel {
+                    color: #e2e8f0;
+                    font-size: 14px;
+                    font-weight: bold;
+                }
+                QLineEdit {
+                    background-color: #1e293b;
+                    color: #ffffff;
+                    border: 1px solid #475569;
+                    border-radius: 4px;
+                    padding: 6px;
+                }
+                QPushButton {
+                    background-color: #2563eb;
+                    color: white;
+                    border: 1px solid #1d4ed8;
+                    border-radius: 4px;
+                    padding: 6px 12px;
+                    min-width: 60px;
+                }
+                QPushButton:hover {
+                    background-color: #1d4ed8;
+                }
+            """)
+            
+            # Ejecutar diálogo
+            ok = dialog.exec_()
+            nombre = dialog.textValue()
+            
+            if not ok or not nombre.strip():
+                return # Cancelado o vacío
+
+            # --- FIN DEL BLOQUE DEL DIÁLOGO ---
+
+            # Asegurar extensión .json
+            if not nombre.lower().endswith(".json"):
+                nombre += ".json"
+            
+            # Ruta completa forzada
+            final_path = os.path.join(projects_dir, nombre)
+
+            # 3. Verificar si ya existe para pedir confirmación de sobrescritura
+            if os.path.exists(final_path):
+                reply = self._show_styled_question(
+                    "Sobrescribir", 
+                    f"El proyecto '{nombre}' ya existe.\n¿Desea sobrescribirlo?"
+                )
+                if reply != QMessageBox.Yes:
+                    return
+
+            # ---------------------------------------------------------
+            # LOGICA DE GUARDADO (Igual que antes, gestionando imágenes)
+            # ---------------------------------------------------------
+            
+            # A. Obtener datos
             project_data = self.view.get_scene_data()
             
-            # 2. Agregar metadatos de la UI (Imagen de fondo si existe)
-            bg_path = getattr(self.view, "file_path", None)
-            if bg_path:
-                project_data["background_image"] = bg_path
+            # B. Gestionar Imagen (Centralizar en /imagenes)
+            bg_path_origen = getattr(self.view, "file_path", None)
+            
+            if bg_path_origen and os.path.exists(bg_path_origen):
+                imagenes_central_dir = os.path.join(project_root, "imagenes")
+                os.makedirs(imagenes_central_dir, exist_ok=True)
                 
-            # 3. Escribir a disco
-            with open(path, 'w', encoding='utf-8') as f:
+                nombre_img = os.path.basename(bg_path_origen)
+                destino_img = os.path.join(imagenes_central_dir, nombre_img)
+                
+                # Copiar imagen si es necesario
+                if os.path.abspath(bg_path_origen) != os.path.abspath(destino_img):
+                    try:
+                        import shutil
+                        shutil.copy2(bg_path_origen, destino_img)
+                    except Exception as e:
+                        print(f"Error copiando imagen: {e}")
+
+                # C. Guardar ruta limpia "imagenes/foto.jpg"
+                ruta_limpia = os.path.join("imagenes", nombre_img)
+                # Normalizamos slashes para JSON (opcional pero recomendable)
+                project_data["background_image"] = ruta_limpia.replace("\\", "/")
+                
+                # Actualizar vista
+                self.view.file_path = destino_img
+
+            # 4. Escribir JSON en la ruta forzada
+            with open(final_path, 'w', encoding='utf-8') as f:
                 json.dump(project_data, f, indent=4)
                 
-            self._show_styled_message_box("Proyecto", "Proyecto guardado correctamente.")
-            
+            self._show_styled_message_box("Éxito", f"Proyecto guardado en:\n{nombre}")
+
         except Exception as e:
             print(f"Error guardando: {e}")
+            import traceback
+            traceback.print_exc()
             self._show_styled_message_box("Error", f"No se pudo guardar:\n{e}", QMessageBox.Critical)
-
+            
+                   
     def _open_project_dialog(self):
-        """Manejador del botón Abrir: Lee JSON y delega la reconstrucción a la Vista."""
+        """Manejador del botón Abrir: Reconstruye la ruta absoluta de la imagen."""
         path, _ = QFileDialog.getOpenFileName(self, "Abrir proyecto", "", "Proyecto (*.json)")
         if not path: 
             return
@@ -549,12 +643,23 @@ class Drawing_Frame(QMainWindow):
             with open(path, 'r', encoding='utf-8') as f:
                 project_data = json.load(f)
             
-            # 2. Restaurar imagen de fondo (si existe en el json y en el disco)
-            bg_path = project_data.get("background_image")
-            if bg_path and os.path.exists(bg_path):
-                self.view.load_background_image_from_path(bg_path)
+            # 2. Restaurar imagen de fondo
+            rel_bg_path = project_data.get("background_image")
             
-            # 3. Restaurar figuras (Enviamos los datos a la vista)
+            if rel_bg_path:
+                project_dir = os.path.dirname(path)
+                abs_bg_path = os.path.abspath(os.path.join(project_dir, rel_bg_path))
+                
+                # Verificamos si existe la reconstruida
+                if os.path.exists(abs_bg_path):
+                    self.view.load_background_image_from_path(abs_bg_path)
+                # Fallback: por si es un proyecto viejo con ruta absoluta que aún sirve
+                elif os.path.exists(rel_bg_path):
+                    self.view.load_background_image_from_path(rel_bg_path)
+                else:
+                    print(f"Aviso: No se encontró la imagen en {abs_bg_path}")
+            
+            # 3. Restaurar figuras
             self.view.load_scene_from_data(project_data)
             
             self._show_styled_message_box("Proyecto", "Proyecto cargado correctamente.")
@@ -564,6 +669,55 @@ class Drawing_Frame(QMainWindow):
             import traceback
             traceback.print_exc()
             self._show_styled_message_box("Error", f"No se pudo abrir:\n{e}", QMessageBox.Critical)
+
+
+    def _show_styled_question(self, title, text):
+        """
+        Muestra un diálogo de pregunta (Yes/No) con estilo oscuro.
+        Devuelve QMessageBox.Yes o QMessageBox.No
+        """
+        msg = QMessageBox(self)
+        msg.setIcon(QMessageBox.Question)
+        msg.setWindowTitle(title)
+        msg.setText(text)
+        
+        # 1. Estilo Fusion necesario para QSS
+        msg.setStyle(QStyleFactory.create("Fusion"))
+
+        # 2. CSS Oscuro
+        msg.setStyleSheet("""
+            QMessageBox { background-color: #0f172a; }
+            QLabel { color: #e2e8f0; font-size: 14px; }
+        """)
+
+        # 3. Botones
+        yes_btn = msg.addButton(QMessageBox.Yes)
+        no_btn = msg.addButton(QMessageBox.No)
+        
+        # Estilo botón SÍ (Azul)
+        yes_btn.setStyleSheet("""
+            QPushButton { 
+                background-color: #2563eb; color: white; 
+                border: 1px solid #1d4ed8; border-radius: 6px; 
+                padding: 6px 12px; font-weight: 600; min-width: 60px;
+            }
+            QPushButton:hover { background-color: #1d4ed8; }
+        """)
+        
+        # Estilo botón NO (Gris)
+        no_btn.setStyleSheet("""
+            QPushButton { 
+                background-color: #334155; color: white; 
+                border: 1px solid #475569; border-radius: 6px; 
+                padding: 6px 12px; font-weight: 600; min-width: 60px;
+            }
+            QPushButton:hover { background-color: #475569; }
+        """)
+        
+        msg.setDefaultButton(no_btn)
+        msg.exec_()
+        
+        return QMessageBox.Yes if msg.clickedButton() == yes_btn else QMessageBox.No
 
     def _show_styled_message_box(self, title: str, text: str, icon: QMessageBox.Icon = QMessageBox.Information):
         """Helper para mensajes bonitos (si no lo tenías ya)."""
