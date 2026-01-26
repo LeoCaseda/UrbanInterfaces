@@ -412,7 +412,7 @@ class Main_Frame(QWidget):
         try:
             # Opción 1: Intentar usar tu gestor de datos existente (si tienes core.data_manager)
             try:
-                from core.data_manager import load_factores
+                from data.data_manager import load_factores
                 factores = load_factores()
                 if factores: return factores
             except ImportError:

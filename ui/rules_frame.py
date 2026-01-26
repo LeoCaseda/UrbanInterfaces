@@ -13,7 +13,7 @@ from PyQt5.QtGui import QIcon
 
 # Importar funciones de gestión de datos
 try:
-    from core.data_manager import load_factores, save_rules_file, load_rules_file
+    from data.data_manager import load_factores, save_rules_file, load_rules_file
 except ImportError:
     load_factores = lambda: []
     save_rules_file = lambda x, y: None

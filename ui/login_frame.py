@@ -2,7 +2,7 @@ import sys
 import os 
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QPushButton, QLabel, QMessageBox, QApplication,
-    QStyleFactory
+    QStyleFactory, QFileDialog
 )
 from PyQt5.QtCore import Qt, pyqtSignal, QTimer
 from PyQt5.QtGui import QIcon
@@ -22,13 +22,7 @@ if PROJECT_ROOT not in sys.path:
 
 try:
     from ui.main_frame import Main_Frame
-    
-
     from ui.drawing_frame import Drawing_Frame
-    
-    # 'core' ahora es visible porque añadimos la raíz al path
-    from core.rules_loader import load_rules
-    
     from ui.rules_frame import RulesFrameWindow
     
     
@@ -173,32 +167,35 @@ class Login_Frame(QWidget):
         self.btn_simular.clicked.connect(self.simular_proyecto)
 
 
-
     def cargar_reglas(self):
+        """
+        Abre directamente el Editor de Reglas sin pedir archivo previo.
+        El usuario podrá crear desde cero o cargar adentro del editor.
+        """
         try:
-            self.rules = load_rules() 
+            # 1. Habilitamos los botones de Crear/Simular preventivamente.
+            #    (Confiamos en que RulesFrameWindow no dejará salir sin reglas válidas)
             self.btn_crear.setEnabled(True)
             self.btn_simular.setEnabled(True)
+            
+            # 2. Ocultar login y abrir ventana de Reglas
             self.hide()
             
             win = RulesFrameWindow(parent=None)
-            win.setAttribute(Qt.WA_DeleteOnClose, True)  # IMPORTANTE
+            win.setAttribute(Qt.WA_DeleteOnClose, True)
             win.closed.connect(self._on_child_closed)
             self._child_windows.add(win)
             win.show()
 
         except Exception as e:
-            print(f"Error en cargar_reglas: {e}")
+            print(f"Error abriendo editor de reglas: {e}")
             self._show_styled_message_box(
-                "Error de Carga", 
-                f"No se pudieron cargar las reglas.\n{e}",
+                "Error", 
+                f"No se pudo abrir el editor de reglas.\n{e}",
                 QMessageBox.Critical
             )
-            self.btn_crear.setEnabled(False) 
-            self.btn_simular.setEnabled(False)
-            if self.isHidden():
-                self.show()
-
+            self.show()
+    
     def _on_child_closed(self):
         """Maneja el cierre de ventanas hijas de forma segura."""
         sender = self.sender()
