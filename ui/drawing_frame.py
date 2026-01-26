@@ -718,7 +718,7 @@ class Drawing_Frame(QMainWindow):
         msg.exec_()
         
         return QMessageBox.Yes if msg.clickedButton() == yes_btn else QMessageBox.No
-
+    
     def _show_styled_message_box(self, title: str, text: str, icon: QMessageBox.Icon = QMessageBox.Information):
         """Helper para mensajes bonitos (si no lo tenías ya)."""
         msg = QMessageBox(self)
