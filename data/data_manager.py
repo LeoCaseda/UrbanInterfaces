@@ -59,6 +59,15 @@ def load_rules_file(filepath):
     except Exception as e:
         print(f"Error al cargar reglas: {e}")
         return None
+    
+def save_factores(lista_factores):
+    """Guarda la lista de factores en el JSON."""
+    ensure_data_dir()
+    try:
+        with open(FACTORES_FILE, 'w', encoding='utf-8') as f:
+            json.dump(lista_factores, f, indent=4, ensure_ascii=False)
+    except Exception as e:
+        print(f"Error al guardar factores: {e}")
 
 def load_factores():
     """
@@ -81,16 +90,6 @@ def load_factores():
     except Exception as e:
         print(f"Error al cargar factores: {e}")
         return list(DEFAULT_FACTORES)
-
-def save_factores(lista_factores):
-    """Guarda la lista de factores en el JSON."""
-    ensure_data_dir()
-    try:
-        with open(FACTORES_FILE, 'w', encoding='utf-8') as f:
-            json.dump(lista_factores, f, indent=4, ensure_ascii=False)
-    except Exception as e:
-        print(f"Error al guardar factores: {e}")
-
 
 def save_project(data: Dict[str, Any], path: str) -> None:
     Path(path).write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
