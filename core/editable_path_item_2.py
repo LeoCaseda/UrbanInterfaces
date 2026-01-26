@@ -91,7 +91,7 @@ class SegmentItem(QGraphicsPathItem):
         super().__init__(parent)
         self._h1 = h1
         self._h2 = h2
-        self.setZValue(10)
+        self.setZValue(5)
 
         self._editable = False
         self._dragging_parent = False

@@ -66,8 +66,7 @@ class DrawingView(QGraphicsView):
         self._selection_overlay = None
         # --- Overlay para resaltar selección de interseccion (solo visual) ---
         self._intersection_overlay = None
-        # --- Intersección seleccionada (para resaltar sin depender del item) ---
-        self._selected_intersection_item = None
+        
         self.pan_mode = False
         self._panning = False
         self._pan_last = None
@@ -746,7 +745,6 @@ class DrawingView(QGraphicsView):
             return
 
         scene_pos = self.mapToScene(event.pos())
-        item = self.itemAt(event.pos())
 
         if event.button() == Qt.LeftButton and self.draw_mode == "Select":
             # 3) click vacío -> deseleccionar
