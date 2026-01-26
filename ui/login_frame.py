@@ -2,7 +2,7 @@ import sys
 import os 
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QPushButton, QLabel, QMessageBox, QApplication,
-    QStyleFactory, QFileDialog
+    QStyleFactory
 )
 from PyQt5.QtCore import Qt, pyqtSignal, QTimer
 from PyQt5.QtGui import QIcon

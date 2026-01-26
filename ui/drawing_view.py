@@ -5,12 +5,16 @@ from PyQt5.QtWidgets import (
 from PyQt5.QtGui import QPixmap, QPen, QColor, QPainter, QPainterPath, QBrush, QPolygonF
 from PyQt5.QtCore import Qt, QPointF, pyqtSignal, QTimer
 from .editable_path_item_2 import EditablePathItem, HandleItem
-from ui.load_frame import FactorDialog
+from .load_frame import FactorDialog
 
 #Import Intersecciones
 from itertools import combinations
 from shapely.geometry import LineString, Polygon, MultiPolygon, GeometryCollection
 from shapely.ops import unary_union, polygonize
+
+#Import Modelo y gestor de factores
+from core.factor_registry import FactorRegistry
+from core.factor_model import FactorModel
 
 #Import Retroceder y Avanzar
 try:
@@ -18,8 +22,6 @@ try:
 except ImportError:
     AddItemCommand = None
     DeleteItemCommand = None
-
-
 
 
 
@@ -44,6 +46,7 @@ class DrawingView(QGraphicsView):
         self.setScene(self.scene)
 
         self.undo_stack = None
+        self.factor_registry = FactorRegistry() #Esta clase se encarga de almacenar los factores (solo props)
         self.shapes = []
         self.file_path = None
         
@@ -66,7 +69,7 @@ class DrawingView(QGraphicsView):
         self._selection_overlay = None
         # --- Overlay para resaltar selección de interseccion (solo visual) ---
         self._intersection_overlay = None
-        
+
         self.pan_mode = False
         self._panning = False
         self._pan_last = None
@@ -786,11 +789,54 @@ class DrawingView(QGraphicsView):
                     # overlay estético
                     self._highlight_shape_readonly(clicked_shape)
 
-                    # props al panel
-                    if hasattr(clicked_shape, "get_properties"):
-                        self.shapeSelected.emit(clicked_shape.get_properties())
-                    else:
-                        self.shapeSelected.emit({"tipo": "figura"})
+                    # props al panel (formato PLANO compatible con Main_frame.py)
+                    data_out = {"tipo": "figura"}
+
+                    try:
+                        factor_id = clicked_shape.get_id() if hasattr(clicked_shape, "get_id") else None
+                        model = self.factor_registry.get(int(factor_id)) if (factor_id is not None and hasattr(self, "factor_registry")) else None
+
+                        if model is not None:
+                            # --- Metadata ---
+                            data_out.update({
+                                "tipo_factor": model.tipo_factor,
+                                "componente": model.componente,
+                                "nombre_factor": model.nombre,
+                                "tipo_rol": model.tipo_rol,
+                                "tipo_permeabilidad": model.permeabilidad,
+                                "Evaluacion_social": model.coef_valoracion,
+                            })
+
+                            # --- Props actuales ---
+                            data_out.update({
+                                "masa_critica": float(model.props.get("masa_critica", 0.0)),
+                                "diversidad": float(model.props.get("diversidad", 0.0)),
+                                "orden": float(model.props.get("orden", 0.0)),
+                                "entropía": float(model.props.get("entropía", 0.0)),
+                                "calidad": float(model.props.get("calidad", 0.0)),
+                            })
+
+                            # --- Coefs ---
+                            data_out.update({
+                                "coef_crecimiento": float(model.coef_crecimiento),
+                                "coef_mantenimiento": float(model.coef_mantenimiento),
+                            })
+
+                            # opcional si tu panel los quiere:
+                            # data_out["I_raw"] = float(model.I_raw)
+                            # data_out["alive"] = bool(model.alive)
+
+                        else:
+                            # fallback transición (archivos viejos / modelo no creado)
+                            if hasattr(clicked_shape, "get_properties"):
+                                data_out.update(clicked_shape.get_properties())
+
+                    except Exception:
+                        if hasattr(clicked_shape, "get_properties"):
+                            data_out.update(clicked_shape.get_properties())
+
+                    self.shapeSelected.emit(data_out)
+
                 else:
                     # click en vacío
                     self._selected_shape = None
@@ -909,8 +955,66 @@ class DrawingView(QGraphicsView):
                 current_shape = self.editable_item
 
                 def save_callback(propiedades):
+                    # ID puente item -> modelo
+                    factor_id = current_shape.get_id() if hasattr(current_shape, "get_id") else None
+                    if factor_id is None:
+                        # fallback (no debería pasar)
+                        factor_id = id(current_shape)
+
+                    # prev_props = lo ingresado por el usuario
+                    prev_props = {
+                        "masa_critica": float(propiedades.get("masa_critica", 0.0)),
+                        "orden": float(propiedades.get("orden", 0.0)),
+                        "calidad": float(propiedades.get("calidad", 0.0)),
+                        "entropia": float(propiedades.get("entropía", 0.0)),
+                        "diversidad": float(propiedades.get("diversidad", 0.0)),
+                    }
+
+                    # props = copia + aplicar coeficientes (pre-reglas)
+                    tipo_factor = propiedades.get("tipo_factor", "Fisicos")
+                    componente = propiedades.get("componente", "")
+                    nombre = propiedades.get("nombre_factor", "")  # o la key real que uses
+                    tipo_rol = propiedades.get("tipo_rol", "Gestor")
+                    permeabilidad = propiedades.get("tipo_permeabilidad", "Cerrado")
+                    valoracion_social = propiedades.get("valoracion_social", "Media")
+                    props = dict(prev_props)
+                    coef_crec = float(propiedades.get("coef_crecimiento", 1.0))
+                    coef_mant = float(propiedades.get("coef_mantenimiento", 1.0))
+                    props["masa_critica"] *= coef_crec
+                    props["calidad"] *= coef_mant
+
+                    # init (por ahora si no existe, queda auto)
+                    init_mode = propiedades.get("init_mode", "auto")
+                    init_trends = propiedades.get("init_trends", None)  # dict prop->(-1/0/1) o None
+
+                    # Crear y registrar el modelo
+                    model = FactorModel(
+                        factor_id=int(factor_id),
+
+                        tipo_factor=tipo_factor,
+                        componente=componente,
+                        nombre=nombre,
+                        tipo_rol=tipo_rol,
+                        permeabilidad=permeabilidad,
+                        valoracion_social=valoracion_social,
+
+                        prev_props=prev_props,
+                        props=props,
+                        coef_crecimiento=coef_crec,
+                        coef_mantenimiento=coef_mant,
+                        init_mode=init_mode,
+                        init_trends=init_trends,
+                        alive=True,
+                    )
+
+                    model.compute_intelligence()
+                    self.factor_registry.add(model)
+
+                    # Compatibilidad temporal: mantené esto mientras el resto del proyecto
+                    # siga leyendo item.get_properties() en algunos lugares.
                     if hasattr(current_shape, 'set_properties'):
                         current_shape.set_properties(propiedades)
+
 
                 # 3. ABRIR EL DIÁLOGO CON EL CALLBACK
                 dlg = FactorDialog(on_save_callback=save_callback, parent=self.window())
@@ -919,7 +1023,7 @@ class DrawingView(QGraphicsView):
                 if dlg.exec_():
                     if self.undo_stack is not None:
                         try:
-                            from core.commands import AddItemCommand
+                            from ui.commands import AddItemCommand
                             cmd = AddItemCommand(self, self.scene, self.editable_item, self.shapes, "Forma libre")
                             self.undo_stack.push(cmd)
                         except ImportError:
@@ -982,6 +1086,60 @@ class DrawingView(QGraphicsView):
                 current_shape = self.editable_item
 
                 def save_callback(propiedades):
+                    # --- Crear/registrar FactorModel en el registry ---
+                    factor_id = current_shape.get_id() if hasattr(current_shape, "get_id") else None
+                    if factor_id is None:
+                        factor_id = id(current_shape)  # fallback
+
+                    # prev_props = lo ingresado por el usuario
+                    prev_props = {
+                        "masa_critica": float(propiedades.get("masa_critica", 0.0)),
+                        "orden": float(propiedades.get("orden", 0.0)),
+                        "calidad": float(propiedades.get("calidad", 0.0)),
+                        "entropia": float(propiedades.get("entropía", 0.0)),
+                        "diversidad": float(propiedades.get("diversidad", 0.0)),
+                    }
+                    
+                    # props = copia + aplicar coeficientes (pre-reglas)
+                    tipo_factor = propiedades.get("tipo_factor", "Fisicos")
+                    componente = propiedades.get("componente", "")
+                    nombre = propiedades.get("nombre_factor", "")  # o la key real que uses
+                    tipo_rol = propiedades.get("tipo_rol", "Gestor")
+                    permeabilidad = propiedades.get("tipo_permeabilidad", "Cerrado")
+                    valoracion_social = propiedades.get("valoracion_social", "Media")
+                    props = dict(prev_props)
+                    coef_crec = float(propiedades.get("coef_crecimiento", 1.0))
+                    coef_mant = float(propiedades.get("coef_mantenimiento", 1.0))
+                    props["masa_critica"] *= coef_crec
+                    props["calidad"] *= coef_mant
+
+                    # init (si todavía no existe en el dialog, queda auto)
+                    init_mode = propiedades.get("init_mode", "auto")
+                    init_trends = propiedades.get("init_trends", None)
+
+                    model = FactorModel(
+                        factor_id=int(factor_id),
+
+                        tipo_factor=tipo_factor,
+                        componente=componente,
+                        nombre=nombre,
+                        tipo_rol=tipo_rol,
+                        permeabilidad=permeabilidad,
+                        valoracion_social=valoracion_social,
+
+                        prev_props=prev_props,
+                        props=props,
+                        coef_crecimiento=coef_crec,
+                        coef_mantenimiento=coef_mant,
+                        init_mode=init_mode,
+                        init_trends=init_trends,
+                        alive=True,
+                    )
+
+                    model.compute_intelligence()
+                    self.factor_registry.add(model)
+
+                    # ✅ Compatibilidad temporal: mantené las props en el item mientras migra el proyecto
                     if hasattr(current_shape, "set_properties"):
                         current_shape.set_properties(propiedades)
 

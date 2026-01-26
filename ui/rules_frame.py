@@ -5,19 +5,17 @@ import json
 from PyQt5.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, 
     QMenuBar, QAction, QComboBox, QLabel, QPushButton, QFrame, 
-    QGridLayout, QSpacerItem, QSizePolicy, QStyleFactory,
-    QInputDialog, QMessageBox, QScrollArea, QFileDialog, QDoubleSpinBox
+    QGridLayout, QSizePolicy, QStyleFactory, QInputDialog, 
+    QMessageBox, QScrollArea, QFileDialog, QDoubleSpinBox
 )
 from PyQt5.QtCore import pyqtSignal, Qt, QSettings
 from PyQt5.QtGui import QIcon
 
 # Importar funciones de gestión de datos
 try:
-    from data.data_manager import load_factores, save_rules_file, load_rules_file
+    from data.data_manager import load_factores
 except ImportError:
     load_factores = lambda: []
-    save_rules_file = lambda x, y: None
-    load_rules_file = lambda x: None
 
 # --- Lógica de Path ---
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))

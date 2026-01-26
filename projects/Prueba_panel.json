@@ -1,0 +1,128 @@
+{
+    "version": "1.1",
+    "canvas_width": 695.2320675105484,
+    "canvas_height": 570.337552742616,
+    "items": [
+        {
+            "type": "EditablePathItem",
+            "id": 1,
+            "shape_type": "Polyline",
+            "closed": true,
+            "points": [
+                [
+                    210.97046413502107,
+                    324.05063291139237
+                ],
+                [
+                    637.9746835443037,
+                    219.40928270042193
+                ],
+                [
+                    749.3670886075948,
+                    594.0928270042193
+                ],
+                [
+                    391.5611814345991,
+                    572.1518987341772
+                ]
+            ],
+            "properties": {
+                "tipo_factor": "Fisicos",
+                "componente": "1 - TRAZADO",
+                "nombre_factor": "cdw",
+                "diversidad": 1.0,
+                "masa_critica": 1.0,
+                "orden": 1.0,
+                "entrop\u00eda": 1.0,
+                "calidad": 1.0,
+                "coef_crecimiento": 1.0,
+                "coef_mantenimiento": 1.0,
+                "tipo_permeabilidad": "Cerrado",
+                "tipo_rol": "Gestor",
+                "valoracion_social": "Media"
+            },
+            "pen_color": "#000000",
+            "pen_width": 2.0,
+            "z_value": 0.0,
+            "handle_pens": [
+                {
+                    "color": "#000000",
+                    "width": 2.0
+                },
+                {
+                    "color": "#000000",
+                    "width": 2.0
+                },
+                {
+                    "color": "#000000",
+                    "width": 2.0
+                },
+                {
+                    "color": "#000000",
+                    "width": 2.0
+                }
+            ]
+        },
+        {
+            "type": "EditablePathItem",
+            "id": 2,
+            "shape_type": "Polyline",
+            "closed": true,
+            "points": [
+                [
+                    440.506329113924,
+                    140.084388185654
+                ],
+                [
+                    459.07172995780587,
+                    697.0464135021097
+                ],
+                [
+                    64.1350210970464,
+                    580.590717299578
+                ],
+                [
+                    136.70886075949366,
+                    136.70886075949366
+                ]
+            ],
+            "properties": {
+                "tipo_factor": "Fisicos",
+                "componente": "1 - TRAZADO",
+                "nombre_factor": "dcdas",
+                "diversidad": 2.0,
+                "masa_critica": 2.0,
+                "orden": 2.0,
+                "entrop\u00eda": 2.0,
+                "calidad": 2.0,
+                "coef_crecimiento": 2.0,
+                "coef_mantenimiento": 2.0,
+                "tipo_permeabilidad": "Abierto",
+                "tipo_rol": "Transmisor",
+                "valoracion_social": "Baja"
+            },
+            "pen_color": "#000000",
+            "pen_width": 2.0,
+            "z_value": 0.0,
+            "handle_pens": [
+                {
+                    "color": "#000000",
+                    "width": 2.0
+                },
+                {
+                    "color": "#000000",
+                    "width": 2.0
+                },
+                {
+                    "color": "#000000",
+                    "width": 2.0
+                },
+                {
+                    "color": "#000000",
+                    "width": 2.0
+                }
+            ]
+        }
+    ],
+    "background_image": "imagenes/mapa.jpg"
+}

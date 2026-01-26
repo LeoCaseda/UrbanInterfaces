@@ -1,17 +1,16 @@
-import sys 
 import gc
 from PyQt5.QtCore import Qt, QTimer, pyqtSignal, QSettings
-from PyQt5.QtGui import QIcon, QBrush, QColor, QPen 
+from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import (
-    QApplication, QWidget, QLabel, QPushButton, QLineEdit, QVBoxLayout, 
-    QHBoxLayout, QProgressBar, QGraphicsView, QGraphicsScene,
-    QSplitter, QFrame, QSizePolicy, QComboBox, QGroupBox, QGridLayout,
-    QSpacerItem, QSpinBox, QStyleFactory, QFileDialog, QMessageBox
+    QWidget, QLabel, QPushButton, QLineEdit, QVBoxLayout, QHBoxLayout, 
+    QProgressBar, QGraphicsView, QSplitter, QFrame, QSizePolicy, QComboBox, 
+    QGroupBox, QGridLayout, QSpacerItem, QSpinBox, QStyleFactory, QFileDialog, 
+    QMessageBox
 )
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
 import matplotlib.pyplot as plt 
-from core.drawing_view import DrawingView
+from .drawing_view import DrawingView
 import json
 import os
 
@@ -506,6 +505,7 @@ class Main_Frame(QWidget):
         self.ed_or.setText(get_str("orden"))
         self.ed_eam.setText(get_str("entropía")) # Asumiendo que EN es Entropía
         self.ed_ca.setText(get_str("calidad"))
+        self.ed_en.setText(get_str("evaluacion_social"))
         # ESoc no vi campo en tu load_frame, revisa si guardaste algo para esto
         
         self.ed_crecim.setText(get_str("coef_crecimiento"))

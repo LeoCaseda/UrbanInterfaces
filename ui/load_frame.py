@@ -1,9 +1,9 @@
 import sys
 from PyQt5.QtCore import QTimer
 from PyQt5.QtCore import Qt
-from PyQt5.QtGui import QIcon, QDoubleValidator, QFont, QStandardItemModel, QStandardItem
+from PyQt5.QtGui import QIcon, QFont, QStandardItemModel, QStandardItem
 from PyQt5.QtWidgets import (
-    QApplication, QDialog, QWidget, QLabel, QComboBox, QLineEdit, QDoubleSpinBox,
+    QApplication, QDialog, QLabel, QComboBox, QLineEdit, QDoubleSpinBox,
     QPushButton, QFormLayout, QVBoxLayout, QHBoxLayout, QFrame, QMessageBox, QSpacerItem,
     QSizePolicy, QScrollArea
 )

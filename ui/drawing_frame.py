@@ -14,8 +14,7 @@ from PyQt5.QtGui import QIcon
 
 # --- Importaciones Reales del Proyecto ---
 try:
-    from core.drawing_view import DrawingView
-    from data.data_manager import save_project, load_project
+    from .drawing_view import DrawingView
 except ImportError:
     print("Advertencia: No se pudieron importar los módulos 'core'. Usando simuladores (stubs).")
     # --- Stubs Mínimos para que el editor no marque error ---
@@ -36,9 +35,6 @@ except ImportError:
         # Señal simulada si no existe en la clase real importada
         if not hasattr(DrawingView, 'zoomChanged'):
             DrawingView.zoomChanged = pyqtSignal(float)
-
-    if 'save_project' not in locals(): save_project = lambda data, path: print(f"Sim: Guardar {path}")
-    if 'load_project' not in locals(): load_project = lambda path: {"background_image": "sim/path.jpg"}
 
 import os
 
