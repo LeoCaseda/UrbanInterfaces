@@ -32,8 +32,12 @@ class DrawingView(QGraphicsView):
     selectedShapeChanged = pyqtSignal(object) 
     shapeSelected = pyqtSignal(dict) 
     
-    def __init__(self, parent=None, enable_drawing: bool = True):
+    def __init__(self, parent=None, enable_drawing: bool = True, current_factors=None, categories_map=None):
         super().__init__()
+        
+        # Guardamos la lista de factores del archivo de reglas
+        self.current_factors = current_factors
+        self.categories_map = categories_map
         
         self._next_shape_id = 1  # <-- NUEVO ID
         self._intersections_data = []  # <-- NUEVO (opcional, para consultar luego)
@@ -1017,7 +1021,11 @@ class DrawingView(QGraphicsView):
 
 
                 # 3. ABRIR EL DIÁLOGO CON EL CALLBACK
-                dlg = FactorDialog(on_save_callback=save_callback, parent=self.window())
+                dlg = FactorDialog(on_save_callback=save_callback, 
+                    parent=self.window(),
+                    allowed_factors=self.current_factors,
+                    categories_map=self.categories_map
+                )
 
                 # 4. Verificar si el usuario guardó
                 if dlg.exec_():
@@ -1144,7 +1152,11 @@ class DrawingView(QGraphicsView):
                         current_shape.set_properties(propiedades)
 
                 # ✅ Pasar callback igual que en Freehand
-                dlg = FactorDialog(on_save_callback=save_callback, parent=self.window())
+                dlg = FactorDialog(on_save_callback=save_callback, 
+                    parent=self.window(),
+                    allowed_factors=self.current_factors,
+                    categories_map=self.categories_map
+                )
 
                 if dlg.exec_():
                     if hasattr(self, 'undo_stack') and self.undo_stack is not None:

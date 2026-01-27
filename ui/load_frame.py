@@ -13,6 +13,13 @@ try:
     from .validacion import Validacion
 except Exception:
     Validacion = None  # si no está disponible, aviso al usuario al guardar
+    
+    
+try:
+    from data.data_manager import get_default_factors_strings, get_default_factors_dict
+except ImportError:
+    get_default_factors_strings = lambda: []
+    get_default_factors_dict = lambda: {}
 
 
 class Card(QFrame):
@@ -41,11 +48,19 @@ class SelectAllDoubleSpinBox(QDoubleSpinBox):
 
 
 class FactorDialog(QDialog):
-    def __init__(self, on_save_callback=None, parent=None):
+    def __init__(self, on_save_callback=None, parent=None, allowed_factors=None, categories_map=None):
         super().__init__(parent)
         self.on_save_callback = on_save_callback
         #self._saved = False  # bloquear cierre hasta guardar (mismo comportamiento que tu Tk)
+        
 
+        self.allowed_factors_strings = allowed_factors if allowed_factors else []
+        self.categories_map = categories_map if categories_map else {}
+        
+        if not self.allowed_factors_strings:
+            from data.data_manager import get_default_factors_strings, get_default_factors_dict
+            self.allowed_factors_strings = get_default_factors_strings()
+            self.categories_map = get_default_factors_dict()
         # --- Ventana ---
         self.setWindowTitle("Ingreso de datos de interface")
         self.setWindowFlag(Qt.WindowCloseButtonHint, True)  # mostramos la X, pero la bloqueamos en closeEvent
@@ -349,75 +364,45 @@ class FactorDialog(QDialog):
         return -1
 
     def _actualizar_componentes(self, tipo_seleccionado: str):
-        """
-        Limpia y rellena el QComboBox 'componente' basado en el 'tipo_factor' seleccionado.
-        """
         model = self.componente.model()
         model.clear()
 
-        # --- Helpers para agregar ítems ---
-        def add_header(texto: str):
-            it = QStandardItem(texto)
-            it.setFlags(Qt.NoItemFlags)  # No seleccionable ni habilitable
-            f = QFont()
-            f.setBold(True)  # Negrita para verse como título
-            it.setFont(f)
+        # Helpers (Header / Item) igual que antes...
+        def add_header(texto):
+            from PyQt5.QtGui import QFont, QStandardItem
+            it = QStandardItem(texto); it.setFlags(Qt.NoItemFlags)
+            f = QFont(); f.setBold(True); it.setFont(f); model.appendRow(it)
+        def add_item(texto):
+            from PyQt5.QtGui import QStandardItem
+            it = QStandardItem(texto); it.setFlags(Qt.ItemIsSelectable | Qt.ItemIsEnabled)
             model.appendRow(it)
 
-        def add_item(texto: str):
-            it = QStandardItem(texto)
-            it.setFlags(Qt.ItemIsSelectable | Qt.ItemIsEnabled)
-            model.appendRow(it)
+        # Mapeo de seguridad para tildes
+        cat_map = { "Fisicos": "Fisicos", "Sociales": "Sociales", "Simbolicos": "Simbolicos", "Compuestos": "Compuestos" }
+        target_cat = cat_map.get(tipo_seleccionado, tipo_seleccionado)
 
-        # --- Lógica de población ---
-        if tipo_seleccionado == "Fisicos":
-            add_header("Físicos")
-            add_item("  1 - TRAZADO")
-            add_item("  2 - PARCELARIO")
-            add_item("  3 - DENSIDAD EDILICIA")
-            add_item("  4 - TIPOLOGÍA EDILICIA")
-            add_item("  5 - AREAS ESPECIALES")
-            add_item("  6 - INFRAEST. URBANA PROD.")
-            add_item("  7 - VERDE URBANO")
-            add_item("  8 - CORREDORES VERDES")
-            add_item("  9 - ESPACIOS VERDES")
-            add_item("  10 - INFRAESTRUCTURA DE")
-            add_item("  11 - SERVICIOS")
-            add_item("  12 - ESPACIO PÚBLICO")
-            add_item("  13 - MEDIO NATURAL")
-            add_item("  14 - SERVICIOS URBANOS")
-            add_item("  15 - FLUJO VEHICULAR")
-            add_item("  16 - NORMATIVA")
-            add_item("  17 - ARTE URBANO")
+        items_to_show = []
+        
+        for f_str in self.allowed_factors_strings:
+            try:
+                fid = int(f_str.split(' - ')[0])
+                # Buscar categoría en el mapa que recibimos
+                cat = self.categories_map.get(fid, "Otros")
+                
+                if cat == target_cat:
+                    items_to_show.append((fid, f_str))
+            except: continue
 
-        elif tipo_seleccionado == "Sociales":
-            add_header("Sociales")
-            add_item("  18 - POBLACION/DENSIDAD")
-            add_item("  19 - POBLACION/NSE")
-            add_item("  20 - APOB/AMBIENTE SOCIAL")
-            add_item("  21 - ACTIV. EN EL ESPACIO PUB.")
-            add_item("  22 - EQUIPAMIENTO")
-            add_item("  23 - COMERCIO")
-            add_item("  24 - USO DEL SUELO")
-            add_item("  25 - FLUJO PEATONAL")
-            add_item("  26 - FLUJO PEATONAL ESTAC.")
+        if items_to_show:
+            items_to_show.sort(key=lambda x: x[0])
+            add_header(f"--- {tipo_seleccionado.upper()} ---")
+            for _, text in items_to_show:
+                add_item(f"  {text}")
+        else:
+            add_header("(Vacío)")
 
-        elif tipo_seleccionado == "Simbolicos":
-            add_header("Simbólicos")
-            add_item("  27 - SIMBOLISMO ESPACIO PÚB.")
-            add_item("  28 - SIMBOLISMO ACTIVIDADES")
-            add_item("  29 - SIMBOLISMO EDIFICIOS")
-
-        elif tipo_seleccionado == "Compuestos":
-            add_header("Compuestos")
-            add_item("  30 - CONFORT AMBIENTAL")
-            add_item("  31 - ACCESIBILIDAD")
-            add_item("  32 - VALOR DEL SUELO")
-
-        # Seleccionar por defecto el primer ítem real (no encabezado)
         idx = self._first_selectable_row(model)
-        if idx >= 0:
-            self.componente.setCurrentIndex(idx)
+        if idx >= 0: self.componente.setCurrentIndex(idx)
 
 
     def _collect_data(self):

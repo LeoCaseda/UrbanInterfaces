@@ -6,16 +6,16 @@ from PyQt5.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, 
     QMenuBar, QAction, QComboBox, QLabel, QPushButton, QFrame, 
     QGridLayout, QSizePolicy, QStyleFactory, QInputDialog, 
-    QMessageBox, QScrollArea, QFileDialog, QDoubleSpinBox
+    QMessageBox, QScrollArea, QFileDialog, QDoubleSpinBox, QDialog, QLineEdit
 )
 from PyQt5.QtCore import pyqtSignal, Qt, QSettings
 from PyQt5.QtGui import QIcon
 
 # Importar funciones de gestión de datos
-try:
-    from data.data_manager import load_factores
-except ImportError:
-    load_factores = lambda: []
+from data.data_manager import (
+    get_default_factors_dict,
+    get_default_factors_strings
+)
 
 # --- Lógica de Path ---
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
@@ -376,20 +376,9 @@ class RulesFrameWindow(QMainWindow):
         
         self.current_file_path = None
         
-        self.factores = load_factores()
-        if not self.factores:
-             self.factores = [
-                "1 - TRAZADO", "2 - PARCELARIO", "3 - DENSIDAD EDILICIA", "4 - TIPOLOGÍA EDILICIA", 
-                "5 - AREAS ESPECIALES", "6 - INFRAEST. URBANA PROD.", "7 - VERDE URBANO", 
-                "8 - CORREDORES VERDES", "9 - ESPACIOS VERDES", "10 - INFRAESTRUCTURA DE", 
-                "11 - SERVICIOS", "12 - ESPACIO PÚBLICO", "13 - MEDIO NATURAL", 
-                "14 - SERVICIOS URBANOS", "15 - FLUJO VEHICULAR", "16 - NORMATIVA", "17 - ARTE URBANO", 
-                "18 - POBLACION/DENSIDAD", "19 - POBLACION/NSE", "20 - APOB/AMBIENTE SOCIAL", 
-                "21 - ACTIV. EN EL ESPACIO PUB.", "22 - EQUIPAMIENTO", "23 - COMERCIO", "24 - USO DEL SUELO", 
-                "25 - FLUJO PEATONAL", "26 - FLUJO PEATONAL ESTAC.", "27 - SIMBOLISMO ESPACIO PÚB.", 
-                "28 - SIMBOLISMO ACTIVIDADES", "29 - SIMBOLISMO EDIFICIOS", "30 - CONFORT AMBIENTAL", 
-                "31 - ACCESIBILIDAD", "32 - VALOR DEL SUELO"
-            ]
+        
+        self.factores = get_default_factors_strings()
+        self.factor_categories = get_default_factors_dict()
 
         self.matriz_factors = ["Masa Critica", "Orden", "Calidad", "Entropía", "Diversidad"]
         self.all_combinations_data = {} 
@@ -652,23 +641,139 @@ class RulesFrameWindow(QMainWindow):
         widget.style().polish(widget)
 
     def _agregar_factor(self):
-        text, ok = self._show_styled_input("Agregar Factor", "Nombre del nuevo factor:")
-        if ok and text:
-            factor_limpio = text.strip().upper()
-            if not factor_limpio: return
-            factores_existentes = [f.split(' - ')[-1] for f in self.factores]
-            if factor_limpio in factores_existentes:
-                self._show_styled_info("Duplicado", "Ya existe.", icon=QMessageBox.Warning)
+        dlg = AddFactorDialog(self)
+        if dlg.exec_():
+            nombre, categoria = dlg.get_data()
+            if not nombre: return
+
+            # 1. Validar Duplicados
+            nombres_existentes = [f.split(' - ')[-1] for f in self.factores]
+            if nombre in nombres_existentes:
+                self._show_styled_info("Error", "El nombre ya existe.", QMessageBox.Warning)
                 return
-            new_num = len(self.factores) + 1
-            new_factor_string = f"{new_num} - {factor_limpio}"
-            self.factores.append(new_factor_string)
-            self.combo_f1.addItem(new_factor_string)
-            self.combo_f2.addItem(new_factor_string)
-            new_card = FactorCardFrame(new_factor_string)
-            new_card.doubleClicked.connect(self._on_factor_double_clicked)
-            self.factores_widgets.append(new_card)
+
+            # 2. Calcular ID de inserción y reordenar
+            # Definimos el orden de grupos para saber dónde meterlo
+            cat_order = ["Fisicos", "Sociales", "Simbolicos", "Compuestos"]
+            target_cat_idx = cat_order.index(categoria)
+            
+            # Buscar el último ID de esta categoría o de las anteriores
+            insert_id = 1
+            max_id_found = 0
+            
+            # Convertimos la lista actual a objetos manejables
+            current_list = []
+            for f_str in self.factores:
+                parts = f_str.split(' - ')
+                fid = int(parts[0])
+                fname = parts[1]
+                fcat = self.factor_categories.get(fid, "Compuestos") # Fallback
+                current_list.append({"id": fid, "nombre": fname, "cat": fcat})
+
+            # Filtramos los que pertenecen a categorías anteriores o la actual
+            valid_cats = cat_order[:target_cat_idx+1]
+            
+            # Buscamos el ID más alto dentro del grupo objetivo para insertar después
+            ids_in_target = [x["id"] for x in current_list if x["cat"] == categoria]
+            if ids_in_target:
+                insert_id = max(ids_in_target) + 1
+            else:
+                # Si el grupo está vacío, buscar el último de los grupos anteriores
+                prev_cats = cat_order[:target_cat_idx]
+                ids_prev = [x["id"] for x in current_list if x["cat"] in prev_cats]
+                insert_id = (max(ids_prev) + 1) if ids_prev else 1
+
+            # 3. EMPUJAR (Shift) los IDs existentes
+            # Todo ID >= insert_id debe aumentar en 1
+            # Además, debemos actualizar el mapa de categorías
+            
+            new_factor_list = []
+            new_categories_map = {}
+            
+            # Mapa de traducción ID viejo -> ID nuevo (para actualizar reglas)
+            id_translation = {}
+
+            for item in current_list:
+                old_id = item["id"]
+                new_id = old_id
+                
+                if old_id >= insert_id:
+                    new_id = old_id + 1
+                
+                id_translation[old_id] = new_id
+                
+                # Reconstruimos la lista
+                new_str = f"{new_id} - {item['nombre']}"
+                new_factor_list.append(new_str)
+                new_categories_map[new_id] = item["cat"]
+
+            # 4. Insertar el NUEVO
+            new_factor_str = f"{insert_id} - {nombre}"
+            # Insertar en la posición correcta (ordenando por ID)
+            # Como new_factor_list ya tiene los viejos desplazados, solo lo agregamos y ordenamos
+            new_factor_list.append(new_factor_str)
+            new_categories_map[insert_id] = categoria
+            
+            # Ordenar la lista de strings basada en el ID
+            new_factor_list.sort(key=lambda s: int(s.split(' - ')[0]))
+
+            # 5. ACTUALIZAR ESTADO INTERNO
+            self.factores = new_factor_list
+            self.factor_categories = new_categories_map
+
+            # 6. IMPORTANTE: ACTUALIZAR REGLAS EXISTENTES (Claves del diccionario)
+            # Las reglas están guardadas como "1 - TRAZADO|2 - PARCELARIO"
+            # Si Trazado cambió de ID, esa clave ya no sirve.
+            self._update_rules_keys_after_renumbering(id_translation, insert_id, nombre)
+
+            # 7. Refrescar UI
+            self.combo_f1.clear(); self.combo_f1.addItems(self.factores)
+            self.combo_f2.clear(); self.combo_f2.addItems(self.factores)
+            
+            # Recrear tarjetas
+            for w in self.factores_widgets: w.deleteLater()
+            self.factores_widgets = []
+            for f_str in self.factores:
+                card = FactorCardFrame(f_str)
+                card.doubleClicked.connect(self._on_factor_double_clicked)
+                self.factores_widgets.append(card)
+            
             self._toggle_factores(refresh_only=True)
+            self._show_styled_info("Éxito", f"Factor '{nombre}' insertado como ID {insert_id}.\nLos siguientes se han renumerado.")
+       
+       
+    def _update_rules_keys_after_renumbering(self, translation_map, new_id, new_name):
+        """
+        Recorre self.all_combinations_data y actualiza las claves (Strings)
+        basándose en el mapa de traducción de IDs.
+        """
+        new_data = {}
+        
+        # Helper para traducir un string "18 - POBLACION" a "19 - POBLACION"
+        def translate_key_part(part):
+            try:
+                pid = int(part.split(' - ')[0])
+                pname = part.split(' - ')[1]
+                
+                # Si es el ID viejo, buscar su nuevo ID
+                new_pid = translation_map.get(pid, pid)
+                return f"{new_pid} - {pname}"
+            except:
+                return part
+
+        for old_key, df in self.all_combinations_data.items():
+            # old_key es "ID - NOM|ID - NOM"
+            parts = old_key.split('|')
+            if len(parts) != 2: continue
+            
+            new_part1 = translate_key_part(parts[0])
+            new_part2 = translate_key_part(parts[1])
+            
+            new_key = f"{new_part1}|{new_part2}"
+            new_data[new_key] = df
+            
+        self.all_combinations_data = new_data
+        
             
     # --- COMBOS ---
     def _on_combo_changed(self):
@@ -835,53 +940,53 @@ class RulesFrameWindow(QMainWindow):
         
     # ... (MÉTODOS DE ARCHIVO IGUALES QUE ANTES) ...
     def _recopilar_datos_archivo(self):
-            self._save_current_grid_to_memory()
-            import numpy as np
-            def clean_data(obj):
-                if isinstance(obj, (np.integer, int)): return int(obj)
-                elif isinstance(obj, (np.floating, float)): return float(obj)
-                elif isinstance(obj, list): return [clean_data(x) for x in obj]
-                elif isinstance(obj, dict): return {k: clean_data(v) for k, v in obj.items()}
-                return obj
-            serializable_rules = {}
-            for k, df in self.all_combinations_data.items():
-                raw_dict = df.to_dict(orient='index')
-                serializable_rules[k] = clean_data(raw_dict)
-            return {"factores": self.factores, "reglas": serializable_rules}
+        self._save_current_grid_to_memory()
+        import numpy as np
+        def clean_data(obj): # (tu función clean_data existente)
+            if isinstance(obj, (np.integer, int)): return int(obj)
+            elif isinstance(obj, (np.floating, float)): return float(obj)
+            elif isinstance(obj, list): return [clean_data(x) for x in obj]
+            elif isinstance(obj, dict): return {k: clean_data(v) for k, v in obj.items()}
+            return obj
 
+        serializable_rules = {}
+        for k, df in self.all_combinations_data.items():
+            raw_dict = df.to_dict(orient='index')
+            serializable_rules[k] = clean_data(raw_dict)
+            
+        return {
+            "factores": self.factores, 
+            "reglas": serializable_rules,
+            "metadata_categorias": self.factor_categories 
+        }
+                
     def _cargar_datos_archivo(self, data):
-            self.combo_f1.blockSignals(True)
-            self.combo_f2.blockSignals(True)
-            try:
-                loaded_factors = data.get("factores", [])
-                if loaded_factors:
-                    self.factores = loaded_factors
-                    self._poblar_grid_factores()
-                    self._toggle_factores(inicial=True)
-                    self.combo_f1.clear(); self.combo_f1.addItems(self.factores)
-                    self.combo_f2.clear(); self.combo_f2.addItems(self.factores)
+        self.combo_f1.blockSignals(True)
+        self.combo_f2.blockSignals(True)
+        try:
+            loaded_factors = data.get("factores", [])
+            # Cargar mapa de categorías. Si no existe (archivos viejos), usar default.
+            loaded_cats = data.get("metadata_categorias", {})
+            
+            # Convertir claves de string a int (JSON guarda claves como string)
+            self.factor_categories = {int(k): v for k, v in loaded_cats.items()}
+            
+            if not self.factor_categories and loaded_factors:
+                # Fallback: intentar mapear con los defaults si faltan datos
+                defaults = get_default_factors_dict()
+                self.factor_categories.update(defaults)
 
-                raw_rules = data.get("reglas", {})
-                self.all_combinations_data = {}
-                for k, raw_dict in raw_rules.items():
-                    df = pd.DataFrame.from_dict(raw_dict, orient='index')
-                    if not df.empty:
-                        df.index = df.index.astype(int)
-                        df.columns = df.columns.astype(int)
-                        df = df.sort_index().sort_index(axis=1)
-                    self.all_combinations_data[k] = df
-                    
-                if self.combo_f1.count() > 0:
-                    self.combo_f1.setCurrentIndex(0)
-                    self.combo_f2.setCurrentIndex(0)
-                    self.current_f1_text = self.combo_f1.currentText()
-                    self.current_f2_text = self.combo_f2.currentText()
-                    is_same = (self.current_f1_text == self.current_f2_text)
-                    self._populate_matrix(is_same)
-                    self._load_current_grid_from_memory()
-            finally:
-                self.combo_f1.blockSignals(False)
-                self.combo_f2.blockSignals(False)
+            if loaded_factors:
+                self.factores = loaded_factors
+                self.factores_widgets = [] 
+                self._poblar_grid_factores()
+                self._toggle_factores(inicial=True)
+                self.combo_f1.clear(); self.combo_f1.addItems(self.factores)
+                self.combo_f2.clear(); self.combo_f2.addItems(self.factores)
+            raw_rules = data.get("reglas", {})
+        finally:
+            self.combo_f1.blockSignals(False)
+            self.combo_f2.blockSignals(False)
                 
     def _cargar_json_nativo(self, path):
         try:
@@ -1245,6 +1350,41 @@ class RulesFrameWindow(QMainWindow):
             QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0px; }
         """)
 
+class AddFactorDialog(QDialog):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Nuevo Factor")
+        self.setFixedSize(300, 180)
+        self.setStyleSheet("""
+            QDialog { background: #0f172a; color: #e2e8f0; }
+            QLabel { color: #e2e8f0; font-weight: bold; }
+            QLineEdit, QComboBox { 
+                background: #1e293b; color: #e2e8f0; border: 1px solid #334155; 
+                padding: 5px; border-radius: 4px;
+            }
+            QPushButton { 
+                background: #2563eb; color: white; border: none; padding: 8px; border-radius: 4px; 
+            }
+            QPushButton:hover { background: #1d4ed8; }
+        """)
+        
+        layout = QVBoxLayout(self)
+        
+        layout.addWidget(QLabel("Nombre del Factor:"))
+        self.txt_name = QLineEdit()
+        layout.addWidget(self.txt_name)
+        
+        layout.addWidget(QLabel("Categoría / Grupo:"))
+        self.cmb_cat = QComboBox()
+        self.cmb_cat.addItems(["Fisicos", "Sociales", "Simbolicos", "Compuestos"])
+        layout.addWidget(self.cmb_cat)
+        
+        btn = QPushButton("Crear Factor")
+        btn.clicked.connect(self.accept)
+        layout.addWidget(btn)
+        
+    def get_data(self):
+        return self.txt_name.text().strip(), self.cmb_cat.currentText()
     
 if __name__ == "__main__":
     app = QApplication(sys.argv)

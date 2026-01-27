@@ -221,9 +221,33 @@ class Login_Frame(QWidget):
 
     def crear_proyecto(self):
         self.hide()
+        
+        # --- NUEVO: Intentar recargar las reglas actualizadas desde el disco ---
+        # Esto asegura que si agregaste un factor en RulesFrame, aparezca aquí.
+        try:
+            from PyQt5.QtCore import QSettings
+            import json
+            
+            settings = QSettings("ProyectoSimulacion", "AppConfig")
+            last_path = settings.value("last_rules_path")
+            
+            if last_path:
+                # Si es relativa, la hacemos absoluta
+                if not os.path.isabs(last_path):
+                    last_path = os.path.abspath(os.path.join(os.getcwd(), last_path))
+                
+                if os.path.exists(last_path):
+                    with open(last_path, 'r', encoding='utf-8') as f:
+                        self.rules = json.load(f)
+                    print(f"Reglas actualizadas cargadas desde: {last_path}")
+        except Exception as e:
+            print(f"No se pudieron recargar las reglas recientes: {e}")
+            # Si falla, usa las self.rules que ya tenía en memoria (defaults)
+        # ---------------------------------------------------------------------
+
         try:
             win = Drawing_Frame(self.rules, parent=None)
-            win.setAttribute(Qt.WA_DeleteOnClose, True)  # IMPORTANTE
+            win.setAttribute(Qt.WA_DeleteOnClose, True)
             win.closed.connect(self._on_child_closed)
             self._child_windows.add(win)
             win.show()

@@ -51,7 +51,20 @@ class Drawing_Frame(QMainWindow):
          
         self.rules = rules or {}
         
-        self.view = DrawingView(parent=self, enable_drawing=True)
+        # Extraemos la lista de factores del diccionario de reglas cargado
+        # Si no hay, pasamos una lista vacía o None
+        lista_factores = self.rules.get("factores", [])
+        
+        # Convertir claves de json (str) a int para el mapa
+        meta_raw = self.rules.get("metadata_categorias", {})
+        mapa_categorias = {int(k): v for k,v in meta_raw.items()}
+        
+        self.view = DrawingView(
+            parent=self, 
+            enable_drawing=True, 
+            current_factors=lista_factores,
+            categories_map=mapa_categorias
+        )
         self.view.selectedShapeChanged.connect(self._on_selected_shape_changed)
         self.setCentralWidget(self.view)
         
