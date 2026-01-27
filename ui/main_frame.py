@@ -498,12 +498,12 @@ class Main_Frame(QWidget):
             return str(val) if val is not None else ""
 
         # Mapeamos las claves que guardaste en load_frame.py
-        # Keys del diccionario: masa_critica, diversidad, orden, entropía, calidad, etc.
+        # Keys del diccionario: masa_critica, diversidad, orden, entropia, calidad, etc.
         
         self.ed_mc.setText(get_str("masa_critica"))
         self.ed_di.setText(get_str("diversidad"))
         self.ed_or.setText(get_str("orden"))
-        self.ed_eam.setText(get_str("entropía")) # Asumiendo que EN es Entropía
+        self.ed_eam.setText(get_str("entropia")) # Asumiendo que EN es entropia
         self.ed_ca.setText(get_str("calidad"))
         self.ed_en.setText(get_str("evaluacion_social"))
         # ESoc no vi campo en tu load_frame, revisa si guardaste algo para esto

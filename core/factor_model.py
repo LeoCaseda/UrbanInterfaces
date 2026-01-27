@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
 from typing import Dict, Optional
 
-PROP_KEYS = ("masa_critica", "orden", "calidad", "entropía", "diversidad")
+PROP_KEYS = ("masa_critica", "orden", "calidad", "entropia", "diversidad")
 # core/config.py deberiamos inventar algo asi
 DEFAULT_VALORACION_MAP = {
     "Alta": 0.9,

@@ -16,7 +16,7 @@ class Validacion:
         if not orden.strip():
             return "El orden no puede estar vacío."
         if not entropia.strip():
-            return "La entropía no puede estar vacía."
+            return "La entropia no puede estar vacía."
         if not calidad.strip():
             return "La calidad no puede estar vacía."
         if not coef_crecimiento.strip():

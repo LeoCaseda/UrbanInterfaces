@@ -31,7 +31,7 @@ MATRIZ_MAP = {
     "Masa Critica": 1, 
     "Orden": 2, 
     "Calidad": 3, 
-    "Entropía": 4, 
+    "entropia": 4, 
     "Diversidad": 5
 }
 MATRIZ_MAP_INV = {v: k for k, v in MATRIZ_MAP.items()}
@@ -380,7 +380,7 @@ class RulesFrameWindow(QMainWindow):
         self.factores = get_default_factors_strings()
         self.factor_categories = get_default_factors_dict()
 
-        self.matriz_factors = ["Masa Critica", "Orden", "Calidad", "Entropía", "Diversidad"]
+        self.matriz_factors = ["Masa Critica", "Orden", "Calidad", "entropia", "Diversidad"]
         self.all_combinations_data = {} 
         self.matriz_widgets = {} 
         self.factores_visibles = False

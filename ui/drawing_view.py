@@ -816,7 +816,7 @@ class DrawingView(QGraphicsView):
                                 "masa_critica": float(model.props.get("masa_critica", 0.0)),
                                 "diversidad": float(model.props.get("diversidad", 0.0)),
                                 "orden": float(model.props.get("orden", 0.0)),
-                                "entropía": float(model.props.get("entropía", 0.0)),
+                                "entropia": float(model.props.get("entropia", 0.0)),
                                 "calidad": float(model.props.get("calidad", 0.0)),
                             })
 
@@ -970,7 +970,7 @@ class DrawingView(QGraphicsView):
                         "masa_critica": float(propiedades.get("masa_critica", 0.0)),
                         "orden": float(propiedades.get("orden", 0.0)),
                         "calidad": float(propiedades.get("calidad", 0.0)),
-                        "entropía": float(propiedades.get("entropía", 0.0)),
+                        "entropia": float(propiedades.get("entropia", 0.0)),
                         "diversidad": float(propiedades.get("diversidad", 0.0)),
                     }
 
@@ -1104,7 +1104,7 @@ class DrawingView(QGraphicsView):
                         "masa_critica": float(propiedades.get("masa_critica", 0.0)),
                         "orden": float(propiedades.get("orden", 0.0)),
                         "calidad": float(propiedades.get("calidad", 0.0)),
-                        "entropía": float(propiedades.get("entropía", 0.0)),
+                        "entropia": float(propiedades.get("entropia", 0.0)),
                         "diversidad": float(propiedades.get("diversidad", 0.0)),
                     }
                     
@@ -1208,28 +1208,6 @@ class DrawingView(QGraphicsView):
             it = it.parentItem()
         return it if isinstance(it, EditablePathItem) else None
     
-    def _is_intersection_item(self, it) -> bool:
-        try:
-            if it in getattr(self, "_intersection_visuals", []):
-                return True
-            # fallback: si por alguna razón no está en la lista, pero tiene meta en data(0)
-            meta = it.data(0)
-            return isinstance(meta, dict) and ("a_id" in meta and "b_id" in meta)
-        except Exception:
-            return False
-
-    def _set_active_editable(self, editable: EditablePathItem | None):
-        if self.editable_item is not None and self.editable_item is not editable:
-            self.editable_item.setEditable(False)
-        self.editable_item = editable
-        if self.editable_item is not None:
-            if self.editable_item in self.shapes:
-                self.editable_item.setEditable(True)
-                self.setFocus()
-            else:
-                self.editable_item.setEditable(False)
-                self.editable_item = None
-
     def set_freehand_min_step(self, val): 
         self.freehand_min_step_default = float(val)
 
@@ -1258,88 +1236,6 @@ class DrawingView(QGraphicsView):
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #/////////////////////////////////////////////////   GUARDADO Y CARGA DE FIGURAS   ///////////////////////////////////////////////////////////////////
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-    def _props_from_model_for_save(self, model):
-        """
-        Devuelve el dict 'properties' con las mismas keys que FactorDialog/JSON
-        (sin cambiar el formato del proyecto).
-        """
-        return {
-            # metadata
-            "tipo_factor": model.tipo_factor,
-            "componente": model.componente,
-            "nombre_factor": model.nombre,
-            "tipo_rol": model.tipo_rol,
-            "tipo_permeabilidad": model.permeabilidad,
-            "valoracion_social": model.valoracion_social,
-
-            # props numéricas (las guardamos como floats)
-            "diversidad": float(model.props.get("diversidad", 0.0)),
-            "masa_critica": float(model.props.get("masa_critica", 0.0)),
-            "orden": float(model.props.get("orden", 0.0)),
-            "entropía": float(model.props.get("entropía", 0.0)),
-            "calidad": float(model.props.get("calidad", 0.0)),
-
-            # coeficientes
-            "coef_crecimiento": float(model.coef_crecimiento),
-            "coef_mantenimiento": float(model.coef_mantenimiento),
-        }
-
-
-    def _register_model_from_item_properties(self, item, props: dict):
-        """
-        Crea/actualiza el FactorModel en el registry a partir del dict 'properties'
-        (formato legacy del proyecto). No cambia el formato de guardado.
-        """
-        # id puente
-        fid = item.get_id() if hasattr(item, "get_id") else None
-        if fid is None:
-            return
-
-        # prev_props = valores base que vienen del JSON
-        prev_props = {
-            "masa_critica": float(props.get("masa_critica", 0.0)),
-            "orden": float(props.get("orden", 0.0)),
-            "calidad": float(props.get("calidad", 0.0)),
-            "entropía": float(props.get("entropía", 0.0)),
-            "diversidad": float(props.get("diversidad", 0.0)),
-        }
-
-        # props = copia + aplicar coeficientes (pre-reglas)
-        coef_crec = float(props.get("coef_crecimiento", 1.0))
-        coef_mant = float(props.get("coef_mantenimiento", 1.0))
-        cur_props = dict(prev_props)
-        cur_props["masa_critica"] *= coef_crec
-        cur_props["calidad"] *= coef_mant
-
-        # metadata
-        tipo_factor = str(props.get("tipo_factor", "Fisicos"))
-        componente = str(props.get("componente", ""))
-        nombre = str(props.get("nombre_factor", ""))
-        tipo_rol = str(props.get("tipo_rol", "Gestor"))
-        permeabilidad = str(props.get("tipo_permeabilidad", "Cerrado"))
-        valoracion_social = str(props.get("valoracion_social", "Media"))
-
-        # crear/registrar modelo
-        from core.factor_model import FactorModel
-
-        model = FactorModel(
-            factor_id=int(fid),
-            tipo_factor=tipo_factor,
-            componente=componente,
-            nombre=nombre,
-            tipo_rol=tipo_rol,
-            permeabilidad=permeabilidad,
-            valoracion_social=valoracion_social,
-
-            prev_props=prev_props,
-            props=cur_props,
-            coef_crecimiento=coef_crec,
-            coef_mantenimiento=coef_mant,
-            # init_* si todavía no lo guardás, queda por defecto
-        )
-        model.compute_intelligence()
-        self.factor_registry.add(model)
-
     def get_scene_data(self):
         """
         Devuelve un diccionario con TODOS los datos del proyecto actual.
@@ -1375,7 +1271,7 @@ class DrawingView(QGraphicsView):
                             "diversidad": float(m.props.get("diversidad", 0.0)),
                             "masa_critica": float(m.props.get("masa_critica", 0.0)),
                             "orden": float(m.props.get("orden", 0.0)),
-                            "entropía": float(m.props.get("entropía", 0.0)),
+                            "entropia": float(m.props.get("entropia", 0.0)),
                             "calidad": float(m.props.get("calidad", 0.0)),
 
                             # coeficientes
@@ -1492,7 +1388,7 @@ class DrawingView(QGraphicsView):
                     "masa_critica": float(props.get("masa_critica", 0.0)),
                     "orden": float(props.get("orden", 0.0)),
                     "calidad": float(props.get("calidad", 0.0)),
-                    "entropía": float(props.get("entropía", 0.0)),
+                    "entropia": float(props.get("entropia", 0.0)),
                     "diversidad": float(props.get("diversidad", 0.0)),
                 }
 
