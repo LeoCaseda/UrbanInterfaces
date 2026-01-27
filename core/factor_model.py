@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
 from typing import Dict, Optional
 
-PROP_KEYS = ("masa_critica", "orden", "calidad", "entropia", "diversidad")
+PROP_KEYS = ("masa_critica", "orden", "calidad", "entropía", "diversidad")
 # core/config.py deberiamos inventar algo asi
 DEFAULT_VALORACION_MAP = {
     "Alta": 0.9,
@@ -20,7 +20,7 @@ class FactorModel:
     tipo_rol: str = "Gestor"              # Gestor/Transmisor/Productor
     permeabilidad: str = "Cerrado"        # Abierto/Cerrado
     valoracion_social: str = "Media"      # Alta/Media/Baja
-    coef_valoracion: float = DEFAULT_VALORACION_MAP[valoracion_social]    # 0.9/0.5/0.2 (derivado)
+    coef_valoracion: float = 0.5          # 0.9/0.5/0.2 (derivado)
 
     # --- Dinámica ---
     prev_props: Dict[str, float] = None
@@ -32,6 +32,18 @@ class FactorModel:
     alive: bool = True
     I_raw: float = 0.0
     death_iter: Optional[int] = None
+
+    def __post_init__(self):
+        # normalizar string y mapear
+        vs = (self.valoracion_social or "Media").strip()
+        self.valoracion_social = vs
+        self.coef_valoracion = float(DEFAULT_VALORACION_MAP.get(vs, 0.5))
+
+    def set_valoracion_social(self, valor: str, mapping: Optional[dict] = None, default: float = 0.5) -> None:
+        mapping = mapping or DEFAULT_VALORACION_MAP
+        vs = (valor or "").strip()
+        self.valoracion_social = vs if vs else "Media"
+        self.coef_valoracion = float(mapping.get(self.valoracion_social, default))
 
     def compute_intelligence(self) -> float:
         vals = [float(self.props[k]) for k in PROP_KEYS]
