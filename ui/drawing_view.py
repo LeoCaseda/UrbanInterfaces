@@ -966,7 +966,7 @@ class DrawingView(QGraphicsView):
                         "masa_critica": float(propiedades.get("masa_critica", 0.0)),
                         "orden": float(propiedades.get("orden", 0.0)),
                         "calidad": float(propiedades.get("calidad", 0.0)),
-                        "entropia": float(propiedades.get("entropía", 0.0)),
+                        "entropía": float(propiedades.get("entropía", 0.0)),
                         "diversidad": float(propiedades.get("diversidad", 0.0)),
                     }
 
@@ -976,7 +976,7 @@ class DrawingView(QGraphicsView):
                     nombre = propiedades.get("nombre_factor", "")  # o la key real que uses
                     tipo_rol = propiedades.get("tipo_rol", "Gestor")
                     permeabilidad = propiedades.get("tipo_permeabilidad", "Cerrado")
-                    valoracion_social = propiedades.get("valoracion_social", "Media")
+                    val_social = propiedades.get("valoracion_social", "Media")
                     props = dict(prev_props)
                     coef_crec = float(propiedades.get("coef_crecimiento", 1.0))
                     coef_mant = float(propiedades.get("coef_mantenimiento", 1.0))
@@ -996,7 +996,7 @@ class DrawingView(QGraphicsView):
                         nombre=nombre,
                         tipo_rol=tipo_rol,
                         permeabilidad=permeabilidad,
-                        valoracion_social=valoracion_social,
+                        valoracion_social=val_social,
 
                         prev_props=prev_props,
                         props=props,
@@ -1012,8 +1012,8 @@ class DrawingView(QGraphicsView):
 
                     # Compatibilidad temporal: mantené esto mientras el resto del proyecto
                     # siga leyendo item.get_properties() en algunos lugares.
-                    if hasattr(current_shape, 'set_properties'):
-                        current_shape.set_properties(propiedades)
+                    #if hasattr(current_shape, 'set_properties'):
+                    #    current_shape.set_properties(propiedades)
 
 
                 # 3. ABRIR EL DIÁLOGO CON EL CALLBACK
@@ -1096,7 +1096,7 @@ class DrawingView(QGraphicsView):
                         "masa_critica": float(propiedades.get("masa_critica", 0.0)),
                         "orden": float(propiedades.get("orden", 0.0)),
                         "calidad": float(propiedades.get("calidad", 0.0)),
-                        "entropia": float(propiedades.get("entropía", 0.0)),
+                        "entropía": float(propiedades.get("entropía", 0.0)),
                         "diversidad": float(propiedades.get("diversidad", 0.0)),
                     }
                     
@@ -1106,7 +1106,7 @@ class DrawingView(QGraphicsView):
                     nombre = propiedades.get("nombre_factor", "")  # o la key real que uses
                     tipo_rol = propiedades.get("tipo_rol", "Gestor")
                     permeabilidad = propiedades.get("tipo_permeabilidad", "Cerrado")
-                    valoracion_social = propiedades.get("valoracion_social", "Media")
+                    val_social = propiedades.get("valoracion_social", "Media")
                     props = dict(prev_props)
                     coef_crec = float(propiedades.get("coef_crecimiento", 1.0))
                     coef_mant = float(propiedades.get("coef_mantenimiento", 1.0))
@@ -1125,7 +1125,7 @@ class DrawingView(QGraphicsView):
                         nombre=nombre,
                         tipo_rol=tipo_rol,
                         permeabilidad=permeabilidad,
-                        valoracion_social=valoracion_social,
+                        valoracion_social=val_social,
 
                         prev_props=prev_props,
                         props=props,
@@ -1246,11 +1246,96 @@ class DrawingView(QGraphicsView):
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #/////////////////////////////////////////////////   GUARDADO Y CARGA DE FIGURAS   ///////////////////////////////////////////////////////////////////
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    def _props_from_model_for_save(self, model):
+        """
+        Devuelve el dict 'properties' con las mismas keys que FactorDialog/JSON
+        (sin cambiar el formato del proyecto).
+        """
+        return {
+            # metadata
+            "tipo_factor": model.tipo_factor,
+            "componente": model.componente,
+            "nombre_factor": model.nombre,
+            "tipo_rol": model.tipo_rol,
+            "tipo_permeabilidad": model.permeabilidad,
+            "valoracion_social": model.valoracion_social,
+
+            # props numéricas (las guardamos como floats)
+            "diversidad": float(model.props.get("diversidad", 0.0)),
+            "masa_critica": float(model.props.get("masa_critica", 0.0)),
+            "orden": float(model.props.get("orden", 0.0)),
+            "entropía": float(model.props.get("entropía", 0.0)),
+            "calidad": float(model.props.get("calidad", 0.0)),
+
+            # coeficientes
+            "coef_crecimiento": float(model.coef_crecimiento),
+            "coef_mantenimiento": float(model.coef_mantenimiento),
+        }
+
+
+    def _register_model_from_item_properties(self, item, props: dict):
+        """
+        Crea/actualiza el FactorModel en el registry a partir del dict 'properties'
+        (formato legacy del proyecto). No cambia el formato de guardado.
+        """
+        # id puente
+        fid = item.get_id() if hasattr(item, "get_id") else None
+        if fid is None:
+            return
+
+        # prev_props = valores base que vienen del JSON
+        prev_props = {
+            "masa_critica": float(props.get("masa_critica", 0.0)),
+            "orden": float(props.get("orden", 0.0)),
+            "calidad": float(props.get("calidad", 0.0)),
+            "entropía": float(props.get("entropía", 0.0)),
+            "diversidad": float(props.get("diversidad", 0.0)),
+        }
+
+        # props = copia + aplicar coeficientes (pre-reglas)
+        coef_crec = float(props.get("coef_crecimiento", 1.0))
+        coef_mant = float(props.get("coef_mantenimiento", 1.0))
+        cur_props = dict(prev_props)
+        cur_props["masa_critica"] *= coef_crec
+        cur_props["calidad"] *= coef_mant
+
+        # metadata
+        tipo_factor = str(props.get("tipo_factor", "Fisicos"))
+        componente = str(props.get("componente", ""))
+        nombre = str(props.get("nombre_factor", ""))
+        tipo_rol = str(props.get("tipo_rol", "Gestor"))
+        permeabilidad = str(props.get("tipo_permeabilidad", "Cerrado"))
+        valoracion_social = str(props.get("valoracion_social", "Media"))
+
+        # crear/registrar modelo
+        from core.factor_model import FactorModel
+
+        model = FactorModel(
+            factor_id=int(fid),
+            tipo_factor=tipo_factor,
+            componente=componente,
+            nombre=nombre,
+            tipo_rol=tipo_rol,
+            permeabilidad=permeabilidad,
+            valoracion_social=valoracion_social,
+
+            prev_props=prev_props,
+            props=cur_props,
+            coef_crecimiento=coef_crec,
+            coef_mantenimiento=coef_mant,
+            # init_* si todavía no lo guardás, queda por defecto
+        )
+        model.compute_intelligence()
+        self.factor_registry.add(model)
+
     def get_scene_data(self):
         """
         Devuelve un diccionario con TODOS los datos del proyecto actual.
         No guarda en disco, solo retorna la estructura de datos.
-        Ahora también guarda el QPen por-handle (penToNext).
+
+        Mantiene el formato 'properties' tal cual (compatibilidad),
+        y agrega opcionalmente 'init_mode' e 'init_trends' por item.
+        También guarda el QPen por-handle (penToNext).
         """
         items_data = []
 
@@ -1259,6 +1344,38 @@ class DrawingView(QGraphicsView):
                 continue
 
             d = item.to_dict()
+
+            # --- Guardar properties desde FactorModel (source of truth) ---
+            try:
+                if hasattr(self, "factor_registry") and hasattr(item, "get_id"):
+                    m = self.factor_registry.get(int(item.get_id()))
+                    if m is not None:
+                        d["properties"] = {
+                            # metadata
+                            "tipo_factor": m.tipo_factor,
+                            "componente": m.componente,
+                            "nombre_factor": m.nombre,
+                            "tipo_rol": m.tipo_rol,
+                            "tipo_permeabilidad": m.permeabilidad,
+                            "valoracion_social": m.valoracion_social,
+
+                            # props numéricas (estado actual)
+                            "diversidad": float(m.props.get("diversidad", 0.0)),
+                            "masa_critica": float(m.props.get("masa_critica", 0.0)),
+                            "orden": float(m.props.get("orden", 0.0)),
+                            "entropía": float(m.props.get("entropía", 0.0)),
+                            "calidad": float(m.props.get("calidad", 0.0)),
+
+                            # coeficientes
+                            "coef_crecimiento": float(m.coef_crecimiento),
+                            "coef_mantenimiento": float(m.coef_mantenimiento),
+                        }
+
+                        # --- NUEVO: init (opcional) ---
+                        d["init_mode"] = getattr(m, "init_mode", "auto")
+                        d["init_trends"] = getattr(m, "init_trends", None)
+            except Exception as e:
+                print(f"[save] No se pudo volcar FactorModel->properties/init: {e}")
 
             # --- NUEVO: guardar pen por handle (penToNext) ---
             try:
@@ -1270,10 +1387,6 @@ class DrawingView(QGraphicsView):
                             handle_pens.append({
                                 "color": p.color().name(),
                                 "width": float(p.widthF()),
-                                # Si luego quisieras, también podrías guardar estilo/cap/join
-                                # "style": int(p.style()),
-                                # "cap": int(p.capStyle()),
-                                # "join": int(p.joinStyle()),
                             })
                     if handle_pens:
                         d["handle_pens"] = handle_pens
@@ -1283,7 +1396,7 @@ class DrawingView(QGraphicsView):
             items_data.append(d)
 
         return {
-            "version": "1.1",
+            "version": "1.2",  # subí versión por init_mode/init_trends (opcional)
             "canvas_width": self.scene.width(),
             "canvas_height": self.scene.height(),
             "items": items_data
@@ -1292,13 +1405,23 @@ class DrawingView(QGraphicsView):
     def load_scene_from_data(self, project_data):
         """
         Recibe un diccionario y reconstruye la escena.
-        Ahora también restaura el QPen por-handle (penToNext).
+        Restaura geometría, handle_pens y reconstruye FactorRegistry.
+
+        NO carga properties en EditablePathItem.
+        Usa properties + init_mode/init_trends para construir FactorModel.
         """
 
         # 1. Limpiar todo
         self.scene.clear()
         self.shapes.clear()
         self._intersection_visuals.clear()
+
+        # --- NUEVO: resetear registry ---
+        try:
+            from core.factor_registry import FactorRegistry
+            self.factor_registry = FactorRegistry()
+        except Exception as e:
+            print(f"[load] No se pudo resetear FactorRegistry: {e}")
 
         # 1.1 Restaurar imagen de fondo (si viene en el JSON)
         bg_path = project_data.get("background_image")
@@ -1327,7 +1450,6 @@ class DrawingView(QGraphicsView):
             loaded_id = item_dict.get("id", None)
             new_item = EditablePathItem(base_pen, first_pt, shape_type, shape_id=loaded_id)
 
-            # por si te llega como string:
             if loaded_id is not None and hasattr(new_item, "set_id"):
                 new_item.set_id(int(loaded_id))
 
@@ -1337,15 +1459,65 @@ class DrawingView(QGraphicsView):
 
             # D. Cerrar (si corresponde)
             if item_dict.get("closed", False):
-                # OJO: close() setea el pen del último tramo con el pen que le pases,
-                # pero luego vamos a restaurar handle_pens, así que no importa si pisa.
                 new_item.close(base_pen)
 
-            # E. Restaurar propiedades (Masa crítica, etc)
-            props = item_dict.get("properties", {})
-            new_item.set_properties(props)
+            # --- NUEVO: construir FactorModel y registrarlo ---
+            try:
+                props = item_dict.get("properties", {}) or {}
 
-            # --- NUEVO: restaurar pen por handle (penToNext) ---
+                # init opcional
+                init_mode = item_dict.get("init_mode", "auto")
+                init_trends = item_dict.get("init_trends", None)
+
+                # id puente
+                fid = new_item.get_id() if hasattr(new_item, "get_id") else loaded_id
+                if fid is None:
+                    fid = loaded_id
+                fid = int(fid)
+
+                # prev_props = valores ingresados (base)
+                prev_props = {
+                    "masa_critica": float(props.get("masa_critica", 0.0)),
+                    "orden": float(props.get("orden", 0.0)),
+                    "calidad": float(props.get("calidad", 0.0)),
+                    "entropía": float(props.get("entropía", 0.0)),
+                    "diversidad": float(props.get("diversidad", 0.0)),
+                }
+
+                # props actuales = copia + coeficientes (pre-reglas)
+                coef_crec = float(props.get("coef_crecimiento", 1.0))
+                coef_mant = float(props.get("coef_mantenimiento", 1.0))
+                cur_props = dict(prev_props)
+                cur_props["masa_critica"] *= coef_crec
+                cur_props["calidad"] *= coef_mant
+
+                model = FactorModel(
+                    factor_id=fid,
+
+                    # metadata
+                    tipo_factor=str(props.get("tipo_factor", "Fisicos")),
+                    componente=str(props.get("componente", "")),
+                    nombre=str(props.get("nombre_factor", "")),
+                    tipo_rol=str(props.get("tipo_rol", "Gestor")),
+                    permeabilidad=str(props.get("tipo_permeabilidad", "Cerrado")),
+                    valoracion_social=str(props.get("valoracion_social", "Media")),
+
+                    # dinámica
+                    prev_props=prev_props,
+                    props=cur_props,
+                    coef_crecimiento=coef_crec,
+                    coef_mantenimiento=coef_mant,
+                    init_mode=init_mode,
+                    init_trends=init_trends,
+                    alive=True,
+                )
+                model.compute_intelligence()
+                self.factor_registry.add(model)
+
+            except Exception as e:
+                print(f"[load] No se pudo reconstruir FactorModel: {e}")
+
+            # --- restaurar pen por handle (penToNext) ---
             handle_pens = item_dict.get("handle_pens", None)
             if handle_pens and hasattr(new_item, "handles"):
                 try:
@@ -1357,16 +1529,7 @@ class DrawingView(QGraphicsView):
                         c = QColor(hp.get("color", base_pen.color().name()))
                         w = float(hp.get("width", base_pen.widthF()))
                         p = QPen(c, w)
-
-                        # Si quisieras, podrías restaurar también style/cap/join:
-                        # if "style" in hp: p.setStyle(Qt.PenStyle(int(hp["style"])))
-                        # if "cap" in hp: p.setCapStyle(Qt.PenCapStyle(int(hp["cap"])))
-                        # if "join" in hp: p.setJoinStyle(Qt.PenJoinStyle(int(hp["join"])))
-
                         hs[i].setPenToNext(p)
-
-                    # También actualizamos el default para consistencia (opcional)
-                    # new_item._default_pen = QPen(base_pen)  # si querés mantener tu base
                 except Exception as e:
                     print(f"[load] No se pudo restaurar handle_pens: {e}")
 
@@ -1376,79 +1539,121 @@ class DrawingView(QGraphicsView):
 
             # Restaurar Z si la guardaste
             if "z_value" in item_dict:
-                new_item.setZValue(item_dict["z_value"])
+                try:
+                    new_item.setZValue(item_dict["z_value"])
+                except Exception:
+                    pass
 
         # 2. Recalcular intersecciones visuales
         self.show_intersections()
 
-        
     def filter_by_component(self, component_name):
         """
-        Muestra solo las figuras cuyo 'componente' coincida con el nombre dado.
-        Si el nombre es el valor por defecto, muestra todo.
+        Muestra solo las figuras cuyo componente coincida con component_name.
+        Si component_name es el default -> muestra todo.
+        Respeta alive=False: los muertos siempre se ocultan.
         """
-        # Valor que usas por defecto en el ComboBox
-        DEFAULT_OPTION = "Seleccione un factor" 
+        DEFAULT_OPTION = "Seleccione un factor"
+        target = (component_name or "").strip()
+        filtering = bool(target and target != DEFAULT_OPTION)
 
-        for item in self.shapes:
-            # 1. Por defecto visible
-            should_show = True
-            
-            # 2. Si hay un filtro específico seleccionado...
-            if component_name and component_name != DEFAULT_OPTION:
-                # Obtenemos las propiedades del item
-                props = {}
-                if hasattr(item, 'get_properties'):
-                    props = item.get_properties()
-                
-                # Obtenemos el componente guardado en la figura (ej: "1 - TRAZADO")
-                item_component = props.get("componente", "")
-                
-                # 3. Comparamos. Si no coinciden, ocultamos.
-                # Usamos str() para asegurar comparación de texto
-                if str(item_component) != str(component_name):
-                    should_show = False
-            
-            # 4. Aplicar visibilidad
-            item.setVisible(should_show)   
-            
-    def filter_by_multiple_indices(self, selected_indices):
-        """
-        Filtra las figuras mostrando solo aquellas cuyo número de componente
-        esté en la lista 'selected_indices' (ej: [1, 3, 5]).
-        Si la lista está vacía, muestra TODO.
-        """
-        # Si no hay nada seleccionado, mostramos todo (reset)
-        if not selected_indices:
-            for item in self.shapes:
-                item.setVisible(True)
-            self.show_intersections()
-            return
+        for item in list(self.shapes):
+            if item is None:
+                continue
 
-        for item in self.shapes:
-            should_show = False
-            
-            # 1. Obtener componente (ej: "1 - TRAZADO")
-            props = {}
-            if hasattr(item, 'get_properties'):
-                props = item.get_properties()
-            
-            comp_str = str(props.get("componente", ""))
-            
-            # 2. Extraer el número del string
+            # buscar modelo
+            model = None
             try:
-                # Tomamos la parte antes del guion y convertimos a int
-                parts = comp_str.split(' - ')
-                if parts and parts[0].isdigit():
-                    comp_idx = int(parts[0])
-                    
-                    # 3. Verificar si ese número está en los seleccionados
-                    if comp_idx in selected_indices:
-                        should_show = True
+                fid = item.get_id() if hasattr(item, "get_id") else None
+                model = self.factor_registry.get(int(fid)) if (fid is not None and hasattr(self, "factor_registry")) else None
             except Exception:
-                pass
-            
-            item.setVisible(should_show)
+                model = None
 
-        # 4. Actualizar intersecciones
+            # muertos siempre ocultos
+            if model is not None and not getattr(model, "alive", True):
+                item.setVisible(False)
+                continue
+
+            # sin filtro => visible
+            if not filtering:
+                item.setVisible(True)
+                continue
+
+            # componente desde modelo (fallback legacy si no hay modelo)
+            if model is not None:
+                item_component = str(getattr(model, "componente", "") or "").strip()
+            else:
+                item_component = ""
+                if hasattr(item, "get_properties"):
+                    try:
+                        props = item.get_properties() or {}
+                        item_component = str(props.get("componente", "") or "").strip()
+                    except Exception:
+                        item_component = ""
+
+            item.setVisible(item_component == target)
+
+        self.show_intersections()
+       
+    def filter_by_multiple_indices(self, indices):
+        """
+        Muestra solo las figuras cuyo componente (ej: '12 - ESPACIO PÚBLICO')
+        tenga un índice numérico incluido en `indices` (lista de ints).
+        Respeta alive=False: los muertos siempre se ocultan.
+        """
+        # normalizar set de índices
+        try:
+            idx_set = {int(x) for x in (indices or [])}
+        except Exception:
+            idx_set = set()
+
+        show_all = (len(idx_set) == 0)
+
+        for item in list(self.shapes):
+            if item is None:
+                continue
+
+            # buscar modelo
+            model = None
+            try:
+                fid = item.get_id() if hasattr(item, "get_id") else None
+                model = self.factor_registry.get(int(fid)) if (fid is not None and hasattr(self, "factor_registry")) else None
+            except Exception:
+                model = None
+
+            # muertos siempre ocultos
+            if model is not None and not getattr(model, "alive", True):
+                item.setVisible(False)
+                continue
+
+            # sin filtro => visible
+            if show_all:
+                item.setVisible(True)
+                continue
+
+            # componente desde modelo (fallback legacy si no hay modelo)
+            if model is not None:
+                comp_str = str(getattr(model, "componente", "") or "").strip()
+            else:
+                comp_str = ""
+                if hasattr(item, "get_properties"):
+                    try:
+                        props = item.get_properties() or {}
+                        comp_str = str(props.get("componente", "") or "").strip()
+                    except Exception:
+                        comp_str = ""
+
+            # extraer índice numérico del componente "N - ..."
+            comp_idx = None
+            if comp_str:
+                s = comp_str.strip()
+                parts = s.split("-", 1)
+                left = parts[0].strip()
+                try:
+                    comp_idx = int(left)
+                except Exception:
+                    comp_idx = None
+
+            item.setVisible(comp_idx in idx_set)
+
         self.show_intersections()
