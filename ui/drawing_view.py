@@ -253,7 +253,10 @@ class DrawingView(QGraphicsView):
         - Orden 3: solo regiones de exactamente 3 figuras
         etc.
         """
-
+        print("=============================================")
+        print(self.factor_registry.all())
+        print("???????????????????????????????????????????????")
+        print(len(self.factor_registry.all()))
         # --------------------------------------------------
         # 1) LIMPIAR INTERSECCIONES PREVIAS
         # --------------------------------------------------
@@ -808,7 +811,7 @@ class DrawingView(QGraphicsView):
                                 "nombre_factor": model.nombre,
                                 "tipo_rol": model.tipo_rol,
                                 "tipo_permeabilidad": model.permeabilidad,
-                                "Evaluacion_social": model.coef_valoracion,
+                                "evaluacion_social": model.evaluacion_social,
                             })
 
                             # --- Props actuales ---
@@ -1073,13 +1076,8 @@ class DrawingView(QGraphicsView):
                     cmd = DeleteItemCommand(self, self.scene, self._selected_shape, self.shapes)
                     self.undo_stack.push(cmd)
                 else:
-                    try:
-                        if self._selected_shape in self.shapes:
-                            self.shapes.remove(self._selected_shape)
-                        self.scene.removeItem(self._selected_shape)
-                    except Exception:
-                        pass
-
+                    self._remove_factor_item(self._selected_shape)
+                
                 self._selected_shape = None
                 self.editable_item = None
                 self.show_intersections()  # ← CLAVE
@@ -1232,6 +1230,32 @@ class DrawingView(QGraphicsView):
                 pass
         self._next_shape_id = max_id + 1
 
+    def _remove_factor_item(self, item):
+        """Remueve un factor de shapes, scene y factor_registry (si existe)."""
+        if item is None:
+            return
+
+        # 1) sacar del registry
+        try:
+            if hasattr(self, "factor_registry") and hasattr(item, "get_id"):
+                self.factor_registry.remove(int(item.get_id()))
+        except Exception:
+            pass
+
+        # 2) sacar de shapes
+        try:
+            if item in self.shapes:
+                self.shapes.remove(item)
+        except Exception:
+            pass
+
+        # 3) sacar de scene
+        try:
+            self.scene.removeItem(item)
+        except Exception:
+            pass
+
+
         
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #/////////////////////////////////////////////////   GUARDADO Y CARGA DE FIGURAS   ///////////////////////////////////////////////////////////////////
@@ -1268,11 +1292,11 @@ class DrawingView(QGraphicsView):
                             "valoracion_social": m.valoracion_social,
 
                             # props numéricas (estado actual)
-                            "diversidad": float(m.props.get("diversidad", 0.0)),
-                            "masa_critica": float(m.props.get("masa_critica", 0.0)),
-                            "orden": float(m.props.get("orden", 0.0)),
-                            "entropia": float(m.props.get("entropia", 0.0)),
-                            "calidad": float(m.props.get("calidad", 0.0)),
+                            "diversidad": float(m.prev_props.get("diversidad", 0.0)),
+                            "masa_critica": float(m.prev_props.get("masa_critica", 0.0)),
+                            "orden": float(m.prev_props.get("orden", 0.0)),
+                            "entropia": float(m.prev_props.get("entropia", 0.0)),
+                            "calidad": float(m.prev_props.get("calidad", 0.0)),
 
                             # coeficientes
                             "coef_crecimiento": float(m.coef_crecimiento),
