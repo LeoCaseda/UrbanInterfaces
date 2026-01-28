@@ -1314,8 +1314,7 @@ class DrawingView(QGraphicsView):
         """
         Recibe un diccionario y reconstruye la escena.
         Restaura geometría, handle_pens y reconstruye FactorRegistry.
-
-        NO carga properties en EditablePathItem.
+        Restaura propiedades en EditablePathItem (incluyendo init_trends) para la UI.
         Usa properties + init_mode/init_trends para construir FactorModel.
         """
 
@@ -1324,8 +1323,8 @@ class DrawingView(QGraphicsView):
         self.shapes.clear()
         self._intersection_visuals.clear()
 
-        # --- NUEVO: resetear registry ---
         try:
+            # Importación local por si no está arriba
             from core.factor_registry import FactorRegistry
             self.factor_registry = FactorRegistry()
         except Exception as e:
@@ -1369,18 +1368,27 @@ class DrawingView(QGraphicsView):
             if item_dict.get("closed", False):
                 new_item.close(base_pen)
 
-            # --- NUEVO: construir FactorModel y registrarlo ---
+            # --- E. RESTAURAR PROPIEDADES (UI + Lógica) ---
+            # 1. Obtener el dict de propiedades base
+            props = item_dict.get("properties", {}).copy() if item_dict.get("properties") else {}
+
+            # 2. Recuperar init_trends/mode de la raíz del JSON
+            init_mode = item_dict.get("init_mode", "auto")
+            init_trends = item_dict.get("init_trends", None)
+
+            # 3. Inyectarlos en 'props' para que el FactorDialog (UI) los vea al abrir
+            if init_trends is not None:
+                props["init_trends"] = init_trends
+            props["init_mode"] = init_mode
+
+            # 4. Asignar al item visual
+            new_item.set_properties(props)
+
+            # --- F. RECONSTRUIR FactorModel (Simulación) ---
             try:
-                props = item_dict.get("properties", {}) or {}
-
-                # init opcional
-                init_mode = item_dict.get("init_mode", "auto")
-                init_trends = item_dict.get("init_trends", None)
-
                 # id puente
                 fid = new_item.get_id() if hasattr(new_item, "get_id") else loaded_id
-                if fid is None:
-                    fid = loaded_id
+                if fid is None: fid = id(new_item)
                 fid = int(fid)
 
                 # prev_props = valores ingresados (base)
@@ -1395,6 +1403,7 @@ class DrawingView(QGraphicsView):
                 # props actuales = copia + coeficientes (pre-reglas)
                 coef_crec = float(props.get("coef_crecimiento", 1.0))
                 coef_mant = float(props.get("coef_mantenimiento", 1.0))
+                
                 cur_props = dict(prev_props)
                 cur_props["masa_critica"] *= coef_crec
                 cur_props["calidad"] *= coef_mant
@@ -1419,13 +1428,14 @@ class DrawingView(QGraphicsView):
                     init_trends=init_trends,
                     alive=True,
                 )
+                
                 model.compute_intelligence()
                 self.factor_registry.add(model)
 
             except Exception as e:
                 print(f"[load] No se pudo reconstruir FactorModel: {e}")
 
-            # --- restaurar pen por handle (penToNext) ---
+            # --- G. Restaurar pen por handle (penToNext) ---
             handle_pens = item_dict.get("handle_pens", None)
             if handle_pens and hasattr(new_item, "handles"):
                 try:
@@ -1441,7 +1451,7 @@ class DrawingView(QGraphicsView):
                 except Exception as e:
                     print(f"[load] No se pudo restaurar handle_pens: {e}")
 
-            # F. Agregar a escena
+            # H. Agregar a escena
             self.scene.addItem(new_item)
             self.shapes.append(new_item)
 

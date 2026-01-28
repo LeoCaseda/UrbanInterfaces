@@ -508,19 +508,36 @@ class EditablePathItem(QGraphicsObject):
         if not hasattr(self, '_properties'):
             self._properties = {}
         return self._properties
-
+    
     def to_dict(self):
         points_data = [[p.x(), p.y()] for p in self.current_points()]
+        
+        # Obtenemos todas las propiedades
+        props = self.get_properties().copy()
+        
+        # Extraemos 'init_trends' y 'init_mode' para ponerlos en la raíz del JSON (más ordenado)
+        # Usamos .pop() para sacarlos de 'properties' y evitar duplicados, 
+        # pero las claves de UI ('tendencia_masa_critica', etc.) se quedan en 'props' para guardarse.
+        init_trends = props.pop("init_trends", None)
+        init_mode = props.pop("init_mode", "auto")
+        
         return {
             "type": "EditablePathItem",
-            "id": self.get_id(),  # <-- NUEVO ID
+            "id": self.get_id(),
             "shape_type": self._shape_type,
             "closed": self._closed,
             "points": points_data,
-            "properties": self.get_properties(),
+            
+            # Aquí se guardarán 'tendencia_manual', 'tendencia_masa_critica', etc.
+            "properties": props, 
+            
             "pen_color": self._default_pen.color().name(),
             "pen_width": self._default_pen.widthF(),
-            "z_value": self.zValue()
+            "z_value": self.zValue(),
+            
+            # Guardados explícitamente en la raíz para la simulación
+            "init_mode": init_mode,
+            "init_trends": init_trends
         }
 
 # =============================== helper geométrico ===============================

@@ -1,11 +1,11 @@
 import sys
 from PyQt5.QtCore import QTimer
 from PyQt5.QtCore import Qt
-from PyQt5.QtGui import QIcon, QFont, QStandardItemModel, QStandardItem
+from PyQt5.QtGui import QIcon, QFont, QStandardItemModel, QStandardItem, QMouseEvent
 from PyQt5.QtWidgets import (
     QApplication, QDialog, QLabel, QComboBox, QLineEdit, QDoubleSpinBox,
     QPushButton, QFormLayout, QVBoxLayout, QHBoxLayout, QFrame, QMessageBox, QSpacerItem,
-    QSizePolicy, QScrollArea
+    QSizePolicy, QScrollArea, QCheckBox, QSlider, QStyleOptionSlider, QStyle, QWidget
 )
 
 # Importá tu clase de validación (como en tu Tkinter)
@@ -46,7 +46,35 @@ class SelectAllDoubleSpinBox(QDoubleSpinBox):
         if le:
             le.selectAll()
 
-
+class ClickableSlider(QSlider):
+    def mousePressEvent(self, event: QMouseEvent):
+        if event.button() == Qt.LeftButton:
+            opt = QStyleOptionSlider()
+            self.initStyleOption(opt)
+            sr = self.style().subControlRect(QStyle.CC_Slider, opt, QStyle.SC_SliderGroove, self)
+            
+            # Calcular posición relativa del clic
+            val_pixel = event.pos().x() - sr.x()
+            max_pixel = sr.width()
+            
+            if max_pixel > 0:
+                # Convertir pixel a valor del rango
+                new_val = self.minimum() + ((self.maximum() - self.minimum()) * val_pixel) / max_pixel
+                
+                # Lógica para "saltar" al valor más cercano (-1, 0, 1)
+                # Esto hace que si clickeas cerca del medio, vaya al 0 exacto.
+                if new_val < -0.33:
+                    final_val = -1
+                elif new_val > 0.33:
+                    final_val = 1
+                else:
+                    final_val = 0
+                    
+                self.setValue(final_val)
+                event.accept()
+        super().mousePressEvent(event)
+        
+        
 class FactorDialog(QDialog):
     def __init__(self, on_save_callback=None, parent=None, allowed_factors=None, categories_map=None):
         super().__init__(parent)
@@ -222,8 +250,8 @@ class FactorDialog(QDialog):
             return w
 
 
-        self.diversidad          = mk_spin("Diversidad (0–7)")
         self.masa_critica        = mk_spin("Masa crítica (0–7)")
+        self.diversidad          = mk_spin("Diversidad (0–7)")
         self.orden               = mk_spin("Orden (0–7)")
         self.entropia            = mk_spin("Entropia (0–7)")    
         self.calidad             = mk_spin("Calidad (0–7)")
@@ -249,8 +277,8 @@ class FactorDialog(QDialog):
         form.addRow("Tipo de factor:", self.tipo_factor)
         form.addRow("Componente del factor:", self.componente)
         form.addRow("Nombre del factor:", self.nombre_factor)
-        form.addRow("Diversidad:", self.diversidad)
         form.addRow("Masa Crítica:", self.masa_critica)
+        form.addRow("Diversidad:", self.diversidad)
         form.addRow("Orden:", self.orden)
         form.addRow("Entropia:", self.entropia)
         form.addRow("Calidad:", self.calidad)
@@ -261,6 +289,85 @@ class FactorDialog(QDialog):
         form.addRow("Valoración Social:", self.valoracion_social)
 
         card_layout.addLayout(form)
+        
+        # 1. Separador visual
+        sep_tendencia = QFrame()
+        sep_tendencia.setFrameShape(QFrame.HLine)
+        sep_tendencia.setFrameShadow(QFrame.Sunken)
+        sep_tendencia.setStyleSheet("background-color: #334155; margin-top: 10px; margin-bottom: 10px;")
+        form.addRow(sep_tendencia)
+
+        # 2. Checkbox maestro
+        self.chk_tendencia_manual = QCheckBox("Elegir tendencia manualmente")
+        self.chk_tendencia_manual.setToolTip("Si está desmarcado, se calcula automáticamente según los coeficientes.")
+        self.chk_tendencia_manual.setStyleSheet("font-weight: bold; color: #93c5fd;")
+        self.chk_tendencia_manual.toggled.connect(self._toggle_tendencia_mode)
+        form.addRow(self.chk_tendencia_manual)
+
+        # 3. Diccionario para guardar los sliders y poder leerlos luego
+        self.sliders_tendencia = {}
+        
+        # Lista de propiedades que llevan tendencia
+        # (Texto visible, Clave interna)
+        props_tendencia = [
+            ("Tend. Masa Crítica:", "masa_critica"),
+            ("Tend. Diversidad:",   "diversidad"),
+            ("Tend. Orden:",        "orden"),
+            ("Tend. Entropía:",     "entropia"),
+            ("Tend. Calidad:",      "calidad")
+        ]
+        
+        self.labels_tendencia = {}
+
+        for label_text, key in props_tendencia:
+            row_widget = QWidget() if 'QWidget' in globals() else QFrame()
+            row_layout = QHBoxLayout(row_widget)
+            row_layout.setContentsMargins(0, 0, 0, 0)
+            row_layout.setSpacing(10) 
+            
+            # Etiquetas visuales de menos/más
+            lbl_menos = QLabel("-")
+            lbl_menos.setStyleSheet("color: #ef4444; font-weight: 900; font-size: 16px;") # Rojo
+            
+            lbl_mas = QLabel("+")
+            lbl_mas.setStyleSheet("color: #22c55e; font-weight: 900; font-size: 16px;") # Verde
+
+            # USAMOS LA NUEVA CLASE ClickableSlider
+            slider = ClickableSlider(Qt.Horizontal)
+            slider.setRange(-1, 1) # -1: baja, 0: igual, 1: sube
+            slider.setValue(0)
+            slider.setFixedWidth(80)
+            slider.setEnabled(False) # Empieza bloqueado (automático)
+            
+            # Label Dinámico de Estado (Estable, Sube, Baja)
+            lbl_estado = QLabel("Estable")
+            lbl_estado.setFixedWidth(70)
+            lbl_estado.setStyleSheet("color: #eab308; font-size: 11px; font-weight: bold;")
+            lbl_estado.setAlignment(Qt.AlignCenter)
+
+            # Guardar referencias
+            self.sliders_tendencia[key] = slider
+            self.labels_tendencia[key] = lbl_estado
+
+            # Conectar cambio para actualizar texto y color
+            # Usamos lambda para pasar el label específico de esta fila
+            slider.valueChanged.connect(lambda val, l=lbl_estado: self._update_trend_label(val, l))
+
+            # Layout: [ - ] [ Slider ] [ + ]  [ Texto Estado ]
+            row_layout.addWidget(lbl_menos)
+            row_layout.addWidget(slider)
+            row_layout.addWidget(lbl_mas)
+            row_layout.addWidget(lbl_estado)
+            row_layout.addStretch()
+
+            form.addRow(label_text, row_widget)
+
+        # 4. Conectar los coeficientes para el cálculo automático
+        self.coef_crecimiento.valueChanged.connect(self._actualizar_tendencias_auto)
+        self.coef_mantenimiento.valueChanged.connect(self._actualizar_tendencias_auto)
+        
+        # Ejecutar lógica inicial
+        self._actualizar_tendencias_auto()
 
         # --- Botonera ---
         buttons = QHBoxLayout()
@@ -292,6 +399,19 @@ class FactorDialog(QDialog):
         self.shortcut_save = self.btn_save.shortcut()
         self.btn_save.setShortcut("Ctrl+S")
 
+
+    def _update_trend_label(self, val, label):
+        """Actualiza el texto y color al mover el slider."""
+        if val == -1:
+            label.setText("Disminuye")
+            label.setStyleSheet("color: #ef4444; font-size: 11px; font-weight: bold;") # Rojo
+        elif val == 1:
+            label.setText("Aumenta")
+            label.setStyleSheet("color: #22c55e; font-size: 11px; font-weight: bold;") # Verde
+        else:
+            label.setText("Estable")
+            label.setStyleSheet("color: #eab308; font-size: 11px; font-weight: bold;") # Amarillo
+            
     # Bloquear cierre como en tu Tkinter
     def closeEvent(self, event):
         if not self._saved:
@@ -405,14 +525,56 @@ class FactorDialog(QDialog):
         if idx >= 0: self.componente.setCurrentIndex(idx)
 
 
+    def _toggle_tendencia_mode(self, checked):
+        """Habilita o deshabilita los sliders según el checkbox."""
+        for slider in self.sliders_tendencia.values():
+            slider.setEnabled(checked)
+        
+        if not checked:
+            # Si desmarcamos, volvemos a calcular automático
+            self._actualizar_tendencias_auto()
+
+    def _actualizar_tendencias_auto(self):
+        """Calcula las tendencias basándose en los coeficientes si no es manual."""
+        if self.chk_tendencia_manual.isChecked():
+            return
+
+        # 1. Diversidad, Orden, Entropía -> SIEMPRE "=" (0)
+        for key in ["diversidad", "orden", "entropia"]:
+            if key in self.sliders_tendencia:
+                self.sliders_tendencia[key].setValue(0)
+
+        # 2. Masa Crítica depende de Coef. Crecimiento
+        # Asumiendo que usas self.coef_crecimiento (SelectAllDoubleSpinBox)
+        val_crec = self.coef_crecimiento.value()
+        slider_masa = self.sliders_tendencia.get("masa_critica")
+        if slider_masa:
+            if val_crec > 1:
+                slider_masa.setValue(1)  # >
+            elif val_crec < 1:
+                slider_masa.setValue(-1) # <
+            else:
+                slider_masa.setValue(0)  # =
+
+        # 3. Calidad depende de Coef. Mantenimiento
+        val_mant = self.coef_mantenimiento.value()
+        slider_calidad = self.sliders_tendencia.get("calidad")
+        if slider_calidad:
+            if val_mant > 1:
+                slider_calidad.setValue(1)
+            elif val_mant < 1:
+                slider_calidad.setValue(-1)
+            else:
+                slider_calidad.setValue(0)
+                
     def _collect_data(self):
         # recolectar datos en los mismos nombres que usás
         propiedades = {
             "tipo_factor": self.tipo_factor.currentText(),
             "componente": self.componente.currentText().strip(), # .strip() para sacar espacios
             "nombre_factor": self.nombre_factor.text().strip(),
-            "diversidad": float(self.diversidad.value()),
             "masa_critica": float(self.masa_critica.value()),
+            "diversidad": float(self.diversidad.value()),
             "orden": float(self.orden.value()),
             "entropia": float(self.entropia.value()),
             "calidad": float(self.calidad.value()),
@@ -420,8 +582,36 @@ class FactorDialog(QDialog):
             "coef_mantenimiento": float(self.coef_mantenimiento.value()),
             "tipo_permeabilidad": self.tipo_permeabilidad.currentText(),
             "tipo_rol": self.tipo_rol.currentText(),
-            "valoracion_social": self.valoracion_social.currentText()
+            "valoracion_social": self.valoracion_social.currentText(),
+            
+            "tendencia_manual": self.chk_tendencia_manual.isChecked(),
+            "tendencia_masa_critica": self.sliders_tendencia["masa_critica"].value(),
+            "tendencia_diversidad": self.sliders_tendencia["diversidad"].value(),
+            "tendencia_orden": self.sliders_tendencia["orden"].value(),
+            "tendencia_entropia": self.sliders_tendencia["entropia"].value(),
+            "tendencia_calidad": self.sliders_tendencia["calidad"].value(),
         }
+        
+        trend_map = {
+            "masa_critica": 0, 
+            "diversidad": 1,
+            "orden": 2,        
+            "calidad": 3,      
+            "entropia": 4     
+        }
+        
+        init_trends_dict = {}
+        
+        for key, slider in self.sliders_tendencia.items():
+            val = slider.value()
+            propiedades[f"tendencia_{key}"] = val 
+            
+   
+            if key in trend_map:
+                idx = trend_map[key]
+                init_trends_dict[idx] = val
+
+        propiedades["init_trends"] = init_trends_dict
         return propiedades
 
     def guardar_factor(self):
