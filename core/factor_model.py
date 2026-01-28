@@ -21,6 +21,7 @@ class FactorModel:
     permeabilidad: str = "Cerrado"        # Abierto/Cerrado
     valoracion_social: str = "Media"      # Alta/Media/Baja
     coef_valoracion: float = 0.5          # 0.9/0.5/0.2 (derivado)
+    evaluacion_social: float = 0.5        # Valoracion calculado a partir del coef_valoracion
 
     # --- Dinámica ---
     prev_props: Dict[str, float] = None
@@ -48,6 +49,7 @@ class FactorModel:
     def compute_intelligence(self) -> float:
         vals = [float(self.props[k]) for k in PROP_KEYS]
         self.I_raw = sum(vals) / len(vals)
+        self.evaluacion_social = round(float(self.coef_valoracion * self.I_raw),1)
         return self.I_raw
     
 
