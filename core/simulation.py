@@ -2,6 +2,9 @@
 from core.factor_registry import FactorRegistry
 from core.factor_model import FactorModel
 
+from core.intersection_model import IntersectionModel
+from core.intersection_registry import IntersectionRegistry
+
 import json
 import os
 
@@ -38,23 +41,33 @@ class FactorSimulado:
         self.prev_props = list(self.props)
 
 class SimulationEngine:
-    def __init__(self, factores: FactorRegistry, rules):
+    def __init__(self, factores: FactorRegistry, intersecciones: IntersectionModel, rules):
         self.iteracion = 0 # Siempre inicia en 0 y luego va aumentado segun los calculos
         self.rules_db = rules # Diccionario optimizado
-        self.factors = factores # Diccionario de agentes activosç
-        
-
+        self.factors = factores # Clase con todos los factores activos
+        self.intersections = intersecciones # Clase con todas las intersecciones presentes
+    
     def compute_factor_simulation(self):
         # Simula una iteracion del modelo completo
         for factor in self.factors:
-            factor.componente = ""
-                
-        self.compute_intersection_simulation  #Una vez actualizado los factores se procede a calcular las intersecciones en it next       
-        
+            return False 
+     
     def compute_intersection_simulation(self):
-        for factor in self.factors:
-            if factor.tipo_factor == "Interseccion" : 
-                return False
+        for intersection in self.intersections:
+            return False
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
     
     
     def load_rules(self, json_path):
