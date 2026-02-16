@@ -100,7 +100,7 @@ class BarChart(FigureCanvas):
             self.setParent(None)
         except Exception as e:
             print(f"Error en cleanup: {e}")
-
+            
 
 class Main_Frame(QWidget):
     
@@ -114,6 +114,11 @@ class Main_Frame(QWidget):
         self.setObjectName("MainFrame") 
 
         self.rules = rules or {"threshold": 4.0}
+        
+        self.reglas_calculo = self.generar_reglas_para_calculo()
+        
+        print(f"DEBUG: Reglas para cálculo cargadas: {len(self.reglas_calculo)} combinaciones.")
+        print(f"DEBUG: Reglas para cálculo (muestra): {list(self.reglas_calculo.items())}")  
         
         # --- Extraer factores y categorías de las reglas ---
         self.allowed_factors_strings = self.rules.get("factores", [])
@@ -895,6 +900,74 @@ class Main_Frame(QWidget):
                 btn.setToolTip("Sin asignar")
                 btn.setChecked(False)
 
+
+    def generar_reglas_para_calculo(self):
+        import json
+        import os
+
+        # 1. Obtenemos solo el bloque "reglas" crudo (ignoramos la lista de 32 factores)
+        reglas_crudas = self.rules.get("reglas", {})
+        reglas_filtradas = {}
+
+        # 2. Recorremos cada intersección (Ej: "1 - TRAZADO|2 - PARCELARIO")
+        for combinacion, filas in reglas_crudas.items():
+            filas_validas = {}
+
+            # Recorremos cada fila (1 a 5)
+            for fila_idx, columnas in filas.items():
+                columnas_validas = {}
+
+                # Recorremos cada celda (1 a 5)
+                for col_idx, celda in columnas.items():
+                    
+                    # Filtro 1: Ignoramos si es solo un número (coeficientes)
+                    if not isinstance(celda, dict):
+                        continue
+                    
+                    # Filtro 2: Ignoramos si el tipo es autoreforzante
+                    if celda.get("type") == "autoreforzante":
+                        continue
+
+                    # Filtro 3: Solo guardamos si es rules_v2 y la lista 'data' tiene contenido
+                    if celda.get("type") in ["rules_v2", "rules"]:
+                        data = celda.get("data", [])
+                        if isinstance(data, list) and len(data) > 0:
+                            # ¡Pasó todos los filtros! La guardamos
+                            columnas_validas[col_idx] = celda
+
+                # Si después de filtrar esta fila le quedó al menos una celda útil, la guardamos
+                if columnas_validas:
+                    filas_validas[fila_idx] = columnas_validas
+
+            # Si la combinación entera tuvo al menos una fila útil, la guardamos en el dict final
+            if filas_validas:
+                reglas_filtradas[combinacion] = filas_validas
+
+        # 3. Guardar el diccionario súper limpio en 'data/reglas_para_calculo.json' (Esto si queres eliminalo Leo, es solo para que veas el resultado. 
+        # Igualmente creo que tenerlo en un archivo nos podría servir para usar este archivo solo para trabajar con las reglas en la simulación, 
+        # sin cargar toda la info extra que no necesitamos)
+        base_dir = os.path.dirname(os.path.abspath(__file__))
+        data_dir = os.path.abspath(os.path.join(base_dir, "..", "data"))
+        os.makedirs(data_dir, exist_ok=True)
+        
+        path = os.path.join(data_dir, "reglas_para_calculo.json")
+        
+        try:
+            with open(path, 'w', encoding='utf-8') as f:
+                json.dump(reglas_filtradas, f, indent=4, ensure_ascii=False)
+            
+            print("\n" + "="*50)
+            print(" REGLAS FILTRADAS CON ÉXITO ")
+            print("="*50)
+            print(f"Archivo guardado en: {path}")
+            print(json.dumps(reglas_filtradas, indent=4, ensure_ascii=False))
+            print("="*50 + "\n")
+            
+        except Exception as e:
+            print(f"Error guardando reglas_para_calculo: {e}")
+            
+        return reglas_filtradas
+    
     def _actualizar_componentes(self, tipo_seleccionado: str):
         from PyQt5.QtGui import QFont, QStandardItem, QStandardItemModel
         if not isinstance(self.ed_comp.model(), QStandardItemModel):
