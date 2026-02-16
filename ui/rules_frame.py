@@ -625,11 +625,31 @@ class RulesFrameWindow(QMainWindow):
                 new_text = f"  {new_num} - {name_part}"
                 self.factores[i] = new_text
                 self.factores_widgets[i].set_text(new_text)
+
+            self._save_current_grid_to_memory()
+
+            self.combo_f1.blockSignals(True)
+            self.combo_f2.blockSignals(True)
+            
             self.combo_f1.clear()
             self.combo_f2.clear()
             self.combo_f1.addItems(self.factores)
             self.combo_f2.addItems(self.factores)
+            
+            self.combo_f1.setCurrentIndex(0)
+            self.combo_f2.setCurrentIndex(0)
+            self.current_f1_text = self.combo_f1.currentText()
+            self.current_f2_text = self.combo_f2.currentText()
+            
+            self.combo_f1.blockSignals(False)
+            self.combo_f2.blockSignals(False)
+            
+            self._populate_matrix(True)
+            self._load_current_grid_from_memory()
+
             self._toggle_factores(refresh_only=True)
+            
+            
             self._toggle_delete_mode()
             self._show_styled_info("Éxito", "Factor eliminado.")
         except Exception as e:
@@ -726,9 +746,30 @@ class RulesFrameWindow(QMainWindow):
             # Si Trazado cambió de ID, esa clave ya no sirve.
             self._update_rules_keys_after_renumbering(id_translation, insert_id, nombre)
 
-            # 7. Refrescar UI
-            self.combo_f1.clear(); self.combo_f1.addItems(self.factores)
-            self.combo_f2.clear(); self.combo_f2.addItems(self.factores)
+            # 7. Refrescar UI (SIN DISPARAR EVENTOS FANTASMA)
+            self._save_current_grid_to_memory() # Guardar estado actual seguro
+
+            self.combo_f1.blockSignals(True)
+            self.combo_f2.blockSignals(True)
+            
+            self.combo_f1.clear()
+            self.combo_f1.addItems(self.factores)
+            self.combo_f2.clear()
+            self.combo_f2.addItems(self.factores)
+            
+            # Forzamos a que seleccione el primero para que no quede vacío
+            self.combo_f1.setCurrentIndex(0)
+            self.combo_f2.setCurrentIndex(0)
+            
+            # Sincronizamos las variables de texto interno
+            self.current_f1_text = self.combo_f1.currentText()
+            self.current_f2_text = self.combo_f2.currentText()
+
+            self.combo_f1.blockSignals(False)
+            self.combo_f2.blockSignals(False)
+            
+            self._populate_matrix(True)
+            self._load_current_grid_from_memory()
             
             # Recrear tarjetas
             for w in self.factores_widgets: w.deleteLater()
@@ -1019,16 +1060,48 @@ class RulesFrameWindow(QMainWindow):
             self._show_styled_info("Error", f"Ocurrió un error: {e}", QMessageBox.Critical)
     
     def _guardar_como(self):
-        path, _ = QFileDialog.getSaveFileName(self, "Guardar Reglas", "", "Archivos JSON (*.json)")
-        if path:
-            self.current_file_path = path
-            try:
-                data = self._recopilar_datos_archivo()
-                if self._guardar_json_nativo(path, data):
-                    self._show_styled_info("Guardado", f"Archivo guardado en:\n{path}")
-                    self.setWindowTitle(f"Editor de Reglas - {os.path.basename(path)}")
-                else: self._show_styled_info("Error", "No se pudo escribir.", QMessageBox.Critical)
-            except Exception as e: self._show_styled_info("Error", f"{str(e)}", QMessageBox.Critical)
+        # 1. Pedir el nombre usando tu propia función de Input estilizada
+        nombre, ok = self._show_styled_input(
+            "Guardar Reglas", 
+            "Nombre del archivo de reglas:\n(Se guardará automáticamente en la carpeta 'data')"
+        )
+        
+        # Si el usuario cancela o deja vacío, no hacemos nada
+        if not ok or not nombre.strip(): 
+            return
+            
+        nombre = nombre.strip()
+        
+        # 2. Asegurarnos de que termine en .json
+        if not nombre.lower().endswith('.json'):
+            nombre += '.json'
+            
+        # 3. Forzar la ruta a la carpeta 'data' en la raíz del proyecto
+        data_dir = os.path.join(PROJECT_ROOT, "data")
+        os.makedirs(data_dir, exist_ok=True) # Crea la carpeta si por alguna razón no existe
+        
+        path = os.path.join(data_dir, nombre)
+        
+        # 4. Confirmar si el archivo ya existe
+        if os.path.exists(path):
+            reply = self._show_styled_question(
+                "Sobrescribir", 
+                f"El archivo '{nombre}' ya existe.\n¿Desea sobrescribirlo?"
+            )
+            if reply != QMessageBox.Yes:
+                return
+
+        # 5. Guardar el archivo
+        self.current_file_path = path
+        try:
+            data_to_save = self._recopilar_datos_archivo()
+            if self._guardar_json_nativo(path, data_to_save):
+                self._show_styled_info("Guardado", f"Archivo guardado exitosamente como:\n{nombre}")
+                self.setWindowTitle(f"Editor de Reglas - {nombre}")
+            else: 
+                self._show_styled_info("Error", "No se pudo escribir en el archivo.", QMessageBox.Critical)
+        except Exception as e: 
+            self._show_styled_info("Error", f"{str(e)}", QMessageBox.Critical)
 
     def _abrir_archivo(self):
         path, _ = QFileDialog.getOpenFileName(self, "Abrir Reglas", "", "Archivos JSON (*.json)")
