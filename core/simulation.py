@@ -1,5 +1,10 @@
+#Import Modelo y gestor de factores
+from core.factor_registry import FactorRegistry
+from core.factor_model import FactorModel
+
 import json
 import os
+
 
 class FactorSimulado:
     """
@@ -33,10 +38,25 @@ class FactorSimulado:
         self.prev_props = list(self.props)
 
 class SimulationEngine:
-    def __init__(self):
-        self.rules_db = {} # Diccionario optimizado
-        self.factors = {}  # Diccionario de agentes activos
+    def __init__(self, factores: FactorRegistry, rules):
+        self.iteracion = 0 # Siempre inicia en 0 y luego va aumentado segun los calculos
+        self.rules_db = rules # Diccionario optimizado
+        self.factors = factores # Diccionario de agentes activosç
+        
 
+    def compute_factor_simulation(self):
+        # Simula una iteracion del modelo completo
+        for factor in self.factors:
+            factor.componente = ""
+                
+        self.compute_intersection_simulation  #Una vez actualizado los factores se procede a calcular las intersecciones en it next       
+        
+    def compute_intersection_simulation(self):
+        for factor in self.factors:
+            if factor.tipo_factor == "Interseccion" : 
+                return False
+    
+    
     def load_rules(self, json_path):
         """
         Carga el JSON con la estructura optimizada:

@@ -11,17 +11,17 @@ DEFAULT_VALORACION_MAP = {
 
 @dataclass
 class FactorModel:
-    factor_id: int
+    factor_id: str 
 
     # --- Metadata del factor ---
-    tipo_factor: str = "Fisicos"          # Fisicos/Sociales/Simbolicos/Compuestos
+    tipo_factor: str = ""          # Fisicos/Sociales/Simbolicos/Compuestos
     componente: str = ""                  # uno de los 32
     nombre: str = ""                      # lo ingresa el usuario
-    tipo_rol: str = "Gestor"              # Gestor/Transmisor/Productor
-    permeabilidad: str = "Cerrado"        # Abierto/Cerrado
-    valoracion_social: str = "Media"      # Alta/Media/Baja
-    coef_valoracion: float = 0.5          # 0.9/0.5/0.2 (derivado)
-    evaluacion_social: float = 0.5        # Valoracion calculado a partir del coef_valoracion
+    tipo_rol: str = ""              # Gestor/Transmisor/Productor
+    permeabilidad: str = ""        # Abierto/Cerrado
+    valoracion_social: str = ""      # Alta/Media/Baja
+    coef_valoracion: float = 0.0          # 0.9/0.5/0.2 (derivado)
+    evaluacion_social: float = 0.0        # Valoracion calculado a partir del coef_valoracion
 
     # --- Dinámica ---
     prev_props: Dict[str, float] = None
