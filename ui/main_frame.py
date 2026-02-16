@@ -230,7 +230,7 @@ class Main_Frame(QWidget):
         
         # --- NUEVOS COMBOS DINÁMICOS ---
         self.Tipo = QComboBox()
-        self.Tipo.addItems(["", "Fisicos", "Sociales", "Simbolicos", "Compuestos"])
+        self.Tipo.addItems(["", "Interseccion", "Fisicos", "Sociales", "Simbolicos", "Compuestos"])
         add_row(row, "Tipo:", "ok_cancel", custom_widget=self.Tipo); row += 1
         
         self.ed_comp = QComboBox()
