@@ -278,27 +278,44 @@ class Main_Frame(QWidget):
         self.canvas.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         lyt_center.addWidget(self.canvas, 1)
 
-
-        self.progress = QProgressBar()
-        self.progress.setRange(0, 100)
-        self.progress.setValue(0)
-        self.progress.setTextVisible(False) 
-        lyt_center.addWidget(self.progress)
+        # --- REEMPLAZO DE LA BARRA DE PROGRESO POR CONTADOR DE TICKS ---
+        self.current_tick = 0
+        self.lbl_ticks = QLabel("Ticks: 0")
+        self.lbl_ticks.setAlignment(Qt.AlignCenter)
+        self.lbl_ticks.setStyleSheet("""
+            font-size: 16px; 
+            font-weight: bold; 
+            color: #38bdf8; 
+            background: #1e293b; 
+            border: 1px solid #334155; 
+            border-radius: 8px; 
+            padding: 6px;
+        """)
+        lyt_center.addWidget(self.lbl_ticks)
 
         row_sim = QHBoxLayout()
-        self.btn_start = QPushButton("Iniciar simulación")
+        self.btn_start = QPushButton("Iniciar / Continuar")
         self.btn_start.setObjectName("Primary") 
+        
         self.btn_stop = QPushButton("Detener")
         self.btn_stop.setObjectName("Danger") 
         self.btn_stop.setEnabled(False)
+        
+        self.btn_reset = QPushButton("Reiniciar")
+        self.btn_reset.setObjectName("Ghost") 
+        
         row_sim.addWidget(self.btn_start)
         row_sim.addWidget(self.btn_stop)
+        row_sim.addWidget(self.btn_reset)
         lyt_center.addLayout(row_sim)
 
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._tick_progress)
         self.btn_start.clicked.connect(self._start_demo)
         self.btn_stop.clicked.connect(self._stop_demo)
+        self.btn_reset.clicked.connect(self._reset_demo)
+        # ---------------------------------------------------------------
+ 
 
         # === Right panel ===
         right_panel = QFrame()
@@ -409,8 +426,8 @@ class Main_Frame(QWidget):
         self._try_autoload_rules()
 
     def _start_demo(self):
-        self.progress.setValue(0)
-        self.timer.start(35)
+        # Inicia el temporizador (ej. cada 100 milisegundos = 10 ticks por segundo)
+        self.timer.start(100) 
         self.btn_start.setEnabled(False)
         self.btn_stop.setEnabled(True)
 
@@ -419,26 +436,41 @@ class Main_Frame(QWidget):
         self.btn_start.setEnabled(True)
         self.btn_stop.setEnabled(False)
 
+    def _reset_demo(self):
+        """Pausa la simulación y vuelve los Ticks a 0."""
+        self._stop_demo()
+        self.current_tick = 0
+        self.lbl_ticks.setText("Ticks: 0")
+        
+        # Aquí también reiniciarías las variables de tus figuras a su estado inicial
+        self.chart.set_values([7, 6, 3, 5, 4])
+        self.lbl_nia.setText("NIA: 4.20")
+
     def _tick_progress(self):
-        if not self.isVisible():
+        if not self.isVisible() or not hasattr(self, 'chart') or self.chart is None:
             self.timer.stop()
             return
-
-        if not hasattr(self, 'chart') or self.chart is None:
-            self.timer.stop()
-            return
-
-        try:
-            v = run_step(self.progress.value())
-            if v >= 100:
-                v = 100
-                self._stop_demo()
-            self.progress.setValue(v)
             
-            nia = compute_nia([7, 6, 3, 5, 4])
+        try:
+            # 1. Aumentar el contador
+            self.current_tick += 1
+            self.lbl_ticks.setText(f"Ticks: {self.current_tick}")
+            
+            # 2. AQUÍ VA TU LÓGICA DE SIMULACIÓN REAL:
+            # self.motor_simulacion.avanzar_un_paso()
+            
+            # 3. ACTUALIZACIÓN VISUAL (Placeholder para que veas cómo se mueve)
+            # Simula pequeños cambios aleatorios en los 5 factores para que el gráfico tenga vida
+            import random
+            variacion = [random.uniform(-0.5, 0.5) for _ in range(5)]
+            nuevos_valores = [max(0, min(7, current + var)) for current, var in zip(self.chart.values, variacion)]
+            
+            self.chart.set_values(nuevos_valores)
+            nia = compute_nia(nuevos_valores)
             self.lbl_nia.setText(f"NIA: {nia:.2f}")
-        except RuntimeError:
-            self.timer.stop() 
+            
+        except RuntimeError: 
+            self.timer.stop()
   
   
     def _load_factors_from_json(self):
