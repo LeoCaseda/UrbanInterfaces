@@ -253,10 +253,6 @@ class DrawingView(QGraphicsView):
         - Orden 3: solo regiones de exactamente 3 figuras
         etc.
         """
-        print("=============================================")
-        print(self.factor_registry.all())
-        print("???????????????????????????????????????????????")
-        print(len(self.factor_registry.all()))
         # --------------------------------------------------
         # 1) LIMPIAR INTERSECCIONES PREVIAS
         # --------------------------------------------------
@@ -801,7 +797,9 @@ class DrawingView(QGraphicsView):
 
                     try:
                         factor_id = clicked_shape.get_id() if hasattr(clicked_shape, "get_id") else None
-                        model = self.factor_registry.get(int(factor_id)) if (factor_id is not None and hasattr(self, "factor_registry")) else None
+                        data_out["id"] = factor_id
+                        
+                        model = self.factor_registry.get(str(factor_id)) if (factor_id is not None and hasattr(self, "factor_registry")) else None
 
                         if model is not None:
                             # --- Metadata ---
@@ -996,7 +994,7 @@ class DrawingView(QGraphicsView):
 
                     # Crear y registrar el modelo
                     model = FactorModel(
-                        factor_id=int(factor_id),
+                        factor_id=str(factor_id),
 
                         tipo_factor=tipo_factor,
                         componente=componente,
@@ -1124,7 +1122,7 @@ class DrawingView(QGraphicsView):
                     init_trends = propiedades.get("init_trends", None)
 
                     model = FactorModel(
-                        factor_id=int(factor_id),
+                        factor_id=str(factor_id),
 
                         tipo_factor=tipo_factor,
                         componente=componente,

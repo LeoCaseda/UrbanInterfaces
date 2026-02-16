@@ -259,6 +259,29 @@ class Login_Frame(QWidget):
 
     def simular_proyecto(self):
         self.hide()
+        
+        # --- NUEVO: Leer el último archivo de reglas antes de abrir el simulador ---
+        try:
+            from PyQt5.QtCore import QSettings
+            import json
+            import os
+            
+            settings = QSettings("ProyectoSimulacion", "AppConfig")
+            last_path = settings.value("last_rules_path")
+            
+            if last_path:
+                # Usar PROJECT_ROOT para que no haya errores de carpetas
+                if not os.path.isabs(last_path):
+                    last_path = os.path.abspath(os.path.join(PROJECT_ROOT, last_path))
+                
+                if os.path.exists(last_path):
+                    with open(last_path, 'r', encoding='utf-8') as f:
+                        self.rules = json.load(f)
+                    print(f"Reglas actualizadas cargadas para Simulación desde: {last_path}")
+        except Exception as e:
+            print(f"No se pudieron recargar las reglas recientes: {e}")
+        # --------------------------------------------------------------------------
+
         try:
             win = Main_Frame(self.rules, parent=None)
             win.setAttribute(Qt.WA_DeleteOnClose, True)  # IMPORTANTE
