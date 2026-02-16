@@ -16,6 +16,11 @@ from shapely.ops import unary_union, polygonize
 from core.factor_registry import FactorRegistry
 from core.factor_model import FactorModel
 
+from core.intersection_model import IntersectionModel
+from core.intersection_registry import IntersectionRegistry
+
+
+
 #Import Retroceder y Avanzar
 try:
     from .commands import AddItemCommand, DeleteItemCommand
@@ -51,6 +56,7 @@ class DrawingView(QGraphicsView):
 
         self.undo_stack = None
         self.factor_registry = FactorRegistry() #Esta clase se encarga de almacenar los factores (solo props)
+        self.intersection_registry = IntersectionRegistry() # Esta clase se encarga de almacenar intersecciones que se van encontrando (solo props)
         self.shapes = []
         self.file_path = None
         
@@ -257,14 +263,11 @@ class DrawingView(QGraphicsView):
         # 1) LIMPIAR INTERSECCIONES PREVIAS
         # --------------------------------------------------
         for item in self._intersection_visuals:
-            try:
-                if item.scene() == self.scene:
-                    self.scene.removeItem(item)
-            except RuntimeError:
-                pass
-
+            self.scene.removeItem(item)
         self._intersection_visuals.clear()
-        self._intersections_data.clear()
+
+        # data real (modelo)
+        self.intersection_registry.clear()
 
         # --------------------------------------------------
         # 2) FILTRAR FIGURAS VÁLIDAS
@@ -294,19 +297,46 @@ class DrawingView(QGraphicsView):
         MIN_BOUNDS = 1.0
 
         # --------------------------------------------------
-        # 4) PRECONVERSIÓN A SHAPELY
+        # 4) MAP ITEM -> FACTOR_ID (fuente de verdad: registry/modelo)
+        # --------------------------------------------------
+        # Recomendado: que EditablePathItem.get_id() coincida con FactorModel.factor_id.
+        # Pero por seguridad armamos un mapping desde el registry si existe get_by_item.
+        item_to_factor_id = {}
+
+        for it in valid_items:
+            fid = None
+
+            # 4.a) Si tu registry tiene get_by_item (en tu proyecto aparece ese método)
+            try:
+                fm = self.factor_registry.get_by_item(it)
+                if fm is not None:
+                    fid = int(fm.factor_id)
+            except Exception:
+                fm = None
+
+            # 4.b) Fallback: usar get_id() del item (solo si es confiable)
+            if fid is None:
+                try:
+                    if hasattr(it, "get_id"):
+                        fid = int(it.get_id())
+                except Exception:
+                    fid = None
+
+            item_to_factor_id[it] = fid
+
+        # --------------------------------------------------
+        # 5) PRECONVERSIÓN A SHAPELY
         # --------------------------------------------------
         geoms = []
-        ids = []
-        props_list = []
+        factor_ids = []
+        bounds = []
 
         for it in valid_items:
             g = self._editable_item_to_shapely(it)
-            geoms.append(g if g is not None and not g.is_empty else None)
-            ids.append(it.get_id() if hasattr(it, "get_id") else None)
-            props_list.append(it.get_properties() if hasattr(it, "get_properties") else {})
-
-        bounds = [g.bounds if g else None for g in geoms]
+            g_ok = g if g is not None and not g.is_empty else None
+            geoms.append(g_ok)
+            factor_ids.append(item_to_factor_id.get(it))
+            bounds.append(g_ok.bounds if g_ok else None)
 
         def bounds_intersect(b1, b2):
             if b1 is None or b2 is None:
@@ -314,10 +344,10 @@ class DrawingView(QGraphicsView):
             return not (b1[2] < b2[0] or b2[2] < b1[0] or b1[3] < b2[1] or b2[3] < b1[1])
 
         # --------------------------------------------------
-        # 5) CALCULAR INTERSECCIONES CRUDAS (NO VISUALES)
+        # 6) CALCULAR INTERSECCIONES CRUDAS (NO VISUALES)
         # --------------------------------------------------
         base_geoms = {}   # frozenset(indices) -> shapely geom
-        base_meta = {}
+        base_meta = {}    # frozenset(indices) -> { parent_ids, order }
 
         for k in range(2, MAX_ORDER + 1):
             for comb in combinations(range(n), k):
@@ -363,20 +393,24 @@ class DrawingView(QGraphicsView):
                     pass
 
                 key = frozenset(comb)
-                base_geoms[key] = inter
 
+                # parent_ids reales (factor_id), no ids del item
+                parent_ids = [factor_ids[i] for i in comb]
+                if any(pid is None for pid in parent_ids):
+                    # si no pudimos mapear algún item a factor_id, descartamos
+                    continue
+
+                base_geoms[key] = inter
                 base_meta[key] = {
-                    "shape_ids": [ids[i] for i in comb],
+                    "parent_ids": parent_ids,
                     "order": k,
-                    "avg_props": self._avg_numeric_props([valid_items[i] for i in comb]),
-                    "props": [props_list[i] for i in comb],
                 }
 
         if not base_geoms:
             return
 
         # --------------------------------------------------
-        # 6) CONSTRUIR INTERSECCIONES EXCLUSIVAS
+        # 7) CONSTRUIR INTERSECCIONES EXCLUSIVAS
         # --------------------------------------------------
         exclusive_geoms = {}
         by_size = {}
@@ -418,11 +452,39 @@ class DrawingView(QGraphicsView):
             exclusive_geoms[key] = geom
 
         # --------------------------------------------------
-        # 7) DIBUJAR INTERSECCIONES EXCLUSIVAS
+        # 8) DIBUJAR + REGISTRAR MODELOS (visual guarda solo intersection_id)
         # --------------------------------------------------
+        models_to_store = []
+
         for key, geom in exclusive_geoms.items():
             meta = base_meta[key]
-            k = meta["order"]
+            order = int(meta["order"])
+            parent_ids = [int(x) for x in meta["parent_ids"]]
+
+            parent_models = []
+            for fid in parent_ids:
+                try:
+                    parent_models.append(self.factor_registry.get(fid))
+                except Exception:
+                    pass
+
+            if len(parent_models) < 2:
+                continue
+
+            area_val = 0.0
+            try:
+                area_val = float(getattr(geom, "area", 0.0) or 0.0)
+            except Exception:
+                area_val = 0.0
+
+            model = IntersectionModel.build(
+                parent_models,
+                exclusive=True,
+                order=order,
+                area=area_val,
+                iteration=getattr(self, "sim_iteration", None),
+            )
+            models_to_store.append(model)
 
             qpath = self._shapely_geom_to_qpath(geom)
             if qpath.isEmpty():
@@ -433,39 +495,22 @@ class DrawingView(QGraphicsView):
                 continue
 
             visual_item = QGraphicsPathItem(qpath)
-
-            # estética coherente
-            visual_item.setBrush(self._intersection_brush_for_order(k))
-            edge_alpha = min(255, 120 + int(k) * 20)
-            #visual_item.setPen(QPen(QColor(255, 0, 0, edge_alpha), 0))
+            visual_item.setBrush(self._intersection_brush_for_order(order))
             visual_item.setZValue(0)
-
             visual_item.setAcceptedMouseButtons(Qt.NoButton)
             visual_item.setFlag(QGraphicsPathItem.ItemIsSelectable, False)
             visual_item.setFlag(QGraphicsPathItem.ItemIsFocusable, False)
 
-            meta_out = dict(meta)
-            meta_out["exclusive"] = True
-            visual_item.setData(0, meta_out)
+            # ✅ SOLO ID
+            visual_item.setData(0, model.intersection_id)
 
-            visual_item.setToolTip(
-                f"Intersección EXACTA {k}x: " +
-                " x ".join(str(x) for x in meta["shape_ids"])
-            )
+            visual_item.setToolTip(f"Intersección EXACTA {order}x: {model.name}")
 
             self.scene.addItem(visual_item)
             self._intersection_visuals.append(visual_item)
-            self._intersections_data.append(meta_out)
 
-    def clear_intersections(self):
-        """Limpia todas las intersecciones visuales."""
-        for item in self._intersection_visuals:
-            try:
-                if item.scene() == self.scene:
-                    self.scene.removeItem(item)
-            except RuntimeError:
-                pass
-        self._intersection_visuals.clear()
+        self.intersection_registry.upsert_many(models_to_store)
+
 
     def _clear_selection_overlay(self):
         if self._selection_overlay is not None:
@@ -726,14 +771,32 @@ class DrawingView(QGraphicsView):
             # resaltar intersección
             self._highlight_intersection(inter)
 
-            # emitir “props” de intersección al panel
-            meta = inter.data(0) or {}
+            # ✅ ahora el item guarda SOLO intersection_id
+            iid = inter.data(0)
+
+            # defensivo: si no es string válido, no hacemos nada
+            if not isinstance(iid, str) or not iid.startswith("I:"):
+                event.accept()
+                return
+
+            # ✅ lookup en el registry (fuente de verdad)
+            model = self.intersection_registry.get(iid)
+            if model is None:
+                event.accept()
+                return
+
+            # ✅ emitir datos al panel desde el modelo
             props_out = {
-                "tipo": "interseccion",
-                "shape_ids": meta.get("shape_ids", []),
-                "order": meta.get("order", None),
-                "avg_props": meta.get("avg_props", {}),
-                "props": meta.get("props", []),
+                "id": model.intersection_id,
+                "nombre_factor": model.name,
+                "tipo_factor": "Interseccion",
+                #"id": list(model.key.parent_ids),     # ids de factores (padres)
+                "masa_critica": float(model.props.get("masa_critica", 0.0)),
+                "diversidad": float(model.props.get("diversidad", 0.0)),
+                "orden": float(model.props.get("orden", 0.0)),
+                "entropia": float(model.props.get("entropia", 0.0)),
+                "calidad": float(model.props.get("calidad", 0.0)),
+                "coef_valoracion": model.coef_valoracion,
             }
             self.shapeSelected.emit(props_out)
 
@@ -741,6 +804,8 @@ class DrawingView(QGraphicsView):
             return
 
         event.accept()
+        return super().mouseDoubleClickEvent(event)
+
 
     def mousePressEvent(self, event):
         if self.pan_mode and event.button() == Qt.LeftButton:
@@ -799,7 +864,7 @@ class DrawingView(QGraphicsView):
                         factor_id = clicked_shape.get_id() if hasattr(clicked_shape, "get_id") else None
                         data_out["id"] = factor_id
                         
-                        model = self.factor_registry.get(str(factor_id)) if (factor_id is not None and hasattr(self, "factor_registry")) else None
+                        model = self.factor_registry.get(int(factor_id)) if (factor_id is not None and hasattr(self, "factor_registry")) else None
 
                         if model is not None:
                             # --- Metadata ---
@@ -814,11 +879,11 @@ class DrawingView(QGraphicsView):
 
                             # --- Props actuales ---
                             data_out.update({
-                                "masa_critica": float(model.props.get("masa_critica", 0.0)),
-                                "diversidad": float(model.props.get("diversidad", 0.0)),
-                                "orden": float(model.props.get("orden", 0.0)),
-                                "entropia": float(model.props.get("entropia", 0.0)),
-                                "calidad": float(model.props.get("calidad", 0.0)),
+                                "masa_critica": float(model.prev_props.get("masa_critica", 0.0)),
+                                "diversidad": float(model.prev_props.get("diversidad", 0.0)),
+                                "orden": float(model.prev_props.get("orden", 0.0)),
+                                "entropia": float(model.prev_props.get("entropia", 0.0)),
+                                "calidad": float(model.prev_props.get("calidad", 0.0)),
                             })
 
                             # --- Coefs ---
@@ -994,7 +1059,7 @@ class DrawingView(QGraphicsView):
 
                     # Crear y registrar el modelo
                     model = FactorModel(
-                        factor_id=str(factor_id),
+                        factor_id=int(factor_id),
 
                         tipo_factor=tipo_factor,
                         componente=componente,
@@ -1122,7 +1187,7 @@ class DrawingView(QGraphicsView):
                     init_trends = propiedades.get("init_trends", None)
 
                     model = FactorModel(
-                        factor_id=str(factor_id),
+                        factor_id=int(factor_id),
 
                         tipo_factor=tipo_factor,
                         componente=componente,

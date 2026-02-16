@@ -11,7 +11,7 @@ DEFAULT_VALORACION_MAP = {
 
 @dataclass
 class FactorModel:
-    factor_id: str 
+    factor_id: int 
 
     # --- Metadata del factor ---
     tipo_factor: str = ""          # Fisicos/Sociales/Simbolicos/Compuestos
