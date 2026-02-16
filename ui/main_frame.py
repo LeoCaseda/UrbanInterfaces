@@ -117,7 +117,6 @@ class Main_Frame(QWidget):
         
         self.reglas_calculo = self.generar_reglas_para_calculo()
         
-        print(f"DEBUG: Reglas para cálculo cargadas: {len(self.reglas_calculo)} combinaciones.")
         print(f"DEBUG: Reglas para cálculo (muestra): {list(self.reglas_calculo.items())}")  
         
         # --- Extraer factores y categorías de las reglas ---
@@ -461,11 +460,10 @@ class Main_Frame(QWidget):
             self.current_tick += 1
             self.lbl_ticks.setText(f"Ticks: {self.current_tick}")
             
-            # 2. AQUÍ VA TU LÓGICA DE SIMULACIÓN REAL:
+            # 2. Aca iria la logica de simulacion real, que actualizaría los valores de las figuras. Por ahora es un placeholder.
             # self.motor_simulacion.avanzar_un_paso()
             
-            # 3. ACTUALIZACIÓN VISUAL (Placeholder para que veas cómo se mueve)
-            # Simula pequeños cambios aleatorios en los 5 factores para que el gráfico tenga vida
+            # 3. ACTUALIZACIÓN VISUAL (Placeholder para ver cómo se mueve con valores al azar por ahora)
             import random
             variacion = [random.uniform(-0.5, 0.5) for _ in range(5)]
             nuevos_valores = [max(0, min(7, current + var)) for current, var in zip(self.chart.values, variacion)]
