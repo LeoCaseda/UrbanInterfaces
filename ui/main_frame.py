@@ -114,6 +114,21 @@ class Main_Frame(QWidget):
         self.setObjectName("MainFrame") 
 
         self.rules = rules or {"threshold": 4.0}
+        
+        # --- Extraer factores y categorías de las reglas ---
+        self.allowed_factors_strings = self.rules.get("factores", [])
+        meta_raw = self.rules.get("metadata_categorias", {})
+        self.categories_map = {int(k): v for k, v in meta_raw.items()}
+        
+        # Si están vacíos, intentamos cargar por defecto
+        if not self.allowed_factors_strings:
+            try:
+                from data.data_manager import get_default_factors_strings, get_default_factors_dict
+                self.allowed_factors_strings = get_default_factors_strings()
+                self.categories_map = get_default_factors_dict()
+            except ImportError:
+                pass
+        
         self.setWindowTitle("Interfaz de Simulación")
         icon_path = os.path.join(os.path.dirname(__file__), "..", "logo_interfases.ico")
         icon_path = os.path.abspath(icon_path)
@@ -184,9 +199,9 @@ class Main_Frame(QWidget):
         grid.setHorizontalSpacing(8)
         grid.setVerticalSpacing(10)
 
-        def add_row(idx, texto, botones="ok_cancel"):
+        def add_row(idx, texto, botones="ok_cancel", custom_widget=None):
             lbl = QLabel(texto)
-            edit = QLineEdit()
+            edit = custom_widget if custom_widget else QLineEdit()
             grid.addWidget(lbl, idx, 0)
             if botones == "ok_cancel":
                 btn_ok = QPushButton("OK")
@@ -206,6 +221,27 @@ class Main_Frame(QWidget):
             return edit
 
         row = 0
+        self.ed_id = add_row(row, "ID:", "none")
+        self.ed_id.setReadOnly(True)
+        self.ed_id.setStyleSheet("background: #1e293b; color: #94a3b8; font-weight: bold; border: 1px solid #334155;")
+        row += 1
+        
+        self.ed_nombre = add_row(row, "Nombre:", "ok_cancel"); row += 1
+        
+        # --- NUEVOS COMBOS DINÁMICOS ---
+        self.Tipo = QComboBox()
+        self.Tipo.addItems(["", "Fisicos", "Sociales", "Simbolicos", "Compuestos"])
+        add_row(row, "Tipo:", "ok_cancel", custom_widget=self.Tipo); row += 1
+        
+        self.ed_comp = QComboBox()
+        self.ed_comp.addItems([""])
+        add_row(row, "Comp.:", "ok_cancel", custom_widget=self.ed_comp); row += 1
+        
+        # Conectar el cambio y poblar la lista inicial
+        self.Tipo.currentTextChanged.connect(self._actualizar_componentes)
+        self._actualizar_componentes(self.Tipo.currentText())
+        # -------------------------------
+
         self.ed_mc  = add_row(row, "MC:",   "ok_cancel"); row += 1
         self.ed_di  = add_row(row, "DI:",   "ok_cancel"); row += 1
         self.ed_or  = add_row(row, "OR:",   "ok_cancel"); row += 1
@@ -218,7 +254,6 @@ class Main_Frame(QWidget):
         lbl_vinc.setObjectName("Title") 
         grid.addWidget(lbl_vinc, row, 0, 1, 4); row += 1
 
-        self.Tipo            = add_row(row, "Tipo",       "none"); row += 1
         self.Permeabilidad   = add_row(row, "Permeab.",   "none"); row += 1
 
         self.ed_crecim = add_row(row, "Coef. Crecim.", "ok_cancel"); row += 1
@@ -473,50 +508,82 @@ class Main_Frame(QWidget):
         gc.collect()
         
     def _update_properties_panel(self, props):
-        """
-        Recibe el diccionario de propiedades de la figura seleccionada
-        y actualiza los campos de texto del panel izquierdo.
-        """
-        # Si props está vacío (click en el vacío), limpiamos todo
+        """ Actualiza los campos al hacer clic en una figura. """
         if not props:
-            self.ed_mc.clear()
-            self.ed_di.clear()
-            self.ed_or.clear()
-            self.ed_eam.clear() # EN (Entorno/Entropia)
-            self.ed_ca.clear()
-            self.ed_en.clear() # ESoc
-            self.ed_crecim.clear()
-            self.ed_manten.clear()
-            self.ed_borde.clear()
-            self.Tipo.clear()
+            self.ed_id.clear()
+            self.ed_nombre.clear()
+            
+            self.Tipo.blockSignals(True)
+            self.Tipo.setCurrentIndex(0) 
+            self.Tipo.blockSignals(False)
+            
+            self.ed_comp.blockSignals(True)
+            if self.ed_comp.model(): self.ed_comp.model().clear() 
+            self.ed_comp.blockSignals(False)
+            
+            self.ed_mc.clear(); self.ed_di.clear(); self.ed_or.clear()
+            self.ed_eam.clear(); self.ed_ca.clear(); self.ed_en.clear() 
+            self.ed_crecim.clear(); self.ed_manten.clear(); self.ed_borde.clear()
             self.Permeabilidad.clear()
             return
 
-        # Helpers para convertir a string seguro
         def get_str(key):
             val = props.get(key, "")
             return str(val) if val is not None else ""
 
-        # Mapeamos las claves que guardaste en load_frame.py
-        # Keys del diccionario: masa_critica, diversidad, orden, entropia, calidad, etc.
+        self.ed_id.setText(get_str("id"))
+        self.ed_nombre.setText(get_str("nombre_factor"))
         
+        tipo_str = get_str("tipo_factor").strip()
+        comp_str = get_str("componente").strip()
+        
+        print(f"DEBUG: Tipo='{tipo_str}', Componente='{comp_str}'")  # Debug
+       
+        
+        if not tipo_str and comp_str:
+            try:
+                fid = int(comp_str.split('-')[0].strip())
+                cat_map = getattr(self, 'categories_map', {})
+                tipo_str = cat_map.get(fid, "Fisicos")
+            except:
+                tipo_str = "Fisicos"
+
+        if tipo_str:
+            self.Tipo.blockSignals(True)
+            idx = self.Tipo.findText(tipo_str)
+            if idx >= 0:
+                self.Tipo.setCurrentIndex(idx)
+            else:
+                self.Tipo.setCurrentText(tipo_str)
+            self.Tipo.blockSignals(False)
+            
+            self._actualizar_componentes(tipo_str)
+            
+        if comp_str:
+            match_idx = -1
+            for i in range(self.ed_comp.count()):
+                if self.ed_comp.itemText(i).strip() == comp_str:
+                    match_idx = i
+                    break
+            
+            self.ed_comp.blockSignals(True)
+            if match_idx >= 0:
+                self.ed_comp.setCurrentIndex(match_idx)
+            else:
+                self.ed_comp.addItem(f"  {comp_str}")
+                self.ed_comp.setCurrentIndex(self.ed_comp.count() - 1)
+            self.ed_comp.blockSignals(False)
+
+        self.ed_comp.setToolTip(get_str("componente"))
         self.ed_mc.setText(get_str("masa_critica"))
         self.ed_di.setText(get_str("diversidad"))
         self.ed_or.setText(get_str("orden"))
-        self.ed_eam.setText(get_str("entropia")) # Asumiendo que EN es entropia
+        self.ed_eam.setText(get_str("entropia")) 
         self.ed_ca.setText(get_str("calidad"))
         self.ed_en.setText(get_str("evaluacion_social"))
-        # ESoc no vi campo en tu load_frame, revisa si guardaste algo para esto
-        
         self.ed_crecim.setText(get_str("coef_crecimiento"))
         self.ed_manten.setText(get_str("coef_mantenimiento"))
-        
-        # Para Borde no vi un campo específico en load_frame, 
-        # pero si lo agregaste, úsalo aquí.
-        
-        # Actualizar campos informativos
-        self.Tipo.setText(get_str("tipo_factor"))
-        self.Permeabilidad.setText(get_str("tipo_permeabilidad"))    
+        self.Permeabilidad.setText(get_str("tipo_permeabilidad"))
 
     def _on_load_project_clicked(self):
         """Carga solo las figuras desde el JSON."""
@@ -744,6 +811,12 @@ class Main_Frame(QWidget):
             # Guardar datos
             self.rules_data = data
             self.factor_names = data["factores"]
+            
+            
+            self.allowed_factors_strings = data.get("factores", [])
+            meta_raw = data.get("metadata_categorias", {})
+            self.categories_map = {int(k): v for k, v in meta_raw.items()}
+            # --------------------------------------------------------------
 
             # 1. Actualizar Combo de Factores (Ahora sí lo habilitamos)
             self.cmb_factor.blockSignals(True)
@@ -789,6 +862,67 @@ class Main_Frame(QWidget):
                 btn.setEnabled(False) 
                 btn.setToolTip("Sin asignar")
                 btn.setChecked(False)
+
+    def _actualizar_componentes(self, tipo_seleccionado: str):
+        from PyQt5.QtGui import QFont, QStandardItem, QStandardItemModel
+        if not isinstance(self.ed_comp.model(), QStandardItemModel):
+            self.ed_comp.setModel(QStandardItemModel(self.ed_comp))
+            
+        model = self.ed_comp.model()
+        model.clear()
+
+        if not tipo_seleccionado or tipo_seleccionado.strip() == "":
+            return
+
+        factores_list = getattr(self, 'allowed_factors_strings', [])
+        cat_map = getattr(self, 'categories_map', {})
+        
+        # --- MEGA-FALLBACK: Si llega vacío, lo forzamos ---
+        if not factores_list or not cat_map:
+            try:
+                from data.data_manager import get_default_factors_strings, get_default_factors_dict
+                factores_list = get_default_factors_strings()
+                cat_map = get_default_factors_dict()
+            except Exception as e:
+                pass
+                
+        # Salvavidas extremo por si falla la importación
+        if not factores_list:
+            factores_list = ["1 - TRAZADO", "2 - PARCELARIO", "18 - POBLACION", "30 - CONFORT"]
+            cat_map = {1:"Fisicos", 2:"Fisicos", 18:"Sociales", 30:"Compuestos"}
+        # ----------------------------------------------------
+
+        def add_header(texto):
+            it = QStandardItem(texto)
+            it.setFlags(Qt.NoItemFlags)
+            f = QFont(); f.setBold(True); it.setFont(f)
+            model.appendRow(it)
+
+        def add_item(texto):
+            it = QStandardItem(texto)
+            it.setFlags(Qt.ItemIsSelectable | Qt.ItemIsEnabled)
+            model.appendRow(it)
+
+        target_cat = {"Fisicos": "Fisicos", "Físicos": "Fisicos", "Sociales": "Sociales", "Simbolicos": "Simbolicos", "Compuestos": "Compuestos"}.get(tipo_seleccionado, tipo_seleccionado)
+
+        items_to_show = []
+        for f_str in factores_list:
+            try:
+                fid = int(f_str.split(' - ')[0])
+                cat = cat_map.get(fid, "Fisicos") # Por defecto Físico
+                if cat == target_cat:
+                    items_to_show.append((fid, f_str))
+            except: continue
+
+        if items_to_show:
+            items_to_show.sort(key=lambda x: x[0])
+            add_header(f"--- {target_cat.upper()} ---")
+            for _, text in items_to_show:
+                add_item(f"  {text}")
+        else:
+            add_header("(Vacío)")
+
+        self.ed_comp.setCurrentIndex(-1)
 
     def _apply_styles(self):
         self.setStyleSheet("""
