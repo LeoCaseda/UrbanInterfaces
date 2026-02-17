@@ -457,55 +457,59 @@ class Main_Frame(QWidget):
             return
 
         try:
-            # 1. Aumentar el contador de Ticks (Si usas el formato NetLogo)
+            # 1. Aumentar el contador de Ticks
             if hasattr(self, 'current_tick'):
                 self.current_tick += 1
                 self.lbl_ticks.setText(f"Ticks: {self.current_tick}")
             else:
-                # Fallback por si sigues usando la barra de progreso
                 v = self.progress.value() + 1
                 if v > 100: v = 0
                 self.progress.setValue(v)
 
-            # 2. OBTENER LOS DATOS REALES DE LAS FIGURAS
-            if hasattr(self, 'view') and hasattr(self.view, 'factor_registry'):
-                modelos = self.view.factor_registry.alive_models()
-            else:
-                modelos = []
-
-            # 3. CALCULAR PROMEDIOS GLOBALES
-            if modelos:
-                sumas = {"MC": 0, "DI": 0, "OR": 0, "CA": 0, "EN": 0}
-                
-                # Sumamos las propiedades de todos los modelos dibujados
-                for m in modelos:
-                    sumas["MC"] += m.props.get("masa_critica", 0.0)
-                    sumas["DI"] += m.props.get("diversidad", 0.0)
-                    sumas["OR"] += m.props.get("orden", 0.0)
-                    sumas["CA"] += m.props.get("calidad", 0.0)
-                    sumas["EN"] += m.props.get("entropia", 0.0)
-                
-                n = len(modelos)
-                # El gráfico usa el orden: ["MC", "DI", "OR", "CA", "EN"]
-                valores_reales = [
-                    sumas["MC"] / n,
-                    sumas["DI"] / n,
-                    sumas["OR"] / n,
-                    sumas["CA"] / n,
-                    sumas["EN"] / n
-                ]
-            else:
-                # Si no hay figuras, todo en cero
-                valores_reales = [0, 0, 0, 0, 0]
-
-            # 4. AQUÍ IRÁ TU MOTOR DE REGLAS
-            # self.motor_simulacion.avanzar_un_paso(self.reglas_calculo)
-
-            # 5. ACTUALIZAR EL GRÁFICO Y EL NIA
-            self.chart.set_values(valores_reales)
+            # 2. OBTENER LOS DATOS DE LA FIGURA SELECCIONADA
+            valores_reales = [0.0, 0.0, 0.0, 0.0, 0.0]
+            nia = 0.0
             
-            # El NIA es el promedio de las 5 propiedades
-            nia = sum(valores_reales) / 5.0
+            # Leemos el ID actual que está en el recuadro "ID:" del panel izquierdo
+            str_id = self.ed_id.text().strip()
+            
+            if str_id and hasattr(self, 'view') and hasattr(self.view, 'factor_registry'):
+                try:
+                    factor_id = int(str_id)
+                    # Buscamos la figura exacta en el registro
+                    model = self.view.factor_registry.get(factor_id)
+                    
+                    # Si el modelo existe y sigue "vivo"
+                    if model and getattr(model, 'alive', True):
+                        # Extraemos sus 5 propiedades previas
+                        # El gráfico las muestra en el orden: ["MC", "DI", "OR", "CA", "EN"]
+                        valores_reales = [
+                            float(model.prev_props.get("masa_critica", 0.0)),
+                            float(model.prev_props.get("diversidad", 0.0)),
+                            float(model.prev_props.get("orden", 0.0)),
+                            float(model.prev_props.get("calidad", 0.0)),
+                            float(model.prev_props.get("entropia", 0.0))
+                        ]
+                        
+                        # Calculamos el NIA específico de esta figura
+                        nia = sum(valores_reales) / 5.0
+                        
+                        #Actualizar los recuadros de texto en vivo
+                        # para que no queden congelados con valores viejos mientras el gráfico se mueve
+                        self.ed_mc.setText(f"{valores_reales[0]:.1f}")
+                        self.ed_di.setText(f"{valores_reales[1]:.1f}")
+                        self.ed_or.setText(f"{valores_reales[2]:.1f}")
+                        self.ed_ca.setText(f"{valores_reales[3]:.1f}")
+                        self.ed_eam.setText(f"{valores_reales[4]:.1f}")
+                        
+                except ValueError:
+                    pass # El ID no era un número válido
+
+            # 3. ACA VA LA LLAMADA AL MOTOR DE REGLAS (Que modificará model.props)
+            # self.motor_simulacion.avanzar_un_paso(self.reglas_calculo) O ALGO ASI
+
+            # 4. ACTUALIZAR EL GRÁFICO Y EL NIA
+            self.chart.set_values(valores_reales)
             self.lbl_nia.setText(f"NIA: {nia:.2f}")
 
         except RuntimeError:
