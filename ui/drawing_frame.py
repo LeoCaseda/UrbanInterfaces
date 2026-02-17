@@ -207,18 +207,6 @@ class Drawing_Frame(QMainWindow):
         tb_edit.setObjectName("ToolbarEdicion")
         self.addToolBar(Qt.TopToolBarArea, tb_edit)
 
-        # Usamos las acciones nativas del stack o conectamos las tuyas
-        self.act_undo = self.undo_stack.createUndoAction(self, "Deshacer")
-        self.act_undo.setShortcut("Ctrl+Z")
-        self.act_undo.setIcon(QIcon.fromTheme("edit-undo")) # O tu propio icono
-
-        self.act_redo = self.undo_stack.createRedoAction(self, "Rehacer")
-        self.act_redo.setShortcut("Ctrl+Shift+Z") # O Ctrl+Y
-        self.act_redo.setIcon(QIcon.fromTheme("edit-redo"))
-
-        tb_edit.addAction(self.act_undo)
-        tb_edit.addAction(self.act_redo)
-
         # Shortcuts
         self.act_select.setShortcut("V")
         self.act_poly.setShortcut("P")
