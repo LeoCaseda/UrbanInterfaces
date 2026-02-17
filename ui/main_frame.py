@@ -450,29 +450,65 @@ class Main_Frame(QWidget):
         self.chart.set_values([7, 6, 3, 5, 4])
         self.lbl_nia.setText("NIA: 4.20")
 
+    
     def _tick_progress(self):
         if not self.isVisible() or not hasattr(self, 'chart') or self.chart is None:
             self.timer.stop()
             return
-            
+
         try:
-            # 1. Aumentar el contador
-            self.current_tick += 1
-            self.lbl_ticks.setText(f"Ticks: {self.current_tick}")
+            # 1. Aumentar el contador de Ticks (Si usas el formato NetLogo)
+            if hasattr(self, 'current_tick'):
+                self.current_tick += 1
+                self.lbl_ticks.setText(f"Ticks: {self.current_tick}")
+            else:
+                # Fallback por si sigues usando la barra de progreso
+                v = self.progress.value() + 1
+                if v > 100: v = 0
+                self.progress.setValue(v)
+
+            # 2. OBTENER LOS DATOS REALES DE LAS FIGURAS
+            if hasattr(self, 'view') and hasattr(self.view, 'factor_registry'):
+                modelos = self.view.factor_registry.alive_models()
+            else:
+                modelos = []
+
+            # 3. CALCULAR PROMEDIOS GLOBALES
+            if modelos:
+                sumas = {"MC": 0, "DI": 0, "OR": 0, "CA": 0, "EN": 0}
+                
+                # Sumamos las propiedades de todos los modelos dibujados
+                for m in modelos:
+                    sumas["MC"] += m.props.get("masa_critica", 0.0)
+                    sumas["DI"] += m.props.get("diversidad", 0.0)
+                    sumas["OR"] += m.props.get("orden", 0.0)
+                    sumas["CA"] += m.props.get("calidad", 0.0)
+                    sumas["EN"] += m.props.get("entropia", 0.0)
+                
+                n = len(modelos)
+                # El gráfico usa el orden: ["MC", "DI", "OR", "CA", "EN"]
+                valores_reales = [
+                    sumas["MC"] / n,
+                    sumas["DI"] / n,
+                    sumas["OR"] / n,
+                    sumas["CA"] / n,
+                    sumas["EN"] / n
+                ]
+            else:
+                # Si no hay figuras, todo en cero
+                valores_reales = [0, 0, 0, 0, 0]
+
+            # 4. AQUÍ IRÁ TU MOTOR DE REGLAS
+            # self.motor_simulacion.avanzar_un_paso(self.reglas_calculo)
+
+            # 5. ACTUALIZAR EL GRÁFICO Y EL NIA
+            self.chart.set_values(valores_reales)
             
-            # 2. Aca iria la logica de simulacion real, que actualizaría los valores de las figuras. Por ahora es un placeholder.
-            # self.motor_simulacion.avanzar_un_paso()
-            
-            # 3. ACTUALIZACIÓN VISUAL (Placeholder para ver cómo se mueve con valores al azar por ahora)
-            import random
-            variacion = [random.uniform(-0.5, 0.5) for _ in range(5)]
-            nuevos_valores = [max(0, min(7, current + var)) for current, var in zip(self.chart.values, variacion)]
-            
-            self.chart.set_values(nuevos_valores)
-            nia = compute_nia(nuevos_valores)
+            # El NIA es el promedio de las 5 propiedades
+            nia = sum(valores_reales) / 5.0
             self.lbl_nia.setText(f"NIA: {nia:.2f}")
-            
-        except RuntimeError: 
+
+        except RuntimeError:
             self.timer.stop()
   
   

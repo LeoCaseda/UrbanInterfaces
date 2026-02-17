@@ -1013,18 +1013,49 @@ class RulesFrameWindow(QMainWindow):
             self.factor_categories = {int(k): v for k, v in loaded_cats.items()}
             
             if not self.factor_categories and loaded_factors:
-                # Fallback: intentar mapear con los defaults si faltan datos
-                defaults = get_default_factors_dict()
-                self.factor_categories.update(defaults)
+                # Si faltan datos se intenta cargar el mapa por defecto
+                try:
+                    from data.data_manager import get_default_factors_dict
+                    defaults = get_default_factors_dict()
+                    self.factor_categories.update(defaults)
+                except: pass
 
             if loaded_factors:
                 self.factores = loaded_factors
                 self.factores_widgets = [] 
                 self._poblar_grid_factores()
                 self._toggle_factores(inicial=True)
-                self.combo_f1.clear(); self.combo_f1.addItems(self.factores)
-                self.combo_f2.clear(); self.combo_f2.addItems(self.factores)
+                self.combo_f1.clear()
+                self.combo_f1.addItems(self.factores)
+                self.combo_f2.clear()
+                self.combo_f2.addItems(self.factores)
+            
+            
             raw_rules = data.get("reglas", {})
+            self.all_combinations_data.clear() # Limpiar la memoria anterior
+            
+            import pandas as pd
+            for key, grid_data in raw_rules.items():
+                #Convertir strings a enteros para que pandas los entienda
+                cleaned_grid = {}
+                for row_k, cols_v in grid_data.items():
+                    cleaned_cols = {int(col_k): val for col_k, val in cols_v.items()}
+                    cleaned_grid[int(row_k)] = cleaned_cols
+                    
+                # Convertimos el diccionario limpio en un DataFrame
+                df = pd.DataFrame.from_dict(cleaned_grid, orient='index')
+                
+                # Nos aseguramos de que el DataFrame siempre sea 5x5 perfecto
+                df = df.reindex(index=[1,2,3,4,5], columns=[1,2,3,4,5])
+                
+                # Lo guardamos en la memoria principal
+                self.all_combinations_data[key] = df
+                
+            # Finalmente, forzamos a que la matriz visual se actualice 
+            # mostrando la combinación que quedó en los menús desplegables
+            self._load_current_grid_from_memory()
+            # ------------------------------------------------------
+
         finally:
             self.combo_f1.blockSignals(False)
             self.combo_f2.blockSignals(False)
