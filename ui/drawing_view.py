@@ -21,15 +21,6 @@ from core.intersection_registry import IntersectionRegistry
 
 
 
-#Import Retroceder y Avanzar
-try:
-    from .commands import AddItemCommand, DeleteItemCommand
-except ImportError:
-    AddItemCommand = None
-    DeleteItemCommand = None
-
-
-
 class DrawingView(QGraphicsView):
     
     cursorMoved = pyqtSignal(float, float)
@@ -54,7 +45,6 @@ class DrawingView(QGraphicsView):
         self.scene = QGraphicsScene()
         self.setScene(self.scene)
 
-        self.undo_stack = None
         self.factor_registry = FactorRegistry() #Esta clase se encarga de almacenar los factores (solo props)
         self.intersection_registry = IntersectionRegistry() # Esta clase se encarga de almacenar intersecciones que se van encontrando (solo props)
         self.shapes = []
@@ -593,8 +583,6 @@ class DrawingView(QGraphicsView):
     # RESTO DEL CÓDIGO (con llamadas a show_intersections agregadas)
     # =================================================================
     
-    def set_undo_stack(self, stack):
-        self.undo_stack = stack
 
     def get_zoom_percent(self) -> float:
         return round(self.transform().m11() * 100.0, 1)
@@ -1095,15 +1083,7 @@ class DrawingView(QGraphicsView):
 
                 # 4. Verificar si el usuario guardó
                 if dlg.exec_():
-                    if self.undo_stack is not None:
-                        try:
-                            from ui.commands import AddItemCommand
-                            cmd = AddItemCommand(self, self.scene, self.editable_item, self.shapes, "Forma libre")
-                            self.undo_stack.push(cmd)
-                        except ImportError:
-                            self.shapes.append(self.editable_item)
-                    else:
-                        self.shapes.append(self.editable_item)
+                    self.shapes.append(self.editable_item)
                 else:
                     self.scene.removeItem(self.editable_item)
 
@@ -1135,11 +1115,7 @@ class DrawingView(QGraphicsView):
                         pass
                     return
 
-                if hasattr(self, 'undo_stack') and self.undo_stack is not None:
-                    cmd = DeleteItemCommand(self, self.scene, self._selected_shape, self.shapes)
-                    self.undo_stack.push(cmd)
-                else:
-                    self._remove_factor_item(self._selected_shape)
+                self._remove_factor_item(self._selected_shape)
                 
                 self._selected_shape = None
                 self.editable_item = None
@@ -1220,13 +1196,10 @@ class DrawingView(QGraphicsView):
                 )
 
                 if dlg.exec_():
-                    if hasattr(self, 'undo_stack') and self.undo_stack is not None:
-                        cmd = AddItemCommand(self, self.scene, self.editable_item, self.shapes, "Crear Forma")
-                        self.undo_stack.push(cmd)
-                    else:
-                        self.shapes.append(self.editable_item)
+                    self.shapes.append(self.editable_item)
 
                     self.editable_item = None
+                    
                     self.show_intersections()
                 else:
                     # (recomendado) si “cancelan”, borrá la figura para no dejar basura
