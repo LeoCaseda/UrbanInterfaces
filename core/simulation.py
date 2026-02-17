@@ -261,6 +261,8 @@ class SimulationEngine:
 
             # Al final del factor: “commit” del estado para la próxima iteración
             m.prev_props = dict(m.props or {})
+            m.props["masa_critica"] *= m.coef_crecimiento
+            m.props["calidad"] *= m.coef_mantenimiento
             try:
                 m.compute_intelligence()  # recalcula I_raw y evaluacion_social【turn2file15†L49-L53】
             except Exception:

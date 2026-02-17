@@ -2,29 +2,18 @@ import gc
 from PyQt5.QtCore import Qt, QTimer, pyqtSignal, QSettings
 from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import (
-    QWidget, QLabel, QPushButton, QLineEdit, QVBoxLayout, QHBoxLayout, 
-    QProgressBar, QGraphicsView, QSplitter, QFrame, QSizePolicy, QComboBox, 
-    QGroupBox, QGridLayout, QSpacerItem, QSpinBox, QStyleFactory, QFileDialog, 
-    QMessageBox
+    QWidget, QLabel, QPushButton, QLineEdit, QVBoxLayout, QHBoxLayout, QSplitter, 
+    QFrame, QSizePolicy, QComboBox, QGroupBox, QGridLayout, QSpacerItem, QSpinBox, 
+    QStyleFactory, QFileDialog, QMessageBox
 )
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
 import matplotlib.pyplot as plt 
 from .drawing_view import DrawingView
+from core.simulation import SimulationEngine
 import json
 import os
 
-
-# --- Stubs de simulación ---
-def run_step(v):
-    import time
-    time.sleep(0.01) 
-    return v + 1
-
-def compute_nia(values):
-    import numpy as np
-    return np.mean(values)
-# ---------------------------
 
 
 class BarChart(FigureCanvas):
@@ -114,9 +103,8 @@ class Main_Frame(QWidget):
         self.setObjectName("MainFrame") 
 
         self.rules = rules or {"threshold": 4.0}
-        
         self.reglas_calculo = self.generar_reglas_para_calculo()
-        
+
         print(f"DEBUG: Reglas para cálculo (muestra): {list(self.reglas_calculo.items())}")  
         
         # --- Extraer factores y categorías de las reglas ---
@@ -461,10 +449,6 @@ class Main_Frame(QWidget):
             if hasattr(self, 'current_tick'):
                 self.current_tick += 1
                 self.lbl_ticks.setText(f"Ticks: {self.current_tick}")
-            else:
-                v = self.progress.value() + 1
-                if v > 100: v = 0
-                self.progress.setValue(v)
 
             # 2. OBTENER LOS DATOS DE LA FIGURA SELECCIONADA
             valores_reales = [0.0, 0.0, 0.0, 0.0, 0.0]
@@ -507,6 +491,7 @@ class Main_Frame(QWidget):
 
             # 3. ACA VA LA LLAMADA AL MOTOR DE REGLAS (Que modificará model.props)
             # self.motor_simulacion.avanzar_un_paso(self.reglas_calculo) O ALGO ASI
+            self.simulation_engine.run_step_internal_only()
 
             # 4. ACTUALIZAR EL GRÁFICO Y EL NIA
             self.chart.set_values(valores_reales)
@@ -677,6 +662,8 @@ class Main_Frame(QWidget):
             
             # Mandamos los datos puros a la vista
             self.view.load_scene_from_data(project_data)
+            
+            self.simulation_engine = SimulationEngine(self.canvas.factor_registry, self.canvas.intersection_registry, self.reglas_calculo)
             
             QMessageBox.information(self, "Éxito", "Figuras cargadas correctamente.")
             
