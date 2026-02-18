@@ -591,26 +591,14 @@ class FactorDialog(QDialog):
             "tendencia_entropia": self.sliders_tendencia["entropia"].value(),
             "tendencia_calidad": self.sliders_tendencia["calidad"].value(),
         }
-        
-        trend_map = {
-            "masa_critica": 0, 
-            "diversidad": 1,
-            "orden": 2,        
-            "calidad": 3,      
-            "entropia": 4     
-        }
-        
+                
         init_trends_dict = {}
         
         for key, slider in self.sliders_tendencia.items():
             val = slider.value()
+            init_trends_dict[key] = val
             propiedades[f"tendencia_{key}"] = val 
             
-   
-            if key in trend_map:
-                idx = trend_map[key]
-                init_trends_dict[idx] = val
-
         propiedades["init_trends"] = init_trends_dict
         return propiedades
 

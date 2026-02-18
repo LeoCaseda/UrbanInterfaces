@@ -104,6 +104,8 @@ class Main_Frame(QWidget):
 
         self.rules = rules or {"threshold": 4.0}
         self.reglas_calculo = self.generar_reglas_para_calculo()
+        
+        print(self.reglas_calculo)
 
         print(f"DEBUG: Reglas para cálculo (muestra): {list(self.reglas_calculo.items())}")  
         
@@ -370,6 +372,7 @@ class Main_Frame(QWidget):
             b = QPushButton(str(i + 1))
             b.setCheckable(True)
             b.setObjectName("FilterButton") 
+            b.clicked.connect(self._aplicar_filtro_nia)
             self.filter_buttons.append(b)
             row = 0 if i < 5 else 1
             col = i if i < 5 else (i - 5)
@@ -710,7 +713,25 @@ class Main_Frame(QWidget):
         self.cmb_factor.blockSignals(True)
         self.cmb_factor.setCurrentIndex(0) 
         self.cmb_factor.blockSignals(False)
-            
+           
+    def _aplicar_filtro_nia(self):
+        """
+        Recorre los 7 botones de Nivel de Inteligencia.
+        Agrega a un conjunto (set) los números de los que están hundidos (checked)
+        y se los manda a la vista para que filtre las figuras.
+        """
+        niveles_activos = set()
+        
+        # Como los botones están guardados en orden en la lista,
+        # el índice 0 es el botón "1", el índice 1 es el botón "2", etc.
+        for i, btn in enumerate(self.filter_buttons):
+            if btn.isChecked():
+                niveles_activos.add(i + 1)
+        
+        # Le enviamos la lista a nuestra vista de dibujo
+        if hasattr(self, 'view') and self.view:
+            self.view.filter_by_nia_levels(niveles_activos)
+             
     def _compile_rules_for_simulation(self, raw_rules_data):
         """
         Convierte el JSON crudo (diccionarios anidados) a la estructura optimizada en memoria.

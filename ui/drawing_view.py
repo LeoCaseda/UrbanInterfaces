@@ -1635,3 +1635,61 @@ class DrawingView(QGraphicsView):
             item.setVisible(comp_idx in idx_set)
 
         self.show_intersections()
+        
+    def filter_by_nia_levels(self, niveles_activos: set):
+        """
+        Muestra solo las figuras cuyo Nivel de Inteligencia Ambiental (NIA) 
+        redondeado coincida con alguno de los números en `niveles_activos`.
+        Si la lista está vacía, muestra todas las figuras.
+        """
+        show_all = len(niveles_activos) == 0
+
+        for item in list(self.shapes):
+            if item is None:
+                continue
+
+            # Buscar el modelo matemático de la figura
+            model = None
+            try:
+                fid = item.get_id() if hasattr(item, "get_id") else None
+                if fid is not None and hasattr(self, "factor_registry"):
+                    model = self.factor_registry.get(int(fid))
+            except Exception:
+                pass
+
+            # Las figuras "muertas" siempre permanecen ocultas
+            if model is not None and not getattr(model, "alive", True):
+                item.setVisible(False)
+                continue
+
+            # Si no hay ningún botón de filtro presionado, mostrar todo
+            if show_all:
+                item.setVisible(True)
+                continue
+
+            # Extraer y calcular el Nivel (del 1 al 7)
+            nia = 0.0
+            if model is not None:
+                # El FactorModel ya calculó el NIA y lo guardó en I_raw
+                nia = getattr(model, "I_raw", 0.0)
+            else:
+                # Fallback de seguridad por si es una figura sin modelo asociado aún
+                if hasattr(item, "get_properties"):
+                    try:
+                        p = item.get_properties() or {}
+                        nia = (float(p.get("masa_critica", 0)) + float(p.get("diversidad", 0)) + 
+                               float(p.get("orden", 0)) + float(p.get("calidad", 0)) + 
+                               float(p.get("entropia", 0))) / 5.0
+                    except Exception:
+                        pass
+
+            # Redondeamos el NIA matemático al entero más cercano (ej. 3.6 se vuelve 4)
+            # y lo forzamos a estar entre los límites 1 y 7 por seguridad.
+            nivel_entero = max(1, min(7, int(round(nia))))
+
+            # Mostrar u ocultar dependiendo de si su nivel está en los botones activos
+            item.setVisible(nivel_entero in niveles_activos)
+
+        # Siempre hay que recalcular las intersecciones visuales al ocultar/mostrar cosas
+        self.show_intersections()
+    

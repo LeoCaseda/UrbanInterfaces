@@ -159,7 +159,10 @@ class SimulationEngine:
 
         # probabilidad
         prob = float(cell_dict.get("prob", 1.0) or 1.0)
-        if prob < 1.0 and random.random() > prob:
+        print("Probabilidad de disparo:", prob)
+        numero = random.random()
+        if prob < 1.0 and numero > prob:
+            print(numero)
             return
 
         intensity = float(cell_dict.get("int", 1.0) or 1.0)
@@ -178,10 +181,11 @@ class SimulationEngine:
 
         # fuerza tipo prototipo: 0.1*(moderador/7)【turn1file8†L17-L26】
         fuerza =  (moderador) * intensity
+        #fuerza = self.base_step * (moderador/7) * intensity
         delta = float(eff) * fuerza
 
         new_val = float(cur.get(prop_col, 0.0)) + delta
-        new_val = max(0.0, min(7.0, new_val))
+        ##new_val = max(0.0, min(1500, new_val))
         cur[prop_col] = new_val
         model.props = cur
 
@@ -244,6 +248,7 @@ class SimulationEngine:
     def run_step_internal_only(self):
         self.compute_factor_internal_changes()
         self.iteracion += 1
+        print(f"Iteración {self.iteracion} completada.")
         return True
 
     
