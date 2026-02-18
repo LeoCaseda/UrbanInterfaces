@@ -180,20 +180,12 @@ class SimulationEngine:
         moderador = float(cur.get(prop_row, 0.0))
 
         # fuerza tipo prototipo: 0.1*(moderador/7)【turn1file8†L17-L26】
-<<<<<<< HEAD
-        fuerza =  (moderador) * intensity
-        #fuerza = self.base_step * (moderador/7) * intensity
-        delta = float(eff) * fuerza
-
-        new_val = float(cur.get(prop_col, 0.0)) + delta
-        ##new_val = max(0.0, min(1500, new_val))
-=======
         fuerza = self.base_step * (moderador) * intensity
         delta = float(eff) * fuerza
 
         new_val = float(cur.get(prop_col, 0.0)) + delta
         # new_val = max(0.0, min(7.0, new_val))
->>>>>>> 2d223e58789f0a6377998da8112cdc0c5b28d7f8
+
         cur[prop_col] = new_val
         model.props = cur
 
