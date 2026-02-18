@@ -1043,7 +1043,20 @@ class DrawingView(QGraphicsView):
 
                     # init (por ahora si no existe, queda auto)
                     init_mode = propiedades.get("init_mode", "auto")
-                    init_trends = propiedades.get("init_trends", None)  # dict prop->(-1/0/1) o None
+
+                    trends = [0] * 5
+                    if(coef_crec > 1) :
+                        trends[0] = 1
+                    elif (coef_crec < 1):
+                        trends[0] = -1
+                    
+                    trends = [0] * 5
+                    if(coef_mant > 1) :
+                        trends[0] = 1
+                    elif (coef_mant < 1):
+                        trends[0] = -1
+            
+                    init_trends = propiedades.get("init_trends", trends)  # dict prop->(-1/0/1) o None
 
                     # Crear y registrar el modelo
                     model = FactorModel(
@@ -1160,7 +1173,19 @@ class DrawingView(QGraphicsView):
 
                     # init (si todavía no existe en el dialog, queda auto)
                     init_mode = propiedades.get("init_mode", "auto")
-                    init_trends = propiedades.get("init_trends", None)
+                    trends = [0] * 5
+                    if(coef_crec > 1) :
+                        trends[0] = 1
+                    elif (coef_crec < 1):
+                        trends[0] = -1
+                    
+                    trends = [0] * 5
+                    if(coef_mant > 1) :
+                        trends[0] = 1
+                    elif (coef_mant < 1):
+                        trends[0] = -1
+
+                    init_trends = propiedades.get("init_trends", trends)  # dict prop->(-1/0/1) o None
 
                     model = FactorModel(
                         factor_id=int(factor_id),

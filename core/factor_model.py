@@ -14,12 +14,12 @@ class FactorModel:
     factor_id: int 
 
     # --- Metadata del factor ---
-    tipo_factor: str = ""          # Fisicos/Sociales/Simbolicos/Compuestos
+    tipo_factor: str = "Fisico"          # Fisicos/Sociales/Simbolicos/Compuestos
     componente: str = ""                  # uno de los 32
     nombre: str = ""                      # lo ingresa el usuario
-    tipo_rol: str = ""              # Gestor/Transmisor/Productor
-    permeabilidad: str = ""        # Abierto/Cerrado
-    valoracion_social: str = ""      # Alta/Media/Baja
+    tipo_rol: str = "Gestor"              # Gestor/Transmisor/Productor
+    permeabilidad: str = "Cerrado"        # Abierto/Cerrado
+    valoracion_social: str = "Media"      # Alta/Media/Baja
     coef_valoracion: float = 0.0          # 0.9/0.5/0.2 (derivado)
     evaluacion_social: float = 0.0        # Valoracion calculado a partir del coef_valoracion
 
@@ -29,7 +29,7 @@ class FactorModel:
     coef_crecimiento: float = 1.0
     coef_mantenimiento: float = 1.0
     init_mode: str = "auto"
-    init_trends: Optional[Dict[str, int]] = None
+    init_trends: list[int] = None
     alive: bool = True
     I_raw: float = 0.0
     death_iter: Optional[int] = None
