@@ -12,148 +12,230 @@ import os
 
 
 class SimulationEngine:
-    def __init__(self, factores: FactorRegistry, intersecciones: IntersectionRegistry, rules):
-        self.iteracion = 0
-        self.rules_db = rules          # lo que viene de generar_reglas_para_calculo()
-        self.factors = factores        # FactorRegistry
-        self.intersections = intersecciones  # IntersectionRegistry (no usado acá)
+    def __init__(self, factor_registry: FactorRegistry, intersection_registry: IntersectionRegistry, rules_db):
+        self.factors = factor_registry
+        self.intersections = intersection_registry
+        self.rules_db = rules_db  # dict: {"COMP|COMP": {"1": {"2": {...}, ...}, ...}, ...}
 
-        # parámetros del “modelo”
+        # parámetros
         self.threshold = 0.01
-        self.base_step = 0.1           # similar a tu prototipo de fuerza 0.1*(moderador/7)【turn1file8†L17-L26】
+        self.base_step = 0.1      # fuerza base (como venías usando)
+        self.iteracion = 0
 
-        # cache: componente -> factor_id(s) (opcional)
-        # self._component_index = {}
+    # ================================================================
+    # 0) Estado mínimo
+    # ================================================================
+    def _ensure_state(self, model):
+        if not isinstance(getattr(model, "props", None), dict):
+            model.props = {}
 
-    # -----------------------------
-    # 1) Tendencias
-    # -----------------------------
-    def _compute_trend_vector(self, model) -> list:
+        if not isinstance(getattr(model, "prev_props", None), dict) or not model.prev_props:
+            model.prev_props = dict(model.props)
+
+        if not isinstance(getattr(model, "trends", None), list) or len(model.trends) != 5:
+            # si por algún motivo falta, arrancamos con ceros
+            model.trends = [0, 0, 0, 0, 0]
+
+    # ================================================================
+    # 1) Coeficientes
+    # ================================================================
+    def aplicar_coeficientes(self, model):
         """
-        Devuelve trend[5] con valores -1/0/1.
-        - Si init_mode == "manual" y hay init_trends -> usa eso.
-        - Si no -> calcula por delta entre props y prev_props.
+        Aplica:
+        - coef_crecimiento a masa_critica (idx 0)
+        - coef_mantenimiento a calidad      (idx 2)
+
+        Fórmula (simple): v = v * coef
+        Si tu fórmula real difiere, cambiá solo estas 2 líneas.
         """
-        trend = [0] * 5
+        self._ensure_state(model)
 
-        # manual (si existe)
-        init_mode = (getattr(model, "init_mode", "auto") or "auto").strip().lower()
-        init_trends = getattr(model, "init_trends", None)
+        cg = float(getattr(model, "coef_crecimiento", 1.0) or 1.0)
+        cm = float(getattr(model, "coef_mantenimiento", 1.0) or 1.0)
 
-        if init_mode == "manual" and isinstance(init_trends, dict):
-            for k, v in init_trends.items():
-                try:
-                    idx = int(k)
-                    if 0 <= idx < 5:
-                        trend[idx] = int(v)
-                except Exception:
-                    pass
-            return trend
+        # masa_critica
+        k_mc = PROP_KEYS[0]
+        v_mc = float(model.props.get(k_mc, 0.0))
+        model.props[k_mc] = max(0.0, min(7.0, v_mc * cg))
 
-        # auto por delta props vs prev_props
-        prev = model.prev_props or {}
-        cur = model.props or {}
-        for i, prop_key in enumerate(PROP_KEYS):
-            a = float(prev.get(prop_key, 0.0))
-            b = float(cur.get(prop_key, 0.0))
+        # calidad
+        k_ca = PROP_KEYS[2]
+        v_ca = float(model.props.get(k_ca, 0.0))
+        model.props[k_ca] = max(0.0, min(7.0, v_ca * cm))
+
+    # ================================================================
+    # 2) Tendencias + commit
+    # ================================================================
+    def actualizar_tendencias_y_commit(self, model, threshold: float = None) -> list:
+        """
+        - Calcula trends comparando props vs prev_props
+        - Guarda model.trends
+        - Commit: model.prev_props = copia(model.props)
+        """
+        self._ensure_state(model)
+        thr = self.threshold if threshold is None else threshold
+
+        prev = model.prev_props
+        cur = model.props
+
+        trends = [0] * 5
+        for i, key in enumerate(PROP_KEYS):
+            a = float(prev.get(key, 0.0))
+            b = float(cur.get(key, 0.0))
             d = b - a
-            if d > self.threshold:
-                trend[i] = 1
-            elif d < -self.threshold:
-                trend[i] = -1
+
+            if d > thr:
+                trends[i] = 1
+            elif d < -thr:
+                trends[i] = -1
             else:
-                trend[i] = 0
-        return trend
+                trends[i] = 0
 
-    # -----------------------------
-    # 2) Evaluación rules_v2
-    # -----------------------------
-    def _is_condition_triplet(self, x) -> bool:
-        return (
-            isinstance(x, list)
-            and len(x) == 3
-            and all(isinstance(v, (int, float)) for v in x)
-        )
+        model.trends = trends
+        model.prev_props = dict(model.props)  # commit (copia)
+        return trends
 
-    def _eval_rules_v2_expr(self, expr, trend):
+    # ================================================================
+    # 3) Evaluación rules_v2 (N condiciones + conectores mezclados)
+    #    data ejemplo:
+    #      [[-1,1,1]]
+    #      [[1,1,1], 'OR', [-1,1,1]]
+    #      [[1,1,1], 'AND', [1,3,-1], 'AND', [1,2,-1]]
+    # ================================================================
+    def _is_triplet(self, x) -> bool:
+        return isinstance(x, list) and len(x) == 3 and all(isinstance(v, (int, float)) for v in x)
+
+    def _cond_eval(self, triplet, trend):
         """
-        Evalúa expr del estilo:
-          [ [eff, target, req] ]
-          [ [eff, target, req], 'AND', [eff, target, req] ]
-          [ [eff, target, req], 'OR',  [eff, target, req] ]
-          [ [eff, target, req], 'XOR', [eff, target, req] ]
-
-        Retorna: (ok: bool, eff: int|None)
-        eff se toma del lado que “dispara” (en AND prioriza el izquierdo).
+        triplet = [eff, driver, req]
+          driver: 1..5 (indice 1-based)
+          req: -1/0/1
         """
-        # expr puede venir como lista con 1 elemento que a su vez es un triplete
-        if self._is_condition_triplet(expr):
-            eff, target_raw, req = expr
-            try:
-                drv_idx = int(target_raw) - 1  # en tu compilación: driver_idx = target_raw - 1【turn1file2†L46-L53】
-                req_i = int(req)
-                eff_i = int(eff)
-                if 0 <= drv_idx < 5 and trend[drv_idx] == req_i:
-                    return True, eff_i
-                return False, None
-            except Exception:
-                return False, None
-
-        # lista wrapper: [[...]] (un solo cond)
-        if isinstance(expr, list) and len(expr) == 1 and self._is_condition_triplet(expr[0]):
-            return self._eval_rules_v2_expr(expr[0], trend)
-
-        # binario: [left, OP, right]
-        if isinstance(expr, list) and len(expr) == 3 and isinstance(expr[1], str):
-            op = expr[1].strip().upper()
-            left = expr[0]
-            right = expr[2]
-
-            ok_l, eff_l = self._eval_rules_v2_expr(left, trend)
-            ok_r, eff_r = self._eval_rules_v2_expr(right, trend)
-
-            if op == "AND":
-                ok = ok_l and ok_r
-                return (ok, eff_l if eff_l is not None else eff_r) if ok else (False, None)
-
-            if op == "OR":
-                ok = ok_l or ok_r
-                if not ok:
-                    return False, None
-                # si ambos true, prioriza left
-                return True, (eff_l if ok_l and eff_l is not None else eff_r)
-
-            if op == "XOR":
-                ok = (ok_l and not ok_r) or (ok_r and not ok_l)
-                if not ok:
-                    return False, None
-                return True, (eff_l if ok_l else eff_r)
-
-            # operador desconocido
+        try:
+            eff, driver_raw, req = triplet
+            idx = int(driver_raw) - 1
+            req = int(req)
+            eff = int(eff)
+            if 0 <= idx < 5 and int(trend[idx]) == req:
+                return True, eff
+            return False, None
+        except Exception:
             return False, None
 
-        # formato inesperado
-        return False, None
+    def _to_postfix(self, tokens):
+        """
+        Shunting-yard: infix -> postfix
+        Precedencia elegida: AND > XOR > OR
+        """
+        prec = {"OR": 1, "XOR": 2, "AND": 3}
 
-    # -----------------------------
-    # 3) Aplicar una celda (fila,col)
-    # -----------------------------
+        output = []
+        ops = []
+
+        for tok in tokens:
+            if isinstance(tok, str):
+                op = tok.strip().upper()
+                if op not in prec:
+                    continue
+                while ops and prec.get(ops[-1], 0) >= prec[op]:
+                    output.append(ops.pop())
+                ops.append(op)
+            else:
+                output.append(tok)
+
+        while ops:
+            output.append(ops.pop())
+
+        return output
+
+    def _eval_postfix(self, postfix, trend):
+        """
+        Stack items: (ok: bool, eff: int|None)
+        Reglas para elegir eff:
+          - OR: si ambos true, prioridad izquierda
+          - AND: si ambos true, prioridad izquierda
+          - XOR: true si exactamente uno true, eff del que disparó
+        """
+        stack = []
+
+        for tok in postfix:
+            if isinstance(tok, str):
+                op = tok
+                if len(stack) < 2:
+                    return False, None
+
+                right_ok, right_eff = stack.pop()
+                left_ok, left_eff = stack.pop()
+
+                if op == "AND":
+                    if left_ok and right_ok:
+                        stack.append((True, left_eff if left_eff is not None else right_eff))
+                    else:
+                        stack.append((False, None))
+
+                elif op == "OR":
+                    if left_ok:
+                        stack.append((True, left_eff))
+                    elif right_ok:
+                        stack.append((True, right_eff))
+                    else:
+                        stack.append((False, None))
+
+                elif op == "XOR":
+                    if left_ok ^ right_ok:
+                        stack.append((True, left_eff if left_ok else right_eff))
+                    else:
+                        stack.append((False, None))
+                else:
+                    return False, None
+
+            else:
+                cond = tok
+                # algunos datos pueden venir como [[triplet]]
+                if isinstance(cond, list) and len(cond) == 1 and self._is_triplet(cond[0]):
+                    cond = cond[0]
+
+                if not self._is_triplet(cond):
+                    stack.append((False, None))
+                else:
+                    stack.append(self._cond_eval(cond, trend))
+
+        if len(stack) != 1:
+            return False, None
+        return stack[0]
+
+    def eval_rules_v2_data(self, data, trend):
+        if not isinstance(data, list) or not data:
+            return False, None
+
+        # casos simples
+        if len(data) == 1:
+            x = data[0]
+            if isinstance(x, list) and len(x) == 1 and self._is_triplet(x[0]):
+                return self._cond_eval(x[0], trend)
+            if self._is_triplet(x):
+                return self._cond_eval(x, trend)
+
+        postfix = self._to_postfix(data)
+        return self._eval_postfix(postfix, trend)
+
+    # ================================================================
+    # 4) Aplicar una celda interna (fila, columna) con prob / int
+    # ================================================================
     def _apply_internal_cell(self, model, trend, row_idx_1b, col_idx_1b, cell_dict):
         """
-        row_idx_1b, col_idx_1b: 1..5 (como vienen del JSON)
-        cell_dict: {'type':'rules_v2','data':...,'int':...,'prob':...}
+        model: FactorModel
+        trend: model.trends (vigente)
+        row_idx_1b / col_idx_1b: 1..5
+        cell_dict: {'type':'rules_v2', 'data': [...], 'int':1.0, 'prob':1.0}
         """
         if not isinstance(cell_dict, dict):
             return
-
-        if cell_dict.get("type") not in ("rules_v2", "rules"):
+        if cell_dict.get("type") != "rules_v2":
             return
 
         data = cell_dict.get("data", [])
-        if not isinstance(data, list) or not data:
-            return
-
-        ok, eff = self._eval_rules_v2_expr(data, trend)
+        ok, eff = self.eval_rules_v2_data(data, trend)
         if not ok or eff is None:
             return
 
@@ -164,87 +246,84 @@ class SimulationEngine:
 
         intensity = float(cell_dict.get("int", 1.0) or 1.0)
 
-        # moderador = propiedad de la FILA
         r0 = int(row_idx_1b) - 1
         c0 = int(col_idx_1b) - 1
         if not (0 <= r0 < 5 and 0 <= c0 < 5):
             return
 
-        prop_row = PROP_KEYS[r0]
-        prop_col = PROP_KEYS[c0]
+        prop_row = PROP_KEYS[r0]  # moderador
+        prop_col = PROP_KEYS[c0]  # afectada
 
-        cur = model.props or {}
-        moderador = float(cur.get(prop_row, 0.0))
+        props = model.props
+        moderador = float(props.get(prop_row, 0.0))
 
-        # fuerza tipo prototipo: 0.1*(moderador/7)【turn1file8†L17-L26】
-        fuerza = self.base_step * (moderador) * intensity
+        # fuerza como habíamos usado: base_step * (moderador/7) * intensity
+        fuerza = self.base_step * (moderador / 7.0) * intensity
         delta = float(eff) * fuerza
 
-        new_val = float(cur.get(prop_col, 0.0)) + delta
-        # new_val = max(0.0, min(7.0, new_val))
-        cur[prop_col] = new_val
-        model.props = cur
+        new_val = float(props.get(prop_col, 0.0)) + delta
+        props[prop_col] = max(0.0, min(7.0, new_val))
+        model.props = props
 
-    # -----------------------------
-    # 4) Cálculo interno por factor
-    # -----------------------------
-    def compute_factor_internal_changes(self):
-        """
-        Aplica SOLO reglas internas: 'X|X' (ej: '1 - TRAZADO|1 - TRAZADO')
-        usando la estructura filtrada de generar_reglas_para_calculo().【turn1file6†L9-L50】
-        """
-        alive = self.factors.alive_models()  # FactorRegistry.alive_models()【turn2file1†L24-L26】
+    # ================================================================
+    # 5) Reglas internas A|A
+    # ================================================================
+    def aplicar_reglas_internas(self, model):
+        self._ensure_state(model)
 
-        # Fase 1: tendencias “sincrónicas”
-        trends_by_id = {}
-        for m in alive:
-            trends_by_id[int(m.factor_id)] = self._compute_trend_vector(m)
+        comp = (getattr(model, "componente", None) or "").strip()
+        if not comp:
+            return
 
-        # Fase 2: aplicar reglas internas por factor
-        for m in alive:
-            comp = (m.componente or "").strip()
-            if not comp:
+        key = f"{comp}|{comp}"
+        matrix = self.rules_db.get(key)
+        if not isinstance(matrix, dict):
+            return
+
+        trend = model.trends  # USAR tendencias vigentes del factor
+
+        for row_str, cols in matrix.items():
+            if not isinstance(cols, dict):
                 continue
-
-            key = f"{comp}|{comp}"
-            matrix = self.rules_db.get(key)
-            if not matrix or not isinstance(matrix, dict):
-                continue
-
-            trend = trends_by_id.get(int(m.factor_id), [0]*5)
-
-            # matrix: { "1": { "2": cell, ... }, "2": {...}, ... }
-            for row_str, cols in matrix.items():
-                if not isinstance(cols, dict):
+            for col_str, cell in cols.items():
+                try:
+                    self._apply_internal_cell(
+                        model,
+                        trend,
+                        row_idx_1b=int(row_str),
+                        col_idx_1b=int(col_str),
+                        cell_dict=cell
+                    )
+                except Exception:
                     continue
-                for col_str, cell in cols.items():
-                    try:
-                        self._apply_internal_cell(
-                            m,
-                            trend,
-                            row_idx_1b=int(row_str),
-                            col_idx_1b=int(col_str),
-                            cell_dict=cell
-                        )
-                    except Exception:
-                        continue
 
-            # Al final del factor: “commit” del estado para la próxima iteración
-            if (self.iteracion != 0):
-                m.prev_props = dict(m.props or {})
-            # m.props["masa_critica"] *= m.coef_crecimiento
-            # m.props["calidad"] *= m.coef_mantenimiento
-            try:
-                m.compute_intelligence()  # recalcula I_raw y evaluacion_social【turn2file15†L49-L53】
-            except Exception:
-                pass
+    # ================================================================
+    # 6) Paso completo por factor (lo que llamás cada iteración)
+    # ================================================================
+    def procesar_factor_interno(self, model):
+        """
+        Flujo:
+          1) coeficientes (MC y Calidad)
+          2) reglas internas (A|A) usando model.trends vigente
+          3) actualizar tendencias por delta (prev_props vs props) y commit
+        """
+        self._ensure_state(model)
 
-    # -----------------------------
-    # 5) Método “tick” (si querés)
-    # -----------------------------
+        self.aplicar_coeficientes(model)
+        self.aplicar_reglas_internas(model)
+        self.actualizar_tendencias_y_commit(model)
+
+        # opcional
+        try:
+            model.compute_intelligence()
+        except Exception:
+            pass
+
+    # ================================================================
+    # 7) Tick interno (todos los factores)
+    # ================================================================
     def run_step_internal_only(self):
-        self.compute_factor_internal_changes()
+        for m in self.factors.alive_models():
+            self.procesar_factor_interno(m)
         self.iteracion += 1
         return True
-
-    

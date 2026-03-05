@@ -1038,8 +1038,6 @@ class DrawingView(QGraphicsView):
                     props = dict(prev_props)
                     coef_crec = float(propiedades.get("coef_crecimiento", 1.0))
                     coef_mant = float(propiedades.get("coef_mantenimiento", 1.0))
-                    props["masa_critica"] *= coef_crec
-                    props["calidad"] *= coef_mant
 
                     # init (por ahora si no existe, queda auto)
                     init_mode = propiedades.get("init_mode", "auto")
@@ -1075,6 +1073,7 @@ class DrawingView(QGraphicsView):
                         coef_mantenimiento=coef_mant,
                         init_mode=init_mode,
                         init_trends=init_trends,
+                        trends=init_trends,
                         alive=True,
                     )
 
@@ -1168,8 +1167,6 @@ class DrawingView(QGraphicsView):
                     props = dict(prev_props)
                     coef_crec = float(propiedades.get("coef_crecimiento", 1.0))
                     coef_mant = float(propiedades.get("coef_mantenimiento", 1.0))
-                    props["masa_critica"] *= coef_crec
-                    props["calidad"] *= coef_mant
 
                     # init (si todavía no existe en el dialog, queda auto)
                     init_mode = propiedades.get("init_mode", "auto")
@@ -1367,6 +1364,7 @@ class DrawingView(QGraphicsView):
                         # --- NUEVO: init (opcional) ---
                         d["init_mode"] = getattr(m, "init_mode", "auto")
                         d["init_trends"] = getattr(m, "init_trends", None)
+                        d["trends"] = getattr(m, "trends", None)
             except Exception as e:
                 print(f"[save] No se pudo volcar FactorModel->properties/init: {e}")
 
@@ -1460,14 +1458,8 @@ class DrawingView(QGraphicsView):
             # 2. Recuperar init_trends/mode de la raíz del JSON
             init_mode = item_dict.get("init_mode", "auto")
             init_trends = item_dict.get("init_trends", None)
+            tendency = item_dict.get("trends", None)
 
-            # 3. Inyectarlos en 'props' para que el FactorDialog (UI) los vea al abrir
-            if init_trends is not None:
-                props["init_trends"] = init_trends
-            props["init_mode"] = init_mode
-
-            # 4. Asignar al item visual
-            new_item.set_properties(props)
 
             # --- F. RECONSTRUIR FactorModel (Simulación) ---
             try:
@@ -1490,8 +1482,6 @@ class DrawingView(QGraphicsView):
                 coef_mant = float(props.get("coef_mantenimiento", 1.0))
                 
                 cur_props = dict(prev_props)
-                cur_props["masa_critica"] *= coef_crec
-                cur_props["calidad"] *= coef_mant
 
                 model = FactorModel(
                     factor_id=fid,
@@ -1511,6 +1501,7 @@ class DrawingView(QGraphicsView):
                     coef_mantenimiento=coef_mant,
                     init_mode=init_mode,
                     init_trends=init_trends,
+                    trends=tendency,
                     alive=True,
                 )
                 

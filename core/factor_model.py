@@ -30,6 +30,7 @@ class FactorModel:
     coef_mantenimiento: float = 1.0
     init_mode: str = "auto"
     init_trends: list[int] = None
+    trends: list[int] = None
     alive: bool = True
     I_raw: float = 0.0
     death_iter: Optional[int] = None
