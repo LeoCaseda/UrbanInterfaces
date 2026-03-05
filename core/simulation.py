@@ -241,7 +241,10 @@ class SimulationEngine:
 
         # probabilidad
         prob = float(cell_dict.get("prob", 1.0) or 1.0)
-        if prob < 1.0 and random.random() > prob:
+        print("Probabilidad de disparo:", prob)
+        numero = random.random()
+        if prob < 1.0 and numero > prob:
+            print(numero)
             return
 
         intensity = float(cell_dict.get("int", 1.0) or 1.0)
@@ -326,4 +329,5 @@ class SimulationEngine:
         for m in self.factors.alive_models():
             self.procesar_factor_interno(m)
         self.iteracion += 1
+        print(f"Iteración {self.iteracion} completada.")
         return True
