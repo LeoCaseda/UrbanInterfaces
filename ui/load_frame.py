@@ -103,87 +103,6 @@ class FactorDialog(QDialog):
         scroll.setWidgetResizable(True)
         
         scroll.setFrameShape(QFrame.NoFrame)
-        scroll.setStyleSheet("""
-            QScrollArea { background: transparent; border: none; }
-            QScrollBar:vertical {
-                background: #0f172a;
-                width: 8px;
-                margin: 0;
-                border-radius: 4px;
-            }
-            QScrollBar::handle:vertical {
-                background: #334155;
-                min-height: 20px;
-                border-radius: 4px;
-            }
-            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
-                height: 0px;
-            }
-        """)
-
-        # --- Estilos (QSS) ---
-        self.setStyleSheet("""
-            QDialog {
-                background: #0f172a;            /* slate-900 */
-            }
-            QLabel#Title {
-                color: #e2e8f0;                /* slate-200 */
-                font-size: 20px;
-                font-weight: 700;
-                letter-spacing: 0.3px;
-            }
-            QLabel#Subtitle {
-                color: #94a3b8;                /* slate-400 */
-                font-size: 12.5px;
-            }
-            QLabel {
-                color: #e2e8f0;                /* slate-200 */
-                font-size: 14px;
-            }
-            QLineEdit, QComboBox, QDoubleSpinBox {
-                background: #111827;            /* gray-900 */
-                color: #e5e7eb;                /* gray-200 */
-                border: 1px solid #334155;      /* slate-700 */
-                border-radius: 10px;
-                padding: 6px 8px;
-            }
-            QComboBox::drop-down {
-                border: 0px;
-            }
-            QPushButton {
-                border-radius: 10px;
-                padding: 8px 14px;
-                font-weight: 600;
-            }
-            QPushButton#Primary {
-                background: #2563eb;            /* blue-600 */
-                color: white;
-                border: 1px solid #1d4ed8;      /* blue-700 */
-            }
-            QPushButton#Primary:hover {
-                background: #1d4ed8;
-            }
-            QPushButton#Ghost {
-                background: transparent;
-                color: #93c5fd;                /* blue-300 */
-                border: 1px dashed #334155;
-            }
-            QFrame#Card {
-                background: #0b1220;            /* oscurecido */
-                border: 1px solid #1f2937;      /* gray-800 */
-                border-radius: 16px;
-            }
-            QToolTip {
-                background: #111827;
-                color: #e5e7eb;
-                border: 1px solid #374151;
-            }
-            /* Opcional: estética de encabezados deshabilitados dentro del popup del combo */
-            QComboBox QAbstractItemView::item:disabled {
-                color: #93a3b8;
-                background: #0b1220;
-            }
-        """)
 
         # --- Header ---
         header = QVBoxLayout()
@@ -294,13 +213,13 @@ class FactorDialog(QDialog):
         sep_tendencia = QFrame()
         sep_tendencia.setFrameShape(QFrame.HLine)
         sep_tendencia.setFrameShadow(QFrame.Sunken)
-        sep_tendencia.setStyleSheet("background-color: #334155; margin-top: 10px; margin-bottom: 10px;")
+        sep_tendencia.setObjectName("SepTendencia")
         form.addRow(sep_tendencia)
 
         # 2. Checkbox maestro
         self.chk_tendencia_manual = QCheckBox("Elegir tendencia manualmente")
         self.chk_tendencia_manual.setToolTip("Si está desmarcado, se calcula automáticamente según los coeficientes.")
-        self.chk_tendencia_manual.setStyleSheet("font-weight: bold; color: #93c5fd;")
+        self.chk_tendencia_manual.setObjectName("TendenciaManual")
         self.chk_tendencia_manual.toggled.connect(self._toggle_tendencia_mode)
         form.addRow(self.chk_tendencia_manual)
 
@@ -444,33 +363,9 @@ class FactorDialog(QDialog):
         # 2. Aplicar el estilo de Fusion (esencial para que QSS funcione bien)
         msg.setStyle(QStyleFactory.create("Fusion"))
 
-        # 3. Aplicar QSS al fondo del diálogo y al texto
-        msg.setStyleSheet("""
-            QMessageBox {
-                background-color: #0f172a; /* slate-900 */
-            }
-            QLabel {
-                color: #e2e8f0;            /* slate-200 */
-                font-size: 14px;
-            }
-        """)
-
         # 4. Estilizar el botón "OK" (o el botón por defecto para el ícono)
         # Usamos Ok como default para .Information, .Warning, .Critical
         ok_btn = msg.addButton(QMessageBox.Ok)
-        ok_btn.setStyleSheet("""
-            QPushButton {
-                background-color: #2563eb;  /* blue-600 */
-                color: white;
-                border: 1px solid #1d4ed8;
-                border-radius: 10px;
-                padding: 8px 14px;
-                font-weight: 600;
-                min-width: 60px; /* Ancho mínimo */
-            }
-            QPushButton:hover  { background-color: #1d4ed8; }
-            QPushButton:pressed{ background-color: #2563eb; }
-        """)
 
         msg.exec_()
 
@@ -646,27 +541,6 @@ class FactorDialog(QDialog):
             msg.setText("Factor guardado exitosamente.")
 
             ok_btn = msg.addButton("OK", QMessageBox.AcceptRole)
-
-            # Estilo aplicado DIRECTO al botón (fiable en Windows)
-            ok_btn.setStyleSheet("""
-            QPushButton {
-                background-color: #2563eb;  /* blue-600 */
-                color: white;
-                border: 1px solid #1d4ed8;
-                border-radius: 10px;
-                padding: 8px 14px;
-                font-weight: 600;
-            }
-            QPushButton:hover  { background-color: #1d4ed8; }
-            QPushButton:pressed{ background-color: #2563eb; }
-            """)
-            
-
-            # (Opcional) Fondo/texto del QMessageBox para que combine con tu UI
-            msg.setStyleSheet("""
-            QMessageBox { background-color: #0f172a; }
-            QLabel { color: #e2e8f0; }
-            """)
 
             # Usar estilo Fusion SOLO en este diálogo para evitar que el tema nativo pise el QSS
             from PyQt5.QtWidgets import QStyleFactory

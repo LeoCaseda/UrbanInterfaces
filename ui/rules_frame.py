@@ -49,16 +49,7 @@ class ConnectorRow(QWidget):
         self.combo = QComboBox()
         self.combo.addItems(["AND", "OR", "XOR"])
         self.combo.setFixedWidth(65)
-        # Estilo naranja/dorado para diferenciarlo visualmente
-        self.combo.setStyleSheet("""
-            QComboBox {
-                color: #f59e0b; 
-                font-weight: bold;
-                border: 1px solid #d97706;
-                background: #1e293b;
-            }
-        """)
-        
+        self.combo.setObjectName("ConnectorCombo")
         layout.addWidget(self.combo)
 
     def get_connector(self):
@@ -143,14 +134,12 @@ class MatrixCellWidget(QWidget):
         self.combo_int = QComboBox()
         self.combo_int.addItems(["20%", "40%", "60%", "80%", "100%"])
         self.combo_int.setCurrentText("100%")
-        self.combo_int.setStyleSheet("font-size: 10px; padding: 1px;")
         
         lbl_prob = QLabel("Prob:")
         lbl_prob.setStyleSheet("font-size: 10px; color: #94a3b8;")
         self.combo_prob = QComboBox()
         self.combo_prob.addItems(["25%", "50%", "75%", "100%"])
         self.combo_prob.setCurrentText("100%")
-        self.combo_prob.setStyleSheet("font-size: 10px; padding: 1px;")
 
         header_layout.addWidget(lbl_int)
         header_layout.addWidget(self.combo_int)
@@ -299,7 +288,7 @@ class AutoreforzanteCellWidget(QWidget):
         lbl = QLabel("PROPIEDAD\nAUTOREFORZANTE")
         lbl.setAlignment(Qt.AlignCenter)
         lbl.setWordWrap(True)
-        lbl.setStyleSheet("color: #64748b; font-weight: bold; font-size: 10px;")
+        lbl.setObjectName("MatrixDiagText")
         layout.addWidget(lbl)
 
 
@@ -335,32 +324,19 @@ class CoefficientCellWidget(QWidget):
         layout.setSpacing(5)
         
         self.lbl_title = QLabel(label_text)
-        self.lbl_title.setStyleSheet("color: #94a3b8; font-size: 12px; font-weight: bold;")
+        self.lbl_title.setObjectName("MatrixDiagText")
         self.lbl_title.setAlignment(Qt.AlignCenter)
         self.lbl_title.setWordWrap(True)
-        
-        self.spin_value = QDoubleSpinBox()
-        self.spin_value.setRange(0.0, 100.0)
-        self.spin_value.setSingleStep(0.1)
-        self.spin_value.setValue(1.0) 
-        self.spin_value.setAlignment(Qt.AlignCenter)
-        self.spin_value.setStyleSheet("""
-            QDoubleSpinBox { 
-                background: #0f172a; 
-                color: #38bdf8; 
-                font-weight: bold; 
-                border: 1px solid #38bdf8;
-            }
-        """)
+    
         layout.addWidget(self.lbl_title)
-        layout.addWidget(self.spin_value)
 
     def get_value(self):
-        return self.spin_value.value()
+        # Retorna 1.0 por defecto para que no explote el guardado del JSON de los archivos anteriores
+        return 1.0
 
     def set_value(self, val):
-        try: self.spin_value.setValue(float(val))
-        except: self.spin_value.setValue(1.0)
+        # No hacemos nada porque ya no hay interfaz para mostrar este número
+        pass
 
 
 class RulesFrameWindow(QMainWindow):
@@ -388,7 +364,6 @@ class RulesFrameWindow(QMainWindow):
         self.delete_mode = False
         
         self._init_ui()
-        self._apply_styles()
         self._set_icon()
         
         self.current_f1_text = self.combo_f1.currentText()
@@ -1369,13 +1344,13 @@ class RulesFrameWindow(QMainWindow):
     # --- DIÁLOGOS Y ESTILOS ---
     def _show_styled_info(self, title, text, icon=QMessageBox.Information):
         msg = QMessageBox(self); msg.setIcon(icon); msg.setWindowTitle(title); msg.setText(text)
-        msg.setStyle(QStyleFactory.create("Fusion")); msg.setStyleSheet(self._get_messagebox_qss())
+        msg.setStyle(QStyleFactory.create("Fusion")); 
         msg.addButton(QMessageBox.Ok).setStyleSheet(self._get_messagebox_button_qss())
         msg.exec_()
 
     def _show_styled_question(self, title, text):
         msg = QMessageBox(self); msg.setIcon(QMessageBox.Question); msg.setWindowTitle(title); msg.setText(text)
-        msg.setStyle(QStyleFactory.create("Fusion")); msg.setStyleSheet(self._get_messagebox_qss())
+        msg.setStyle(QStyleFactory.create("Fusion"));
         yes = msg.addButton(QMessageBox.Yes); yes.setStyleSheet(self._get_messagebox_button_qss(danger=True))
         msg.addButton(QMessageBox.No).setStyleSheet(self._get_messagebox_button_qss())
         msg.setDefaultButton(msg.buttons()[1]); msg.exec_()
@@ -1383,94 +1358,15 @@ class RulesFrameWindow(QMainWindow):
 
     def _show_styled_input(self, title, label):
         dlg = QInputDialog(self); dlg.setWindowTitle(title); dlg.setLabelText(label)
-        dlg.setStyle(QStyleFactory.create("Fusion")); dlg.setStyleSheet(self._get_inputdialog_qss())
+        dlg.setStyle(QStyleFactory.create("Fusion"));
         ok = dlg.exec_(); return dlg.textValue(), ok
 
-    def _get_messagebox_qss(self): return "QMessageBox { background-color: #0f172a; } QLabel { color: #e2e8f0; font-size: 14px; }"
-    def _get_inputdialog_qss(self): return """
-            QDialog { background-color: #0f172a; } QLabel { color: #e2e8f0; font-size: 14px; }
-            QLineEdit { background: #111827; color: #e5e7eb; border: 1px solid #334155; border-radius: 10px; padding: 6px; }
-            QPushButton { border-radius: 10px; padding: 6px 12px; font-weight: 600; background: #2563eb; color: white; border: 1px solid #1d4ed8; }
-            QPushButton:hover { background: #1d4ed8; }
-        """
-    def _get_messagebox_button_qss(self, danger=False):
-        color, hover, border = ("#dc2626", "#b91c1c", "#b91c1c") if danger else ("#2563eb", "#1d4ed8", "#1d4ed8")
-        return f"QPushButton {{ background-color: {color}; color: white; border: 1px solid {border}; border-radius: 10px; padding: 6px 12px; font-weight: 600; min-width: 60px; }} QPushButton:hover {{ background-color: {hover}; }}"
-
-    def _apply_styles(self):
-        self.setStyle(QStyleFactory.create("Fusion"))
-        self.setStyleSheet("""
-            QMainWindow { background: #0f172a; }
-            QMenuBar { background-color: #0f172a; color: #e2e8f0; border-bottom: 1px solid #334155; }
-            QMenuBar::item:selected { background-color: #1e293b; }
-            QMenu { background-color: #1e293b; color: #e2e8f0; border: 1px solid #334155; }
-            QMenu::item:selected { background-color: #2563eb; color: white; }
-            QWidget { background: #0f172a; }
-            QLabel { color: #e2e8f0; font-size: 14px; }
-            QLabel#Title { font-size: 20px; font-weight: 700; }
-            QLabel#Subtitle { color: #94a3b8; font-size: 16px; font-style: italic; }
-            QLineEdit, QComboBox, QDoubleSpinBox { background: #111827; color: #e5e7eb; border: 1px solid #334155; border-radius: 10px; padding: 6px 10px; }
-            QComboBox::drop-down { border: 0px; padding-right: 10px; }
-            QComboBox QAbstractItemView { background: #1e293b; color: #e5e7eb; border: 1px solid #334155; selection-background-color: #2563eb; }
-            QPushButton { border-radius: 10px; padding: 8px 14px; font-weight: 600; font-size: 14px; }
-            QPushButton#Primary { background: #2563eb; color: white; border: 1px solid #1d4ed8; }
-            QPushButton#Primary:hover { background: #1d4ed8; }
-            QPushButton#Ghost { background: transparent; color: #93c5fd; border: 1px solid #334155; }
-            QPushButton#Ghost:hover { background: #1e293b; color: #dbeafe; border-color: #475569; }
-            QPushButton#Danger { background: #dc2626; color: white; border: 1px solid #b91c1c; }
-            QPushButton#Danger:hover { background: #b91c1c; }
-            QToolTip { background: #111827; color: #e5e7eb; border: 1px solid #374151; }
-            QFrame#Card { background: #0b1220; border: 1px solid #1f2937; border-radius: 16px; }
-            QFrame#FactorCard { background: #1e293b; border: 1px solid #334155; border-radius: 8px; }
-            QFrame#FactorCard:hover { background: #334155; }
-            QLabel#FactorLabel { font-size: 11px; color: #cbd5e1; font-weight: 500; }
-            QScrollArea#GlobalScrollArea { border: none; background: transparent; }
-            QFrame#MatrixGridContainer { background: #111827; border: 1px solid #334155; border-radius: 16px; padding: 10px; }
-            QLabel#MatrixHeader, QFrame#MatrixCornerSpacer { background-color: #1e293b; color: #e2e8f0; border: 1px solid #334155; border-radius: 8px; padding: 5px; font-weight: 600; font-size: 13px; }
-            QWidget#MatrixCell { background: #1e293b; border: 1px solid #334155; border-radius: 8px; }
-            QScrollArea#CellScrollArea { border: none; background: transparent; }
-            QWidget#CellScrollContent { background: transparent; }
-            QPushButton#MiniAddButton {
-                background: #0f766e; color: #e2e8f0; border: none; border-radius: 4px; padding: 4px 8px;
-                font-size: 11px; font-weight: bold; margin: 1px;
-            }
-            QPushButton#MiniAddButton:hover { background: #115e59; }
-
-            QPushButton#MiniDelButton {
-                background: #991b1b; color: #e2e8f0; border: none; border-radius: 4px; 
-                padding: 4px 8px; /* Padding define el tamaño */ font-size: 11px; 
-                font-weight: bold; margin: 1px;
-            }
-            QPushButton#MiniDelButton:hover { background: #7f1d1d; }
-
-            /* Combos pequeños */
-            QWidget#ConditionRow QComboBox { background: #0f172a; color: #e2e8f0; 
-                border: 1px solid #475569; border-radius: 4px; padding: 2px 4px; /* Un poco más de aire */ 
-                font-size: 12px; min-height: 20px; /* Altura mínima segura */
-            }
-            QLabel#SiLabel { font-size: 11px; font-style: italic; color: #94a3b8; }
-            QScrollBar:vertical { border: none; background: #0f172a; width: 8px; margin: 0; border-radius: 4px; }
-            QScrollBar::handle:vertical { background: #475569; min-height: 20px; border-radius: 4px; }
-            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0px; }
-        """)
 
 class AddFactorDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Nuevo Factor")
         self.setFixedSize(300, 180)
-        self.setStyleSheet("""
-            QDialog { background: #0f172a; color: #e2e8f0; }
-            QLabel { color: #e2e8f0; font-weight: bold; }
-            QLineEdit, QComboBox { 
-                background: #1e293b; color: #e2e8f0; border: 1px solid #334155; 
-                padding: 5px; border-radius: 4px;
-            }
-            QPushButton { 
-                background: #2563eb; color: white; border: none; padding: 8px; border-radius: 4px; 
-            }
-            QPushButton:hover { background: #1d4ed8; }
-        """)
         
         layout = QVBoxLayout(self)
         

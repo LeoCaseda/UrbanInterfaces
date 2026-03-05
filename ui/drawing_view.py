@@ -44,6 +44,8 @@ class DrawingView(QGraphicsView):
 
         self.scene = QGraphicsScene()
         self.setScene(self.scene)
+        
+        self.setBackgroundBrush(QBrush(Qt.white))
 
         self.factor_registry = FactorRegistry() #Esta clase se encarga de almacenar los factores (solo props)
         self.intersection_registry = IntersectionRegistry() # Esta clase se encarga de almacenar intersecciones que se van encontrando (solo props)

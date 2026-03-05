@@ -94,7 +94,6 @@ class Drawing_Frame(QMainWindow):
         self.resize(1200, 900)
         self._restore_window_state()
         
-        self._apply_styles()
 
     def create_options_menu(self):
         menubar = self.menuBar()
@@ -528,35 +527,6 @@ class Drawing_Frame(QMainWindow):
             dialog.setLabelText("Nombre del proyecto (se guardará en /projects):")
             dialog.setInputMode(QInputDialog.TextInput)
             
-            # ESTILO OSCURO (Slate Theme) IGUAL AL RESTO DE TU APP
-            dialog.setStyleSheet("""
-                QDialog {
-                    background-color: #0f172a;
-                }
-                QLabel {
-                    color: #e2e8f0;
-                    font-size: 14px;
-                    font-weight: bold;
-                }
-                QLineEdit {
-                    background-color: #1e293b;
-                    color: #ffffff;
-                    border: 1px solid #475569;
-                    border-radius: 4px;
-                    padding: 6px;
-                }
-                QPushButton {
-                    background-color: #2563eb;
-                    color: white;
-                    border: 1px solid #1d4ed8;
-                    border-radius: 4px;
-                    padding: 6px 12px;
-                    min-width: 60px;
-                }
-                QPushButton:hover {
-                    background-color: #1d4ed8;
-                }
-            """)
             
             # Ejecutar diálogo
             ok = dialog.exec_()
@@ -681,94 +651,16 @@ class Drawing_Frame(QMainWindow):
         # 1. Estilo Fusion necesario para QSS
         msg.setStyle(QStyleFactory.create("Fusion"))
 
-        # 2. CSS Oscuro
-        msg.setStyleSheet("""
-            QMessageBox { background-color: #0f172a; }
-            QLabel { color: #e2e8f0; font-size: 14px; }
-        """)
-
         # 3. Botones
         yes_btn = msg.addButton(QMessageBox.Yes)
         no_btn = msg.addButton(QMessageBox.No)
-        
-        # Estilo botón SÍ (Azul)
-        yes_btn.setStyleSheet("""
-            QPushButton { 
-                background-color: #2563eb; color: white; 
-                border: 1px solid #1d4ed8; border-radius: 6px; 
-                padding: 6px 12px; font-weight: 600; min-width: 60px;
-            }
-            QPushButton:hover { background-color: #1d4ed8; }
-        """)
-        
-        # Estilo botón NO (Gris)
-        no_btn.setStyleSheet("""
-            QPushButton { 
-                background-color: #334155; color: white; 
-                border: 1px solid #475569; border-radius: 6px; 
-                padding: 6px 12px; font-weight: 600; min-width: 60px;
-            }
-            QPushButton:hover { background-color: #475569; }
-        """)
-        
+              
         msg.setDefaultButton(no_btn)
         msg.exec_()
         
         return QMessageBox.Yes if msg.clickedButton() == yes_btn else QMessageBox.No
-
-    def _show_styled_message_box(self, title: str, text: str, icon: QMessageBox.Icon = QMessageBox.Information):
-        """Helper para mensajes bonitos (si no lo tenías ya)."""
-        msg = QMessageBox(self)
-        msg.setIcon(icon); msg.setWindowTitle(title); msg.setText(text)
-        msg.setStyle(QStyleFactory.create("Fusion"))
-        msg.setStyleSheet("QMessageBox { background-color: #0f172a; } QLabel { color: #e2e8f0; font-size: 14px; }")
-        ok_btn = msg.addButton(QMessageBox.Ok)
-        ok_btn.setStyleSheet("QPushButton { background-color: #2563eb; color: white; border-radius: 6px; padding: 6px 12px; }")
-        msg.exec_()
     
     def closeEvent(self, event):
         self.settings.setValue("geometry", self.saveGeometry())
         self.settings.setValue("state", self.saveState())
         self.hide(); self.closed.emit(); event.accept()
-
-    def _apply_styles(self):
-        self.setStyleSheet("""
-            QMainWindow { background: #0f172a; }
-            QLabel { color: #e2e8f0; font-size: 14px; }
-            QDockWidget { color: #e2e8f0; font-weight: 600; }
-            QDockWidget::title { background: #1e293b; padding: 6px; border-bottom: 1px solid #334155; }
-            QWidget#DockContainer { background: #0b1220; }
-            
-            /* Inputs */
-            QLineEdit, QComboBox, QDoubleSpinBox, QSpinBox {
-                background: #111827; color: #e5e7eb; border: 1px solid #334155;
-                border-radius: 6px; padding: 4px;
-            }
-            QComboBox::drop-down { border: 0px; }
-            QComboBox QAbstractItemView { background: #1e293b; color: #e5e7eb; selection-background-color: #2563eb; }
-
-            /* Botones */
-            QPushButton {
-                background: #334155; color: white; border-radius: 6px; padding: 6px;
-            }
-            QPushButton:checked { background: #2563eb; border: 1px solid #1d4ed8; }
-            QPushButton:hover { background: #475569; }
-            
-            /* Checkbox */
-            QCheckBox { color: #e2e8f0; spacing: 5px; }
-            QCheckBox::indicator { width: 16px; height: 16px; background: #111827; border: 1px solid #334155; border-radius: 3px; }
-            QCheckBox::indicator:checked { background: #2563eb; }
-            
-            /* Menus y Toolbars */
-            QMenuBar { background-color: #0f172a; color: #e2e8f0; border-bottom: 1px solid #334155; }
-            QMenuBar::item:selected { background-color: #1e293b; }
-            QMenu { background-color: #1e293b; color: #e2e8f0; border: 1px solid #334155; }
-            QMenu::item:selected { background-color: #2563eb; }
-            QToolBar { background: #0f172a; border-bottom: 1px solid #334155; spacing: 4px; }
-            QToolButton { border-radius: 6px; color: #e2e8f0; }
-            QToolButton:hover { background: #1e293b; }
-            QToolButton:checked { background: #2563eb; color: white; }
-            
-            /* Status Bar */
-            QStatusBar { background: #0f172a; border-top: 1px solid #334155; color: #94a3b8; }
-        """)

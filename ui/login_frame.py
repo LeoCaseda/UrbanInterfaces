@@ -47,85 +47,6 @@ class Login_Frame(QWidget):
         self.habilitada = habilitada
         self._child_windows = set()
 
-        # --- Aplicar el estilo oscuro ---
-        self.setStyleSheet("""
-            QWidget#LoginFrame {
-                background: #0f172a;            /* slate-900 */
-            }
-            /* Títulos de Diálogos y Ventanas */
-            QLabel#Title {
-                color: #e2e8f0;                /* slate-200 */
-                font-size: 20px;
-                font-weight: 700;
-                letter-spacing: 0.3px;
-            }
-            /* Subtítulos (si se usaran) */
-            QLabel#Subtitle {
-                color: #94a3b8;                /* slate-400 */
-                font-size: 12.5px;
-            }
-            /* Texto general */
-            QLabel {
-                color: #e2e8f0;                /* slate-200 */
-                font-size: 14px;
-            }
-            /* Estilo para QLineEdit, QComboBox, QDoubleSpinBox (copiado para consistencia) */
-            QLineEdit, QComboBox, QDoubleSpinBox {
-                background: #111827;            /* gray-900 */
-                color: #e5e7eb;                /* gray-200 */
-                border: 1px solid #334155;      /* slate-700 */
-                border-radius: 10px;
-                padding: 6px 8px;
-            }
-            QComboBox::drop-down {
-                border: 0px;
-            }
-            /* Estilo general de botón */
-            QPushButton {
-                border-radius: 10px;
-                padding: 8px 14px;
-                font-weight: 600;
-                font-size: 14px; /* Añadido para que coincida con labels */
-            }
-            /* Botón Primario (azul) */
-            QPushButton#Primary {
-                background: #2563eb;            /* blue-600 */
-                color: white;
-                border: 1px solid #1d4ed8;      /* blue-700 */
-            }
-            QPushButton#Primary:hover {
-                background: #1d4ed8;
-            }
-            QPushButton#Primary:disabled {
-                background-color: #1e293b;      /* slate-800 (gris oscuro) */
-                color: #64748b;                 /* slate-500 (texto gris claro/apagado) */
-                border: 1px solid #334155;      /* slate-700 (borde sutil) */
-            }
-            /* Botón Fantasma (transparente) */
-            QPushButton#Ghost {
-                background: transparent;
-                color: #93c5fd;                /* blue-300 */
-                border: 1px dashed #334155;
-            }
-            /* Tooltips */
-            QToolTip {
-                background: #111827;
-                color: #e5e7eb;
-                border: 1px solid #374151;
-            }
-            /* Estilos de Card (copiado para consistencia) */
-            QFrame#Card {
-                background: #0b1220;            /* oscurecido */
-                border: 1px solid #1f2937;      /* gray-800 */
-                border-radius: 16px;
-            }
-            QComboBox QAbstractItemView::item:disabled {
-                color: #93a3b8;
-                background: #0b1220;
-            }
-        """)
-     
-
         layout = QVBoxLayout(self)
         layout.setAlignment(Qt.AlignCenter)
         layout.setContentsMargins(30, 30, 30, 30) # Añadir margen
@@ -311,30 +232,8 @@ class Login_Frame(QWidget):
 
         # 2. Aplicar QSS al fondo del diálogo y al texto
         # (QSS específico para el QMessageBox)
-        msg.setStyleSheet("""
-            QMessageBox {
-                background-color: #0f172a; /* slate-900 */
-            }
-            QLabel {
-                color: #e2e8f0;            /* slate-200 */
-                font-size: 14px;
-            }
-        """)
 
         # 3. Estilizar el botón "OK"
         ok_btn = msg.addButton(QMessageBox.Ok)
-        ok_btn.setStyleSheet("""
-            QPushButton {
-                background-color: #2563eb;  /* blue-600 */
-                color: white;
-                border: 1px solid #1d4ed8;
-                border-radius: 10px;
-                padding: 8px 14px;
-                font-weight: 600;
-                min-width: 60px; /* Ancho mínimo */
-            }
-            QPushButton:hover  { background-color: #1d4ed8; }
-            QPushButton:pressed{ background-color: #2563eb; }
-        """)
-
+        
         msg.exec_()

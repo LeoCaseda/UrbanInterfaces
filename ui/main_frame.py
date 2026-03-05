@@ -217,7 +217,7 @@ class Main_Frame(QWidget):
         row = 0
         self.ed_id = add_row(row, "ID:", "none")
         self.ed_id.setReadOnly(True)
-        self.ed_id.setStyleSheet("background: #1e293b; color: #94a3b8; font-weight: bold; border: 1px solid #334155;")
+        self.ed_id.setObjectName("ReadOnlyID")
         row += 1
         
         self.ed_nombre = add_row(row, "Nombre:", "ok_cancel"); row += 1
@@ -276,15 +276,7 @@ class Main_Frame(QWidget):
         self.current_tick = 0
         self.lbl_ticks = QLabel("Ticks: 0")
         self.lbl_ticks.setAlignment(Qt.AlignCenter)
-        self.lbl_ticks.setStyleSheet("""
-            font-size: 16px; 
-            font-weight: bold; 
-            color: #38bdf8; 
-            background: #1e293b; 
-            border: 1px solid #334155; 
-            border-radius: 8px; 
-            padding: 6px;
-        """)
+        self.lbl_ticks.setObjectName("TicksLabel")
         lyt_center.addWidget(self.lbl_ticks)
 
         row_sim = QHBoxLayout()
@@ -417,7 +409,6 @@ class Main_Frame(QWidget):
         root.addWidget(splitter)
         self.setLayout(root)
         
-        self._apply_styles()
         self._try_autoload_rules()
 
     def _start_demo(self):
@@ -1075,211 +1066,3 @@ class Main_Frame(QWidget):
 
         self.ed_comp.setCurrentIndex(-1)
 
-    def _apply_styles(self):
-        self.setStyleSheet("""
-            QWidget#MainFrame {
-                background: #0f172a;
-            }
-            
-
-            QMessageBox { background-color: #0f172a; }
-            QLabel { color: #e2e8f0; }
-            
-            QFrame#SidePanel {
-                background: #0b1220;
-                border-radius: 16px;
-            }
-
-            QLabel#Title {
-                color: #e2e8f0;
-                font-size: 14px;
-                font-weight: 700;
-            }
-            
-            QLabel#Subtitle {
-                color: #94a3b8;
-                font-size: 12px;
-            }
-            
-            QLabel#NIA_Label {
-                color: #e2e8f0;
-                font-size: 20px;
-                font-weight: 700;
-                padding: 5px 0;
-            }
-
-            QLabel {
-                color: #e2e8f0;
-                font-size: 13px; 
-            }
-            
-            QGroupBox {
-                background: #0f172a;
-                border: 1px solid #1e293b;
-                border-radius: 10px;
-                margin-top: 20px;
-                padding: 10px;
-            }
-            QGroupBox::title {
-                subcontrol-origin: margin;
-                subcontrol-position: top left;
-                padding: 0px 8px;
-                left: 10px;
-                background-color: #0f172a;
-                color: #94a3b8;
-                font-size: 11px;
-                font-weight: 600;
-                border-radius: 4px;
-            }
-
-            QLineEdit, QComboBox, QSpinBox {
-                background: #111827;
-                color: #e5e7eb;
-                border: 1px solid #334155;
-                border-radius: 8px;
-                padding: 6px 8px;
-                font-size: 13px;
-            }
-            QComboBox::drop-down { border: 0px; }
-            
-            QComboBox QAbstractItemView {
-                background: #1e293b;
-                color: #e5e7eb;
-                border: 1px solid #334155;
-                selection-background-color: #2563eb;
-                selection-color: white;
-                padding: 4px;
-                outline: 0px;
-            }
-            
-            QGraphicsView {
-                background-color: #0b1220;
-                border: 1px solid #334155;
-                border-radius: 10px;
-            }
-
-            QProgressBar {
-                border: 1px solid #334155;
-                border-radius: 8px;
-                background-color: #1e293b;
-                text-align: center;
-                color: white;
-                font-weight: 600;
-            }
-            QProgressBar::chunk {
-                background-color: #2563eb;
-                border-radius: 8px;
-            }
-            
-            QSplitter::handle:horizontal {
-                background: #1e293b;
-                width: 5px;
-                margin: 2px 0;
-                border-left: 1px solid #334155;
-                border-right: 1px solid #334155;
-            }
-
-            QPushButton {
-                border-radius: 8px;
-                padding: 8px 12px;
-                font-weight: 600;
-                font-size: 13px;
-                background: #334155;
-                color: white;
-            }
-            QPushButton:hover {
-                background: #475569;
-            }
-
-            QPushButton#Primary {
-                background: #2563eb;
-                color: white;
-                border: 1px solid #1d4ed8;
-            }
-            QPushButton#Primary:hover {
-                background: #1d4ed8;
-            }
-            
-            QPushButton#Danger {
-                background: #dc2626;
-                color: white;
-                border: 1px solid #b91c1c;
-            }
-            QPushButton#Danger:hover {
-                background: #b91c1c;
-            }
-            QPushButton#Danger:disabled {
-                background: #451a1a;
-                color: #9ca3af;
-                border-color: #451a1a;
-            }
-
-            QPushButton#Ghost {
-                background: transparent;
-                color: #93c5fd;
-                border: 1px solid #334155;
-            }
-            QPushButton#Ghost:hover {
-                background: #1e293b;
-            }
-            
-            QPushButton#CancelButton {
-                min-width: 65px; 
-                background: #475569;
-                border: 1px solid #334155;
-                color: #cbd5e1;
-            }
-            QPushButton#CancelButton:hover {
-                background: #64748b;
-            }
-            
-            QPushButton#FilterButton {
-                background: #1e293b;
-                color: #cbd5e1;
-                border: 1px solid #334155;
-                padding: 5px;
-                font-size: 12px;
-                min-width: 30px;
-                max-width: 30px;
-                min-height: 20px;
-                max-height: 20px;
-            }
-            QPushButton#FilterButton:hover {
-                background: #334155;
-                border-color: #475569;
-            }
-            QPushButton#FilterButton:checked {
-                background: #2563eb;
-                color: white;
-                border-color: #1d4ed8;
-            }
-            
-            QSpinBox {
-                padding-right: 15px;
-                text-align: left;
-                padding: 6px 8px;
-            }
-            QSpinBox::up-button, QSpinBox::down-button {
-                subcontrol-origin: border;
-                width: 18px;
-                border-left: 1px solid #334155;
-                background: #1e293b;
-            }
-            QSpinBox::up-button {
-                subcontrol-position: top right;
-                border-top-right-radius: 8px;
-            }
-            QSpinBox::down-button {
-                subcontrol-position: bottom right;
-                border-bottom-right-radius: 8px;
-            }
-            QSpinBox::up-button:hover, QSpinBox::down-button:hover {
-                background: #334155;
-            }
-
-            QToolTip {
-                background: #111827;
-                color: #e5e7eb;
-                border: 1px solid #374151;
-            }
-        """)
