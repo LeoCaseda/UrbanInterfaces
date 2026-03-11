@@ -18,7 +18,7 @@ class SimulationEngine:
         self.rules_db = rules_db  # dict: {"COMP|COMP": {"1": {"2": {...}, ...}, ...}, ...}
 
         # parámetros
-        self.threshold = 0.01
+        self.threshold = 0.1
         self.base_step = 0.1      # fuerza base (como venías usando)
         self.iteracion = 0
 
@@ -46,7 +46,6 @@ class SimulationEngine:
         - coef_mantenimiento a calidad      (idx 2)
 
         Fórmula (simple): v = v * coef
-        Si tu fórmula real difiere, cambiá solo estas 2 líneas.
         """
         self._ensure_state(model)
 
@@ -56,12 +55,12 @@ class SimulationEngine:
         # masa_critica
         k_mc = PROP_KEYS[0]
         v_mc = float(model.props.get(k_mc, 0.0))
-        model.props[k_mc] = max(0.0, min(7.0, v_mc * cg))
+        model.props[k_mc] = max(0.0, min(7.0, v_mc * cg))  # Limita a 7 el valor de la masa critica
 
         # calidad
         k_ca = PROP_KEYS[2]
         v_ca = float(model.props.get(k_ca, 0.0))
-        model.props[k_ca] = max(0.0, min(7.0, v_ca * cm))
+        model.props[k_ca] = max(0.0, min(7.0, v_ca * cm))  # Limita a 7 el valor de la calidad
 
     # ================================================================
     # 2) Tendencias + commit
