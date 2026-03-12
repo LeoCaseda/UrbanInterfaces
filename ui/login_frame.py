@@ -64,13 +64,13 @@ class Login_Frame(QWidget):
         lbl_titulo.setObjectName("Title") 
 
         self.btn_cargar = QPushButton("Cargar Reglas")
-        self.btn_cargar.setObjectName("Primary") 
+        self.btn_cargar.setObjectName("PrimaryLarge") 
         
         self.btn_crear = QPushButton("Crear / Editar Proyecto")
-        self.btn_crear.setObjectName("Primary") 
+        self.btn_crear.setObjectName("PrimaryLarge") 
         
         self.btn_simular = QPushButton("Simular Proyecto")
-        self.btn_simular.setObjectName("Primary") 
+        self.btn_simular.setObjectName("PrimaryLarge") 
 
         self.btn_crear.setEnabled(self.habilitada)
         self.btn_simular.setEnabled(self.habilitada)

@@ -66,10 +66,19 @@ QSpinBox::up-button:hover, QSpinBox::down-button:hover, QDoubleSpinBox::up-butto
 /* =======================================================
    BOTONES
    ======================================================= */
-QPushButton { border-radius: 8px; padding: 8px 12px; font-weight: 600; font-size: 13px; background: #334155; color: white; }
+/* =======================================================
+   BOTONES
+   ======================================================= */
+QPushButton { border-radius: 8px; padding: 6px 8px; font-weight: 600; font-size: 13px; background: #334155; color: white; }
 QPushButton:hover { background: #475569; }
 
-QPushButton#Primary { background: #2563eb; color: white; border: 1px solid #1d4ed8; }
+/* Efecto hover y estilos para los botones del Login */
+QPushButton#PrimaryLarge { background: #2563eb; color: white; border: 1px solid #1d4ed8; padding: 10px; font-size: 14px;}
+QPushButton#PrimaryLarge:hover { background: #1d4ed8; }
+QPushButton#PrimaryLarge:disabled { background-color: #1e293b; color: #64748b; border: 1px solid #334155; }
+
+/* Eliminamos el max-width para que no corte el texto en pantallas con otra escala */
+QPushButton#Primary { background: #2563eb; color: white; border: 1px solid #1d4ed8; min-width: 38px; padding: 4px 6px; font-size: 12px; }
 QPushButton#Primary:hover { background: #1d4ed8; }
 QPushButton#Primary:disabled { background-color: #1e293b; color: #64748b; border: 1px solid #334155; }
 
@@ -80,10 +89,11 @@ QPushButton#Danger:disabled { background: #451a1a; color: #9ca3af; border-color:
 QPushButton#Ghost { background: transparent; color: #93c5fd; border: 1px solid #334155; }
 QPushButton#Ghost:hover { background: #1e293b; color: #dbeafe; border-color: #475569; }
 
-QPushButton#CancelButton { min-width: 65px; background: #475569; border: 1px solid #334155; color: #cbd5e1; }
+/* Eliminamos el max-width para que el texto "Cancel" respire */
+QPushButton#CancelButton { min-width: 52px; background: #475569; border: 1px solid #334155; color: #cbd5e1; font-size: 12px; padding: 4px 6px; }
 QPushButton#CancelButton:hover { background: #64748b; }
 
-QPushButton#FilterButton { background: #1e293b; color: #cbd5e1; border: 1px solid #334155; padding: 5px; font-size: 12px; min-width: 30px; max-width: 30px; min-height: 20px; max-height: 20px; }
+QPushButton#FilterButton { background: #1e293b; color: #cbd5e1; border: 1px solid #334155; padding: 5px; font-size: 12px; min-width: 30px; min-height: 25px; }
 QPushButton#FilterButton:hover { background: #334155; border-color: #475569; }
 QPushButton#FilterButton:checked { background: #2563eb; color: white; border-color: #1d4ed8; }
 

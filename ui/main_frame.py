@@ -4,7 +4,7 @@ from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import (
     QWidget, QLabel, QPushButton, QLineEdit, QVBoxLayout, QHBoxLayout, QSplitter, 
     QFrame, QSizePolicy, QComboBox, QGroupBox, QGridLayout, QSpacerItem, QSpinBox, 
-    QStyleFactory, QFileDialog, QMessageBox
+    QStyleFactory, QFileDialog, QMessageBox, QScrollArea
 )
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
@@ -128,15 +128,21 @@ class Main_Frame(QWidget):
         icon_path = os.path.abspath(icon_path)
         if os.path.exists(icon_path):
             self.setWindowIcon(QIcon(icon_path))
-        self.resize(1400, 780)
-        self.setMinimumSize(1200, 950)
+        self.resize(1366, 720)         
+        self.setMinimumSize(1024, 600) 
 
         splitter = QSplitter(Qt.Horizontal, self)
 
         # === Left controls ===
+        self.left_scroll = QScrollArea()
+        self.left_scroll.setWidgetResizable(True)
+        self.left_scroll.setFrameShape(QFrame.NoFrame)
+        self.left_scroll.setMinimumWidth(330) # 310 + 20px extra para que entre la barra de scroll
+
         controls_panel = QFrame()
-        controls_panel.setMaximumWidth(320)
         controls_panel.setObjectName("SidePanel") 
+        self.left_scroll.setWidget(controls_panel)
+
         lyt_controls = QVBoxLayout(controls_panel)
         lyt_controls.setSpacing(10)
         lyt_controls.setContentsMargins(15, 15, 15, 15)
@@ -200,11 +206,13 @@ class Main_Frame(QWidget):
             if botones == "ok_cancel":
                 btn_ok = QPushButton("OK")
                 btn_ok.setObjectName("Primary")
+                btn_ok.setFixedWidth(36)
                 btn_cancel = QPushButton("Cancel")
-                btn_cancel.setObjectName("CancelButton") 
+                btn_cancel.setObjectName("CancelButton")
+                btn_cancel.setFixedWidth(28)
                 grid.addWidget(edit, idx, 1)
                 grid.addWidget(btn_ok, idx, 2)
-                grid.addWidget(btn_cancel, idx, 3) 
+                grid.addWidget(btn_cancel, idx, 3)
             elif botones == "ok":
                 btn_ok = QPushButton("OK")
                 btn_ok.setObjectName("Primary") 
@@ -281,7 +289,7 @@ class Main_Frame(QWidget):
 
         row_sim = QHBoxLayout()
         self.btn_start = QPushButton("Iniciar / Continuar")
-        self.btn_start.setObjectName("Primary") 
+        self.btn_start.setObjectName("PrimaryLarge") 
         
         self.btn_stop = QPushButton("Detener")
         self.btn_stop.setObjectName("Danger") 
@@ -303,10 +311,16 @@ class Main_Frame(QWidget):
         # ---------------------------------------------------------------
  
 
-        # === Right panel ===
+        # === Right panel ====
+        self.right_scroll = QScrollArea()
+        self.right_scroll.setWidgetResizable(True)
+        self.right_scroll.setFrameShape(QFrame.NoFrame)
+        self.right_scroll.setMinimumWidth(360) # 340 + 20px extra para la barra de scroll
+
         right_panel = QFrame()
-        right_panel.setMaximumWidth(340)
         right_panel.setObjectName("SidePanel") 
+        self.right_scroll.setWidget(right_panel)
+
         lyt_right = QVBoxLayout(right_panel)
         lyt_right.setSpacing(10)
         lyt_right.setContentsMargins(15, 15, 15, 15)
@@ -315,10 +329,12 @@ class Main_Frame(QWidget):
         title_nia.setObjectName("Title") 
         title_nia.setAlignment(Qt.AlignCenter)
         lyt_right.addWidget(title_nia)
+        title_nia.setWordWrap(True)
 
         grp_chart = QGroupBox("Análisis de Factores") 
-        grp_chart.setMinimumHeight(250)
-        self.lyt_chart = QVBoxLayout(grp_chart) 
+        grp_chart.setMinimumHeight(220)
+        grp_chart.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed) #Esto evita el overlap
+        self.lyt_chart = QVBoxLayout(grp_chart)
         self.lyt_chart.setContentsMargins(8, 6, 8, 6)
         
         self.lbl_nia = QLabel("NIA: 4.20")
@@ -335,9 +351,12 @@ class Main_Frame(QWidget):
         lyt_right.addStretch(1)
 
         grp_combo = QGroupBox("PANEL DE COMBINACION DE FACTORES\n(Seleccione más de un factor)")
+        grp_combo.setMinimumHeight(400)
+        grp_combo.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
         lyt_combo = QGridLayout(grp_combo)
         lyt_combo.setHorizontalSpacing(6)
         lyt_combo.setVerticalSpacing(6)
+        lyt_combo.setContentsMargins(8, 20, 8, 8)  # Margen superior para el título del GroupBox
         self.combo_buttons = []
         cols = 5
         for i in range(32):
@@ -351,6 +370,8 @@ class Main_Frame(QWidget):
         lyt_right.addWidget(grp_combo)
 
         grp_filter = QGroupBox("PANEL DE FILTRO DE DATOS")
+        grp_filter.setMinimumHeight(200)
+        grp_filter.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
         lyt_filter = QVBoxLayout(grp_filter)
         lbl_int = QLabel("SEGÚN NIVEL INTELIGENCIA\n(Seleccione el nivel deseado)")
         lbl_int.setObjectName("Subtitle") 
@@ -392,20 +413,24 @@ class Main_Frame(QWidget):
 
         lyt_right.addWidget(grp_super)
 
-        splitter.addWidget(controls_panel)
+        # Agregamos las áreas de scroll en lugar de los paneles puros
+        splitter.addWidget(self.left_scroll)
         splitter.addWidget(center_panel)
-        splitter.addWidget(right_panel)
+        splitter.addWidget(self.right_scroll)
 
         splitter.setCollapsible(0, False) 
         splitter.setCollapsible(1, False) 
         splitter.setCollapsible(2, False) 
 
-        splitter.setSizes([300, 900, 340])
+        # Tamaños iniciales de los 3 bloques
+        splitter.setSizes([330, 800, 360])
         splitter.setStretchFactor(0, 0)
         splitter.setStretchFactor(1, 1)
         splitter.setStretchFactor(2, 0)
 
         root = QHBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)  
+        root.setSpacing(0)
         root.addWidget(splitter)
         self.setLayout(root)
         
@@ -904,7 +929,7 @@ class Main_Frame(QWidget):
 
             # 2. Habilitar carga de proyecto (Aquí es donde daba el error antes)
             self.btn_load_proj.setEnabled(True)
-            self.btn_load_proj.setObjectName("Primary") # Lo ponemos azul
+            self.btn_load_proj.setObjectName("PrimaryLarge") # Lo ponemos azul
             # Truco para refrescar el estilo inmediatamente:
             self.btn_load_proj.style().unpolish(self.btn_load_proj)
             self.btn_load_proj.style().polish(self.btn_load_proj)
