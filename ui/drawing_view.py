@@ -284,7 +284,7 @@ class DrawingView(QGraphicsView):
         # --------------------------------------------------
         # 3) PARÁMETROS
         # --------------------------------------------------
-        MAX_ORDER = min(5, n)
+        MAX_ORDER = min(9, n)
         MIN_AREA = 4.0
         MIN_BOUNDS = 1.0
 
@@ -293,28 +293,32 @@ class DrawingView(QGraphicsView):
         # --------------------------------------------------
         # Recomendado: que EditablePathItem.get_id() coincida con FactorModel.factor_id.
         # Pero por seguridad armamos un mapping desde el registry si existe get_by_item.
+
+        validated_items = []
         item_to_factor_id = {}
 
         for it in valid_items:
             fid = None
 
-            # 4.a) Si tu registry tiene get_by_item (en tu proyecto aparece ese método)
             try:
-                fm = self.factor_registry.get_by_item(it)
+                item_id = int(it.get_id())
+                fm = self.factor_registry.get(item_id)
                 if fm is not None:
                     fid = int(fm.factor_id)
             except Exception:
-                fm = None
+                fid = None
 
-            # 4.b) Fallback: usar get_id() del item (solo si es confiable)
             if fid is None:
-                try:
-                    if hasattr(it, "get_id"):
-                        fid = int(it.get_id())
-                except Exception:
-                    fid = None
+                continue
 
             item_to_factor_id[it] = fid
+            validated_items.append(it)
+
+        valid_items = validated_items
+        n = len(valid_items)
+        
+        if n < 2:
+            return
 
         # --------------------------------------------------
         # 5) PRECONVERSIÓN A SHAPELY
@@ -333,7 +337,8 @@ class DrawingView(QGraphicsView):
         def bounds_intersect(b1, b2):
             if b1 is None or b2 is None:
                 return False
-            return not (b1[2] < b2[0] or b2[2] < b1[0] or b1[3] < b2[1] or b2[3] < b1[1])
+
+            return (b1[0] <= b2[2] and b1[2] >= b2[0] and b1[1] <= b2[3] and b1[3] >= b2[1])
 
         # --------------------------------------------------
         # 6) CALCULAR INTERSECCIONES CRUDAS (NO VISUALES)
@@ -345,15 +350,11 @@ class DrawingView(QGraphicsView):
             for comb in combinations(range(n), k):
 
                 # pruning por bounds
-                ok = True
-                for i in range(len(comb)):
-                    for j in range(i + 1, len(comb)):
-                        if not bounds_intersect(bounds[comb[i]], bounds[comb[j]]):
-                            ok = False
-                            break
-                    if not ok:
-                        break
-                if not ok:
+                if not all(
+                    bounds_intersect(bounds[comb[i]], bounds[comb[j]])
+                    for i in range(len(comb))
+                    for j in range(i + 1, len(comb))
+                ):
                     continue
 
                 inter = geoms[comb[0]]
@@ -625,18 +626,47 @@ class DrawingView(QGraphicsView):
     def load_background_image_from_path(self, path: str):
         if not path:
             return
+
         pixmap = QPixmap(path)
         if pixmap.isNull():
             return
+
+        # Eliminar fondo anterior
         for it in self.scene.items():
             if hasattr(it, "zValue") and it.zValue() == -1:
                 self.scene.removeItem(it)
-        item = QGraphicsPixmapItem(pixmap)
+
+        # Tamaño disponible del lienzo visible
+        viewport_size = self.viewport().size()
+        available_width = viewport_size.width()
+        available_height = viewport_size.height()
+
+        if available_width <= 0 or available_height <= 0:
+            return
+
+        # Escalar sin deformar, adaptándose lo mejor posible al espacio disponible
+        scaled_pixmap = pixmap.scaled(
+            available_width * 2,
+            available_height * 2,
+            Qt.KeepAspectRatio,
+            Qt.SmoothTransformation
+        )
+
+        item = QGraphicsPixmapItem(scaled_pixmap)
         item.setZValue(-1)
+
+        # Centrar la imagen dentro del espacio disponible
+        x = (available_width - scaled_pixmap.width()) / 2
+        y = (available_height - scaled_pixmap.height()) / 2
+        item.setPos(x, y)
+
         self.scene.addItem(item)
         self.file_path = path
-        self.setSceneRect(item.boundingRect())
-        self.fitInView(item, Qt.KeepAspectRatio)
+
+        # El sceneRect representa el área visible del lienzo
+        self.setSceneRect(0, 0, available_width, available_height)
+
+        self.fitInView(self.sceneRect(), Qt.KeepAspectRatio)
         self.zoomChanged.emit(self.get_zoom_percent())
         
     def load_background_image(self):
@@ -1407,13 +1437,8 @@ class DrawingView(QGraphicsView):
         self.scene.clear()
         self.shapes.clear()
         self._intersection_visuals.clear()
-
-        try:
-            # Importación local por si no está arriba
-            from core.factor_registry import FactorRegistry
-            self.factor_registry = FactorRegistry()
-        except Exception as e:
-            print(f"[load] No se pudo resetear FactorRegistry: {e}")
+        self.factor_registry = FactorRegistry()
+        
 
         # 1.1 Restaurar imagen de fondo (si viene en el JSON)
         bg_path = project_data.get("background_image")
