@@ -29,7 +29,7 @@ class DrawingView(QGraphicsView):
     shapeSelected = pyqtSignal(dict) 
     
     def __init__(self, parent=None, enable_drawing: bool = True, current_factors=None, categories_map=None):
-        super().__init__()
+        super().__init__(parent)
         
         # Guardamos la lista de factores del archivo de reglas
         self.current_factors = current_factors
@@ -434,47 +434,18 @@ class DrawingView(QGraphicsView):
     def load_background_image_from_path(self, path: str):
         if not path:
             return
-
         pixmap = QPixmap(path)
         if pixmap.isNull():
             return
-
-        # Eliminar fondo anterior
         for it in self.scene.items():
             if hasattr(it, "zValue") and it.zValue() == -1:
                 self.scene.removeItem(it)
-
-        # Tamaño disponible del lienzo visible
-        viewport_size = self.viewport().size()
-        available_width = viewport_size.width()
-        available_height = viewport_size.height()
-
-        if available_width <= 0 or available_height <= 0:
-            return
-
-        # Escalar sin deformar, adaptándose lo mejor posible al espacio disponible
-        scaled_pixmap = pixmap.scaled(
-            available_width * 2,
-            available_height * 2,
-            Qt.KeepAspectRatio,
-            Qt.SmoothTransformation
-        )
-
-        item = QGraphicsPixmapItem(scaled_pixmap)
+        item = QGraphicsPixmapItem(pixmap)
         item.setZValue(-1)
-
-        # Centrar la imagen dentro del espacio disponible
-        x = (available_width - scaled_pixmap.width()) / 2
-        y = (available_height - scaled_pixmap.height()) / 2
-        item.setPos(x, y)
-
         self.scene.addItem(item)
         self.file_path = path
-
-        # El sceneRect representa el área visible del lienzo
-        self.setSceneRect(0, 0, available_width, available_height)
-
-        self.fitInView(self.sceneRect(), Qt.KeepAspectRatio)
+        self.setSceneRect(item.boundingRect())
+        self.fitInView(item, Qt.KeepAspectRatio)
         self.zoomChanged.emit(self.get_zoom_percent())
         
     def load_background_image(self):

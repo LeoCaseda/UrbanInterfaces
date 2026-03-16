@@ -240,10 +240,8 @@ class SimulationEngine:
 
         # probabilidad
         prob = float(cell_dict.get("prob", 1.0) or 1.0)
-        print("Probabilidad de disparo:", prob)
         numero = random.random()
         if prob < 1.0 and numero > prob:
-            print(numero)
             return
 
         intensity = float(cell_dict.get("int", 1.0) or 1.0)

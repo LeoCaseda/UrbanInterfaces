@@ -1,0 +1,85 @@
+{
+    "version": "1.2",
+    "canvas_width": 137.37730368758378,
+    "canvas_height": 115.19221556978542,
+    "items": [
+        {
+            "type": "EditablePathItem",
+            "id": 1,
+            "shape_type": "Polyline",
+            "closed": true,
+            "points": [
+                [
+                    318.56789454546396,
+                    225.34067032010907
+                ],
+                [
+                    379.1406632266437,
+                    195.67746261204164
+                ],
+                [
+                    438.46707864277863,
+                    234.81295513444994
+                ],
+                [
+                    445.94519823304773,
+                    294.6379118566028
+                ],
+                [
+                    353.9643272727377,
+                    300.86967818182706
+                ]
+            ],
+            "pen_color": "#000000",
+            "pen_width": 2.0,
+            "z_value": 0.0,
+            "properties": {
+                "tipo_factor": "Fisicos",
+                "componente": "1 - TRAZADO",
+                "nombre_factor": "dasd",
+                "tipo_rol": "Gestor",
+                "tipo_permeabilidad": "Cerrado",
+                "valoracion_social": "Media",
+                "diversidad": 0.0,
+                "masa_critica": 0.0,
+                "orden": 0.0,
+                "entropia": 0.0,
+                "calidad": 0.0,
+                "coef_crecimiento": 0.0,
+                "coef_mantenimiento": 0.0
+            },
+            "init_mode": "auto",
+            "init_trends": {
+                "masa_critica": -1,
+                "diversidad": 0,
+                "orden": 0,
+                "entropia": 0,
+                "calidad": -1
+            },
+            "trends": null,
+            "handle_pens": [
+                {
+                    "color": "#000000",
+                    "width": 2.0
+                },
+                {
+                    "color": "#000000",
+                    "width": 2.0
+                },
+                {
+                    "color": "#000000",
+                    "width": 2.0
+                },
+                {
+                    "color": "#000000",
+                    "width": 2.0
+                },
+                {
+                    "color": "#000000",
+                    "width": 2.0
+                }
+            ]
+        }
+    ],
+    "background_image": "imagenes/mapa.jpg"
+}
