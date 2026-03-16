@@ -18,7 +18,7 @@ from core.factor_model import FactorModel
 
 from core.intersection_model import IntersectionModel
 from core.intersection_registry import IntersectionRegistry
-
+from core.intersection_service import IntersectionService
 
 
 class DrawingView(QGraphicsView):
@@ -49,6 +49,7 @@ class DrawingView(QGraphicsView):
 
         self.factor_registry = FactorRegistry() #Esta clase se encarga de almacenar los factores (solo props)
         self.intersection_registry = IntersectionRegistry() # Esta clase se encarga de almacenar intersecciones que se van encontrando (solo props)
+        self.intersection_service = IntersectionService( max_order=9, min_area=1.0, min_component_area=1.0,)
         self.shapes = []
         self.file_path = None
         
@@ -246,240 +247,48 @@ class DrawingView(QGraphicsView):
     
     def _delayed_show_intersections(self):
         """
-        Calcula y muestra intersecciones visuales EXCLUSIVAS entre figuras VISIBLES.
-        - Orden 2: solo regiones de exactamente 2 figuras
-        - Orden 3: solo regiones de exactamente 3 figuras
-        etc.
+        Recalcula intersecciones usando IntersectionService
+        y luego las representa visualmente.
         """
         # --------------------------------------------------
         # 1) LIMPIAR INTERSECCIONES PREVIAS
         # --------------------------------------------------
         for item in self._intersection_visuals:
-            self.scene.removeItem(item)
+            try:
+                if item.scene() == self.scene:
+                    self.scene.removeItem(item)
+            except Exception:
+                pass
         self._intersection_visuals.clear()
 
-        # data real (modelo)
+        # Fuente de verdad del modelo
         self.intersection_registry.clear()
 
         # --------------------------------------------------
-        # 2) FILTRAR FIGURAS VÁLIDAS
+        # 2) CALCULAR CON SERVICIO
         # --------------------------------------------------
-        valid_items = []
-        for s in self.shapes:
-            try:
-                if (
-                    s is not None
-                    and s.scene() == self.scene
-                    and isinstance(s, EditablePathItem)
-                    and s.isVisible()
-                ):
-                    valid_items.append(s)
-            except RuntimeError:
-                continue
+        results = self.intersection_service.compute_exclusive_intersections(
+            self.shapes,
+            self.factor_registry,
+            scene=self.scene,
+            iteration=getattr(self, "sim_iteration", None),
+        )
 
-        n = len(valid_items)
-        if n < 2:
+        if not results:
             return
 
         # --------------------------------------------------
-        # 3) PARÁMETROS
+        # 3) REGISTRAR MODELOS
         # --------------------------------------------------
-        MAX_ORDER = min(9, n)
-        MIN_AREA = 4.0
+        self.intersection_registry.upsert_many([r.model for r in results])
+
+        # --------------------------------------------------
+        # 4) DIBUJAR
+        # --------------------------------------------------
         MIN_BOUNDS = 1.0
 
-        # --------------------------------------------------
-        # 4) MAP ITEM -> FACTOR_ID (fuente de verdad: registry/modelo)
-        # --------------------------------------------------
-        # Recomendado: que EditablePathItem.get_id() coincida con FactorModel.factor_id.
-        # Pero por seguridad armamos un mapping desde el registry si existe get_by_item.
-
-        validated_items = []
-        item_to_factor_id = {}
-
-        for it in valid_items:
-            fid = None
-
-            try:
-                item_id = int(it.get_id())
-                fm = self.factor_registry.get(item_id)
-                if fm is not None:
-                    fid = int(fm.factor_id)
-            except Exception:
-                fid = None
-
-            if fid is None:
-                continue
-
-            item_to_factor_id[it] = fid
-            validated_items.append(it)
-
-        valid_items = validated_items
-        n = len(valid_items)
-        
-        if n < 2:
-            return
-
-        # --------------------------------------------------
-        # 5) PRECONVERSIÓN A SHAPELY
-        # --------------------------------------------------
-        geoms = []
-        factor_ids = []
-        bounds = []
-
-        for it in valid_items:
-            g = self._editable_item_to_shapely(it)
-            g_ok = g if g is not None and not g.is_empty else None
-            geoms.append(g_ok)
-            factor_ids.append(item_to_factor_id.get(it))
-            bounds.append(g_ok.bounds if g_ok else None)
-
-        def bounds_intersect(b1, b2):
-            if b1 is None or b2 is None:
-                return False
-
-            return (b1[0] <= b2[2] and b1[2] >= b2[0] and b1[1] <= b2[3] and b1[3] >= b2[1])
-
-        # --------------------------------------------------
-        # 6) CALCULAR INTERSECCIONES CRUDAS (NO VISUALES)
-        # --------------------------------------------------
-        base_geoms = {}   # frozenset(indices) -> shapely geom
-        base_meta = {}    # frozenset(indices) -> { parent_ids, order }
-
-        for k in range(2, MAX_ORDER + 1):
-            for comb in combinations(range(n), k):
-
-                # pruning por bounds
-                if not all(
-                    bounds_intersect(bounds[comb[i]], bounds[comb[j]])
-                    for i in range(len(comb))
-                    for j in range(i + 1, len(comb))
-                ):
-                    continue
-
-                inter = geoms[comb[0]]
-                if inter is None:
-                    continue
-
-                empty = False
-                for idx in comb[1:]:
-                    g = geoms[idx]
-                    if g is None:
-                        empty = True
-                        break
-
-                    inter = inter.intersection(g)
-                    if not inter.is_valid:
-                        inter = inter.buffer(0)
-
-                    if inter.is_empty:
-                        empty = True
-                        break
-
-                if empty or inter.is_empty:
-                    continue
-
-                try:
-                    if inter.area < MIN_AREA:
-                        continue
-                except Exception:
-                    pass
-
-                key = frozenset(comb)
-
-                # parent_ids reales (factor_id), no ids del item
-                parent_ids = [factor_ids[i] for i in comb]
-                if any(pid is None for pid in parent_ids):
-                    # si no pudimos mapear algún item a factor_id, descartamos
-                    continue
-
-                base_geoms[key] = inter
-                base_meta[key] = {
-                    "parent_ids": parent_ids,
-                    "order": k,
-                }
-
-        if not base_geoms:
-            return
-
-        # --------------------------------------------------
-        # 7) CONSTRUIR INTERSECCIONES EXCLUSIVAS
-        # --------------------------------------------------
-        exclusive_geoms = {}
-        by_size = {}
-
-        for kset in base_geoms:
-            by_size.setdefault(len(kset), []).append(kset)
-
-        max_k = max(by_size.keys())
-
-        for key in sorted(base_geoms.keys(), key=lambda s: len(s), reverse=True):
-            geom = base_geoms[key]
-            k = len(key)
-
-            supersets = []
-            for kk in range(k + 1, max_k + 1):
-                for sup in by_size.get(kk, []):
-                    if key.issubset(sup):
-                        gsup = base_geoms.get(sup)
-                        if gsup and not gsup.is_empty:
-                            supersets.append(gsup)
-
-            if supersets:
-                try:
-                    geom = geom.difference(unary_union(supersets))
-                    if not geom.is_valid:
-                        geom = geom.buffer(0)
-                except Exception:
-                    pass
-
-            if geom.is_empty:
-                continue
-
-            try:
-                if geom.area < MIN_AREA:
-                    continue
-            except Exception:
-                pass
-
-            exclusive_geoms[key] = geom
-
-        # --------------------------------------------------
-        # 8) DIBUJAR + REGISTRAR MODELOS (visual guarda solo intersection_id)
-        # --------------------------------------------------
-        models_to_store = []
-
-        for key, geom in exclusive_geoms.items():
-            meta = base_meta[key]
-            order = int(meta["order"])
-            parent_ids = [int(x) for x in meta["parent_ids"]]
-
-            parent_models = []
-            for fid in parent_ids:
-                try:
-                    parent_models.append(self.factor_registry.get(fid))
-                except Exception:
-                    pass
-
-            if len(parent_models) < 2:
-                continue
-
-            area_val = 0.0
-            try:
-                area_val = float(getattr(geom, "area", 0.0) or 0.0)
-            except Exception:
-                area_val = 0.0
-
-            model = IntersectionModel.build(
-                parent_models,
-                exclusive=True,
-                order=order,
-                area=area_val,
-                iteration=getattr(self, "sim_iteration", None),
-            )
-            models_to_store.append(model)
-
-            qpath = self._shapely_geom_to_qpath(geom)
+        for r in results:
+            qpath = self._shapely_geom_to_qpath(r.geom)
             if qpath.isEmpty():
                 continue
 
@@ -488,22 +297,21 @@ class DrawingView(QGraphicsView):
                 continue
 
             visual_item = QGraphicsPathItem(qpath)
-            visual_item.setBrush(self._intersection_brush_for_order(order))
+
+            # Por ahora color por orden.
+            # Más adelante esto puede depender del estado del modelo.
+            visual_item.setBrush(self._intersection_brush_for_order(r.order))
+
             visual_item.setZValue(0)
             visual_item.setAcceptedMouseButtons(Qt.NoButton)
             visual_item.setFlag(QGraphicsPathItem.ItemIsSelectable, False)
             visual_item.setFlag(QGraphicsPathItem.ItemIsFocusable, False)
 
-            # ✅ SOLO ID
-            visual_item.setData(0, model.intersection_id)
-
-            visual_item.setToolTip(f"Intersección EXACTA {order}x: {model.name}")
+            visual_item.setData(0, r.model.intersection_id)
+            visual_item.setToolTip(f"Intersección EXACTA {r.order}x: {r.model.name}")
 
             self.scene.addItem(visual_item)
             self._intersection_visuals.append(visual_item)
-
-        self.intersection_registry.upsert_many(models_to_store)
-
 
     def _clear_selection_overlay(self):
         if self._selection_overlay is not None:
