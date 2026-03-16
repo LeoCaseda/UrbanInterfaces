@@ -39,6 +39,7 @@ MATRIZ_MAP_INV = {v: k for k, v in MATRIZ_MAP.items()}
 
 class ConnectorRow(QWidget):
     """Fila que contiene solo el conector lógico (AND, OR, XOR)."""
+    connectorChanged = pyqtSignal()
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("ConnectorRow")
@@ -50,6 +51,7 @@ class ConnectorRow(QWidget):
         self.combo.addItems(["AND", "OR", "XOR"])
         self.combo.setFixedWidth(65)
         self.combo.setObjectName("ConnectorCombo")
+        self.combo.currentTextChanged.connect(lambda: self.connectorChanged.emit())
         layout.addWidget(self.combo)
 
     def get_connector(self):
@@ -61,6 +63,7 @@ class ConnectorRow(QWidget):
 
 class ConditionRow(QWidget):
     """Fila individual: [op1] [si] [factor] [op2]"""
+    op1Changed = pyqtSignal()
     def __init__(self, factor_list, parent=None):
         super().__init__(parent)
         self.setObjectName("ConditionRow")
@@ -72,6 +75,7 @@ class ConditionRow(QWidget):
         self.combo_op1 = QComboBox()
         self.combo_op1.addItems([">", "<", "="])
         self.combo_op1.setMinimumWidth(45)
+        self.combo_op1.currentTextChanged.connect(lambda: self.op1Changed.emit())
         
         self.lbl_si = QLabel("si")
         self.lbl_si.setObjectName("SiLabel")
@@ -202,15 +206,51 @@ class MatrixCellWidget(QWidget):
         # Si ya hay condiciones, insertamos primero un conector
         if self.has_conditions():
             connector = ConnectorRow()
+            connector.connectorChanged.connect(self.enforce_or_logic)
             # Insertamos antes del stretch (count-1)
             self.rows_layout.insertWidget(self.rows_layout.count() - 1, connector)
         
         # Agregamos la nueva condición
         condition = ConditionRow(self.factor_list)
+        condition.op1Changed.connect(self.enforce_or_logic)
         self.rows_layout.insertWidget(self.rows_layout.count() - 1, condition)
+        
+        self.enforce_or_logic()
         
         return condition, connector
 
+    def enforce_or_logic(self):
+        """
+        Fuerza a que las condiciones unidas por 'OR' compartan 
+        el mismo operador inicial (<, >, =) y lo bloquea.
+        """
+        widgets = []
+        for i in range(self.rows_layout.count()):
+            w = self.rows_layout.itemAt(i).widget()
+            if isinstance(w, (ConditionRow, ConnectorRow)):
+                widgets.append(w)
+                
+        current_enforced_op1 = None
+        
+        for i, w in enumerate(widgets):
+            if isinstance(w, ConditionRow):
+                if current_enforced_op1 is not None:
+                    # Copiar el signo anterior, bloquear la caja y evitar bucles
+                    w.combo_op1.blockSignals(True)
+                    w.combo_op1.setCurrentText(current_enforced_op1)
+                    w.combo_op1.setEnabled(False)
+                    w.combo_op1.blockSignals(False)
+                else:
+                    # Si no hay un OR antes, queda libre para el usuario
+                    w.combo_op1.setEnabled(True)
+                    
+                # Evaluar si el siguiente conector es un OR para propagar el signo
+                if i + 1 < len(widgets) and isinstance(widgets[i+1], ConnectorRow):
+                    if widgets[i+1].get_connector() == "OR":
+                        current_enforced_op1 = w.combo_op1.currentText()
+                    else:
+                        current_enforced_op1 = None
+                        
     def remove_last_row(self):
         """Elimina la última condición y su conector asociado (si existe)."""
         # Buscar el último widget real (ignorando el spacer del final)
@@ -232,6 +272,7 @@ class MatrixCellWidget(QWidget):
             if isinstance(w_conn, ConnectorRow):
                 w_conn.deleteLater()
                 self.rows_layout.removeItem(item_conn)
+        self.enforce_or_logic()
 
     def clear_all_rows(self):
         # Eliminar todo excepto el spacer final

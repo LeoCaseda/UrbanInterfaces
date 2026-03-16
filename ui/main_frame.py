@@ -137,11 +137,13 @@ class Main_Frame(QWidget):
         self.left_scroll = QScrollArea()
         self.left_scroll.setWidgetResizable(True)
         self.left_scroll.setFrameShape(QFrame.NoFrame)
-        self.left_scroll.setMinimumWidth(330) # 310 + 20px extra para que entre la barra de scroll
+        self.left_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.left_scroll.setMinimumWidth(340) 
 
         controls_panel = QFrame()
         controls_panel.setObjectName("SidePanel") 
         self.left_scroll.setWidget(controls_panel)
+        controls_panel.setMinimumWidth(320)
 
         lyt_controls = QVBoxLayout(controls_panel)
         lyt_controls.setSpacing(10)
@@ -315,10 +317,12 @@ class Main_Frame(QWidget):
         self.right_scroll = QScrollArea()
         self.right_scroll.setWidgetResizable(True)
         self.right_scroll.setFrameShape(QFrame.NoFrame)
-        self.right_scroll.setMinimumWidth(360) # 340 + 20px extra para la barra de scroll
+        self.right_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.right_scroll.setMinimumWidth(380) 
 
         right_panel = QFrame()
         right_panel.setObjectName("SidePanel") 
+        right_panel.setMinimumWidth(350)
         self.right_scroll.setWidget(right_panel)
 
         lyt_right = QVBoxLayout(right_panel)
@@ -351,11 +355,11 @@ class Main_Frame(QWidget):
         lyt_right.addStretch(1)
 
         grp_combo = QGroupBox("PANEL DE COMBINACION DE FACTORES\n(Seleccione más de un factor)")
-        grp_combo.setMinimumHeight(400)
+        
         grp_combo.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
         lyt_combo = QGridLayout(grp_combo)
-        lyt_combo.setHorizontalSpacing(6)
-        lyt_combo.setVerticalSpacing(6)
+        lyt_combo.setHorizontalSpacing(2)
+        lyt_combo.setVerticalSpacing(2)
         lyt_combo.setContentsMargins(8, 20, 8, 8)  # Margen superior para el título del GroupBox
         self.combo_buttons = []
         cols = 5
@@ -370,7 +374,6 @@ class Main_Frame(QWidget):
         lyt_right.addWidget(grp_combo)
 
         grp_filter = QGroupBox("PANEL DE FILTRO DE DATOS")
-        grp_filter.setMinimumHeight(200)
         grp_filter.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
         lyt_filter = QVBoxLayout(grp_filter)
         lbl_int = QLabel("SEGÚN NIVEL INTELIGENCIA\n(Seleccione el nivel deseado)")
@@ -378,8 +381,8 @@ class Main_Frame(QWidget):
         lyt_filter.addWidget(lbl_int)
 
         grid_int = QGridLayout()
-        grid_int.setHorizontalSpacing(6)
-        grid_int.setVerticalSpacing(6)
+        grid_int.setHorizontalSpacing(2)
+        grid_int.setVerticalSpacing(2)
         self.filter_buttons = []
         for i in range(7):
             b = QPushButton(str(i + 1))
@@ -423,7 +426,7 @@ class Main_Frame(QWidget):
         splitter.setCollapsible(2, False) 
 
         # Tamaños iniciales de los 3 bloques
-        splitter.setSizes([330, 800, 360])
+        splitter.setSizes([340, 800, 380])
         splitter.setStretchFactor(0, 0)
         splitter.setStretchFactor(1, 1)
         splitter.setStretchFactor(2, 0)
