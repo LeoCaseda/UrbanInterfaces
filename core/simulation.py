@@ -320,13 +320,222 @@ class SimulationEngine:
             model.compute_intelligence()
         except Exception:
             pass
+    
+    # ================================================================
+    # 7) Helpers para intersecciones
+    # ================================================================
+    def _zero_props_dict(self):
+        return {k: 0.0 for k in PROP_KEYS}
+
+    def _sum_props_dicts(self, a: dict, b: dict) -> dict:
+        out = self._zero_props_dict()
+        for k in PROP_KEYS:
+            out[k] = float(a.get(k, 0.0)) + float(b.get(k, 0.0))
+        return out
+
+    def _build_intersection_name(self, parent_models):
+        names = [(m.nombre or f"Factor {m.factor_id}") for m in parent_models]
+        return " ∩ ".join(names)
 
     # ================================================================
-    # 7) Tick interno (todos los factores)
+    # 8) Aplicar una celda direccional source -> target sobre acumulador
+    # ================================================================
+    def _apply_directional_cell(self, source_model, target_model, row_idx_1b, col_idx_1b, cell_dict, out_delta):
+        """
+        Evalúa una celda de la matriz source|target y, si dispara,
+        ACUMULA el impacto en out_delta[prop_col].
+
+        source_model: factor que dispara la regla (usa sus trends y su props como moderador)
+        target_model: factor "destino" conceptual de la relación
+                      (no se modifica directamente acá, pero se deja por claridad semántica)
+        row_idx_1b / col_idx_1b: 1..5
+        cell_dict: {'type':'rules_v2', 'data':[...], 'int':1.0, 'prob':1.0}
+        out_delta: dict acumulador de impactos sobre la intersección
+        """
+        if not isinstance(cell_dict, dict):
+            return
+        if cell_dict.get("type") != "rules_v2":
+            return
+
+        trend = getattr(source_model, "trends", None)
+        if not isinstance(trend, list) or len(trend) != 5:
+            trend = [0, 0, 0, 0, 0]
+
+        data = cell_dict.get("data", [])
+        ok, eff = self.eval_rules_v2_data(data, trend)
+        if not ok or eff is None:
+            return
+
+        prob = float(cell_dict.get("prob", 1.0) or 1.0)
+        numero = random.random()
+        if prob < 1.0 and numero > prob:
+            return
+
+        intensity = float(cell_dict.get("int", 1.0) or 1.0)
+
+        r0 = int(row_idx_1b) - 1
+        c0 = int(col_idx_1b) - 1
+        if not (0 <= r0 < 5 and 0 <= c0 < 5):
+            return
+
+        prop_row = PROP_KEYS[r0]   # moderador tomado del source
+        prop_col = PROP_KEYS[c0]   # propiedad afectada en la interacción
+
+        source_props = getattr(source_model, "props", None) or {}
+        moderador = float(source_props.get(prop_row, 0.0))
+
+        # Misma lógica que venías usando internamente:
+        # fuerza = base_step * (moderador/7) * intensity
+        fuerza = self.base_step * (moderador / 7.0) * intensity
+        delta = float(eff) * fuerza
+
+        out_delta[prop_col] = float(out_delta.get(prop_col, 0.0)) + delta
+
+    # ================================================================
+    # 9) Impacto dirigido entre dos factores: source -> target
+    # ================================================================
+    def calcular_impacto_entre_factores(self, source_model, target_model):
+        """
+        Calcula el impacto dirigido source -> target.
+
+        - Busca reglas con clave: "{source.componente}|{target.componente}"
+        - Evalúa usando source_model.trends
+        - Usa source_model.props como moderador
+        - NO modifica ni source ni target
+        - Devuelve un dict con deltas por propiedad
+        """
+        self._ensure_state(source_model)
+        self._ensure_state(target_model)
+
+        out_delta = self._zero_props_dict()
+
+        source_comp = (getattr(source_model, "componente", None) or "").strip()
+        target_comp = (getattr(target_model, "componente", None) or "").strip()
+        if not source_comp or not target_comp:
+            return out_delta
+
+        key = f"{source_comp}|{target_comp}"
+        matrix = self.rules_db.get(key)
+
+        # Si no hay matriz, la relación es nula
+        if not isinstance(matrix, dict):
+            return out_delta
+
+        for row_str, cols in matrix.items():
+            if not isinstance(cols, dict):
+                continue
+
+            for col_str, cell in cols.items():
+                try:
+                    self._apply_directional_cell(
+                        source_model=source_model,
+                        target_model=target_model,
+                        row_idx_1b=int(row_str),
+                        col_idx_1b=int(col_str),
+                        cell_dict=cell,
+                        out_delta=out_delta
+                    )
+                except Exception:
+                    continue
+
+        return out_delta
+
+    # ================================================================
+    # 10) Procesar UNA intersección de 2..n factores
+    # ================================================================
+    def procesar_interseccion(self, inter_model):
+        """
+        Procesa una IntersectionModel considerando TODOS los pares dirigidos
+        entre sus factores padres:
+
+            fi -> fj   para todo i != j
+
+        Reglas:
+        - cada relación usa una matriz binaria source|target
+        - si la matriz no existe, impacto nulo
+        - se suman todos los impactos
+        - el resultado se guarda en inter_model.props
+        """
+        if inter_model is None or getattr(inter_model, "key", None) is None:
+            return
+
+        parent_ids = list(getattr(inter_model.key, "parent_ids", ()) or ())
+        if len(parent_ids) < 2:
+            inter_model.props = self._zero_props_dict()
+            inter_model.parents_props = []
+            inter_model.parent_names = []
+            inter_model.coef_valoracion = 0.0
+            inter_model.iteration = self.iteracion
+            return
+
+        parent_models = []
+        for fid in parent_ids:
+            fm = self.factors.get(fid)
+            if fm is not None and getattr(fm, "alive", True):
+                self._ensure_state(fm)
+                parent_models.append(fm)
+
+        # Si quedan menos de 2 factores válidos/vivos, la intersección no aporta
+        if len(parent_models) < 2:
+            inter_model.props = self._zero_props_dict()
+            inter_model.parents_props = [dict(getattr(m, "props", {}) or {}) for m in parent_models]
+            inter_model.parent_names = [(m.nombre or f"Factor {m.factor_id}") for m in parent_models]
+            inter_model.coef_valoracion = (
+                sum(float(m.coef_valoracion) for m in parent_models) / len(parent_models)
+                if parent_models else 0.0
+            )
+            inter_model.iteration = self.iteracion
+            return
+
+        total_impact = self._zero_props_dict()
+
+        # Todas las relaciones dirigidas fi -> fj con i != j
+        n = len(parent_models)
+        for i in range(n):
+            source = parent_models[i]
+            for j in range(n):
+                if i == j:
+                    continue
+
+                target = parent_models[j]
+                delta_dir = self.calcular_impacto_entre_factores(source, target)
+                total_impact = self._sum_props_dicts(total_impact, delta_dir)
+
+        # Guardar resultado en la intersección
+        inter_model.props = total_impact
+        inter_model.parents_props = [dict((m.props or {})) for m in parent_models]
+        inter_model.parent_names = [(m.nombre or f"Factor {m.factor_id}") for m in parent_models]
+        inter_model.name = self._build_intersection_name(parent_models)
+        inter_model.order = len(parent_models)
+        inter_model.coef_valoracion = sum(float(m.coef_valoracion) for m in parent_models) / len(parent_models)
+        inter_model.iteration = self.iteracion
+
+    # ================================================================
+    # 11) Procesar TODAS las intersecciones registradas
+    # ================================================================
+    def procesar_intersecciones(self):
+        """
+        Recorre todas las IntersectionModel del registry y actualiza sus props
+        según la suma de todas las interacciones binarias dirigidas entre los
+        factores involucrados.
+        """
+        for inter in self.intersections.all():
+            try:
+                self.procesar_interseccion(inter)
+            except Exception:
+                continue
+    
+    
+    # ================================================================
+    # 12) Tick interno (todos los factores)
     # ================================================================
     def run_step_internal_only(self):
+        # 1) dinámica interna de factores
         for m in self.factors.alive_models():
             self.procesar_factor_interno(m)
+
+        # 2) dinámica de intersecciones
+        self.procesar_intersecciones()
+
         self.iteracion += 1
-        print(f"Iteración {self.iteracion} completada.")
         return True

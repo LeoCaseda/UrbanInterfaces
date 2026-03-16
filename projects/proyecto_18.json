@@ -1,0 +1,202 @@
+{
+    "version": "1.2",
+    "canvas_width": 758.2616033755274,
+    "canvas_height": 646.3248945147681,
+    "items": [
+        {
+            "type": "EditablePathItem",
+            "id": 1,
+            "shape_type": "Polyline",
+            "closed": true,
+            "points": [
+                [
+                    44.37130801687764,
+                    143.19831223628694
+                ],
+                [
+                    438.6708860759494,
+                    -93.78481012658229
+                ],
+                [
+                    538.5063291139242,
+                    258.16033755274265
+                ],
+                [
+                    534.4725738396625,
+                    395.30801687763716
+                ],
+                [
+                    229.92405063291142,
+                    428.5864978902954
+                ],
+                [
+                    67.56540084388186,
+                    418.5021097046414
+                ],
+                [
+                    37.312236286919834,
+                    254.12658227848104
+                ]
+            ],
+            "pen_color": "#000000",
+            "pen_width": 2.0,
+            "z_value": 0.0,
+            "properties": {
+                "tipo_factor": "Sociales",
+                "componente": "18 - POBLACION/DENSIDAD",
+                "nombre_factor": "factor 1",
+                "tipo_rol": "Gestor",
+                "tipo_permeabilidad": "Cerrado",
+                "valoracion_social": "Media",
+                "diversidad": 2.0,
+                "masa_critica": 4.0,
+                "orden": 3.0,
+                "entropia": 1.0,
+                "calidad": 3.0,
+                "coef_crecimiento": 1.01,
+                "coef_mantenimiento": 1.01
+            },
+            "init_mode": "auto",
+            "init_trends": {
+                "masa_critica": 1,
+                "diversidad": 0,
+                "orden": 0,
+                "entropia": 0,
+                "calidad": 1
+            },
+            "trends": null,
+            "handle_pens": [
+                {
+                    "color": "#000000",
+                    "width": 2.0
+                },
+                {
+                    "color": "#000000",
+                    "width": 2.0
+                },
+                {
+                    "color": "#000000",
+                    "width": 2.0
+                },
+                {
+                    "color": "#000000",
+                    "width": 2.0
+                },
+                {
+                    "color": "#000000",
+                    "width": 2.0
+                },
+                {
+                    "color": "#000000",
+                    "width": 2.0
+                },
+                {
+                    "color": "#000000",
+                    "width": 2.0
+                }
+            ]
+        },
+        {
+            "type": "EditablePathItem",
+            "id": 2,
+            "shape_type": "Polyline",
+            "closed": true,
+            "points": [
+                [
+                    618.1729957805908,
+                    -68.57383966244727
+                ],
+                [
+                    271.27004219409287,
+                    122.02109704641352
+                ],
+                [
+                    267.23628691983123,
+                    321.6919831223629
+                ],
+                [
+                    272.27848101265823,
+                    480.01687763713085
+                ],
+                [
+                    454.80590717299583,
+                    542.5400843881857
+                ],
+                [
+                    669.6033755274262,
+                    537.4978902953587
+                ],
+                [
+                    785.5738396624473,
+                    371.10548523206756
+                ],
+                [
+                    756.3291139240507,
+                    215.8059071729958
+                ]
+            ],
+            "pen_color": "#000000",
+            "pen_width": 2.0,
+            "z_value": 0.0,
+            "properties": {
+                "tipo_factor": "Fisicos",
+                "componente": "17 - ARTE URBANO",
+                "nombre_factor": "factor 2",
+                "tipo_rol": "Gestor",
+                "tipo_permeabilidad": "Cerrado",
+                "valoracion_social": "Media",
+                "diversidad": 5.0,
+                "masa_critica": 4.0,
+                "orden": 2.0,
+                "entropia": 1.0,
+                "calidad": 2.0,
+                "coef_crecimiento": 1.0,
+                "coef_mantenimiento": 1.0
+            },
+            "init_mode": "auto",
+            "init_trends": {
+                "masa_critica": 0,
+                "diversidad": 0,
+                "orden": 0,
+                "entropia": 0,
+                "calidad": 0
+            },
+            "trends": null,
+            "handle_pens": [
+                {
+                    "color": "#000000",
+                    "width": 2.0
+                },
+                {
+                    "color": "#000000",
+                    "width": 2.0
+                },
+                {
+                    "color": "#000000",
+                    "width": 2.0
+                },
+                {
+                    "color": "#000000",
+                    "width": 2.0
+                },
+                {
+                    "color": "#000000",
+                    "width": 2.0
+                },
+                {
+                    "color": "#000000",
+                    "width": 2.0
+                },
+                {
+                    "color": "#000000",
+                    "width": 2.0
+                },
+                {
+                    "color": "#000000",
+                    "width": 2.0
+                }
+            ]
+        }
+    ],
+    "background_image": "imagenes/mapa.jpg"
+}
