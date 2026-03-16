@@ -221,7 +221,7 @@ class MatrixCellWidget(QWidget):
 
     def enforce_or_logic(self):
         """
-        Fuerza a que las condiciones unidas por 'OR' compartan 
+        Fuerza a que las condiciones unidas por 'AND' compartan 
         el mismo operador inicial (<, >, =) y lo bloquea.
         """
         widgets = []
@@ -244,9 +244,9 @@ class MatrixCellWidget(QWidget):
                     # Si no hay un OR antes, queda libre para el usuario
                     w.combo_op1.setEnabled(True)
                     
-                # Evaluar si el siguiente conector es un OR para propagar el signo
+                # Evaluar si el siguiente conector es un AND para propagar el signo
                 if i + 1 < len(widgets) and isinstance(widgets[i+1], ConnectorRow):
-                    if widgets[i+1].get_connector() == "OR":
+                    if widgets[i+1].get_connector() == "AND":
                         current_enforced_op1 = w.combo_op1.currentText()
                     else:
                         current_enforced_op1 = None
