@@ -19,7 +19,7 @@ class SimulationEngine:
 
         # parámetros
         self.threshold = 0.1
-        self.base_step = 0.1      # fuerza base (como venías usando)
+        self.base_step = 0.01      # fuerza base (como venías usando)
         self.iteracion = 0
 
     # ================================================================
@@ -43,24 +43,43 @@ class SimulationEngine:
         """
         Aplica:
         - coef_crecimiento a masa_critica (idx 0)
-        - coef_mantenimiento a calidad      (idx 2)
+        - coef_mantenimiento a calidad    (idx 2)
 
-        Fórmula (simple): v = v * coef
+        Con probabilidad 50/50:
+        - el coeficiente aumenta el valor
+        - el coeficiente lo reduce
         """
         self._ensure_state(model)
 
         cg = float(getattr(model, "coef_crecimiento", 1.0) or 1.0)
         cm = float(getattr(model, "coef_mantenimiento", 1.0) or 1.0)
 
+        # --------------------------------------------------
         # masa_critica
+        # --------------------------------------------------
         k_mc = PROP_KEYS[0]
         v_mc = float(model.props.get(k_mc, 0.0))
-        model.props[k_mc] = max(0.0, min(7.0, v_mc * cg))  # Limita a 7 el valor de la masa critica
 
+        if random.random() < 0.5:
+            nuevo_mc = v_mc * cg        # crecimiento
+        else:
+            nuevo_mc = v_mc / cg if cg != 0 else v_mc   # decrecimiento
+
+        model.props[k_mc] = max(0.0, min(7.0, nuevo_mc))
+
+
+        # --------------------------------------------------
         # calidad
+        # --------------------------------------------------
         k_ca = PROP_KEYS[2]
         v_ca = float(model.props.get(k_ca, 0.0))
-        model.props[k_ca] = max(0.0, min(7.0, v_ca * cm))  # Limita a 7 el valor de la calidad
+
+        if random.random() < 0.5:
+            nuevo_ca = v_ca * cm        # mejora
+        else:
+            nuevo_ca = v_ca / cm if cm != 0 else v_ca   # deterioro
+
+        model.props[k_ca] = max(0.0, min(7.0, nuevo_ca))
 
     # ================================================================
     # 2) Tendencias + commit
@@ -262,7 +281,8 @@ class SimulationEngine:
         delta = float(eff) * fuerza
 
         new_val = float(props.get(prop_col, 0.0)) + delta
-        props[prop_col] = max(0.0, min(7.0, new_val))
+        props[prop_col] = new_val
+        #props[prop_col] = max(0.0, min(7.0, new_val))
         model.props = props
 
     # ================================================================
@@ -384,7 +404,8 @@ class SimulationEngine:
 
         # Misma lógica que venías usando internamente:
         # fuerza = base_step * (moderador/7) * intensity
-        fuerza = self.base_step * (moderador / 7.0) * intensity
+        #fuerza = self.base_step * (moderador / 7.0) * intensity
+        fuerza = (moderador / 7.0) * intensity
         delta = float(eff) * fuerza
 
         out_delta[prop_col] = float(out_delta.get(prop_col, 0.0)) + delta
