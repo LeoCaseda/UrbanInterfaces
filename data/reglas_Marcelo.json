@@ -1159,6 +1159,311 @@
                     "prob": 1.0
                 }
             }
+        },
+        "2 - PARCELARIO|2 - PARCELARIO": {
+            "1": {
+                "1": 1.0,
+                "2": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                },
+                "3": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                },
+                "4": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                },
+                "5": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                }
+            },
+            "2": {
+                "1": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                },
+                "2": {
+                    "type": "autoreforzante"
+                },
+                "3": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                },
+                "4": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                },
+                "5": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                }
+            },
+            "3": {
+                "1": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                },
+                "2": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                },
+                "3": 1.0,
+                "4": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                },
+                "5": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                }
+            },
+            "4": {
+                "1": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                },
+                "2": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                },
+                "3": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                },
+                "4": {
+                    "type": "autoreforzante"
+                },
+                "5": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                }
+            },
+            "5": {
+                "1": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                },
+                "2": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                },
+                "3": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                },
+                "4": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                },
+                "5": {
+                    "type": "autoreforzante"
+                }
+            }
+        },
+        "18 - POBLACION/DENSIDAD|2 - PARCELARIO": {
+            "1": {
+                "1": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                },
+                "2": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                },
+                "3": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                },
+                "4": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                },
+                "5": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                }
+            },
+            "2": {
+                "1": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                },
+                "2": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                },
+                "3": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                },
+                "4": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                },
+                "5": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                }
+            },
+            "3": {
+                "1": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                },
+                "2": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                },
+                "3": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                },
+                "4": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                },
+                "5": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                }
+            },
+            "4": {
+                "1": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                },
+                "2": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                },
+                "3": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                },
+                "4": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                },
+                "5": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                }
+            },
+            "5": {
+                "1": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                },
+                "2": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                },
+                "3": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                },
+                "4": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                },
+                "5": {
+                    "type": "rules_v2",
+                    "data": [],
+                    "int": 1.0,
+                    "prob": 1.0
+                }
+            }
         }
     },
     "metadata_categorias": {

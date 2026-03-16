@@ -454,8 +454,8 @@ class DrawingView(QGraphicsView):
 
         # Escalar sin deformar, adaptándose lo mejor posible al espacio disponible
         scaled_pixmap = pixmap.scaled(
-            available_width * 2,
-            available_height * 2,
+            available_width,
+            available_height,
             Qt.KeepAspectRatio,
             Qt.SmoothTransformation
         )

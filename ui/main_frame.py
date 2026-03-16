@@ -104,11 +104,7 @@ class Main_Frame(QWidget):
 
         self.rules = rules or {"threshold": 4.0}
         self.reglas_calculo = self.generar_reglas_para_calculo()
-        
-        print(self.reglas_calculo)
-
-        print(f"DEBUG: Reglas para cálculo (muestra): {list(self.reglas_calculo.items())}")  
-        
+  
         # --- Extraer factores y categorías de las reglas ---
         self.allowed_factors_strings = self.rules.get("factores", [])
         meta_raw = self.rules.get("metadata_categorias", {})
@@ -618,10 +614,7 @@ class Main_Frame(QWidget):
         
         tipo_str = get_str("tipo_factor").strip()
         comp_str = get_str("componente").strip()
-        
-        print(f"DEBUG: Tipo='{tipo_str}', Componente='{comp_str}'")  # Debug
-       
-        
+          
         if not tipo_str and comp_str:
             try:
                 fid = int(comp_str.split('-')[0].strip())
@@ -827,55 +820,6 @@ class Main_Frame(QWidget):
         print("--- COMPILACIÓN FINALIZADA ---\n")
         return compiled_db
 
-    def debug_load_and_print_rules(self):
-        """
-        Función de prueba: Abre un archivo de reglas, lo compila en memoria 
-        y muestra el resultado en la consola para verificar.
-        """
-        path, _ = QFileDialog.getOpenFileName(self, "Cargar Reglas para Test", "", "Archivos JSON (*.json)")
-        if not path: return
-
-        try:
-            with open(path, 'r', encoding='utf-8') as f:
-                raw_data = json.load(f)
-            
-            # 1. Compilar en memoria
-            compiled = self._compile_rules_for_simulation(raw_data)
-            
-            # 2. Imprimir bonito en consola
-            print(f"ARCHIVO CARGADO: {os.path.basename(path)}")
-            print("="*60)
-            
-            for key, data in compiled.items():
-                print(f"\nINTERACCIÓN: {key}")
-                
-                if data["type"] == "coefficients":
-                    print(f"  > Tipo: Coeficientes")
-                    print(f"  > Crecimiento: {data['growth']}")
-                    print(f"  > Mantenimiento: {data['maintenance']}")
-                    
-                elif data["type"] == "interaction":
-                    print(f"  > Tipo: Reglas de Interacción ({len(data['rules'])} reglas encontradas)")
-                    print("  > Formato: (Fila, Columna, Disparador, Req, Efecto)")
-                    print("  ----------------------------------------------------")
-                    for rule in data["rules"]:
-                        # Traducimos índices a texto para que sea más fácil de leer en consola
-                        nombres = ["MC", "OR", "CA", "EN", "DI"]
-                        r, c, d, req, eff = rule
-                        
-                        txt_row = nombres[r]
-                        txt_col = nombres[c]
-                        txt_driver = nombres[d]
-                        
-                        # Mostramos la tupla cruda Y la explicación
-                        print(f"    {rule}  ->  En celda [{txt_row}, {txt_col}]: Si {txt_driver} tendencia {req}, entonces {txt_col} tendencia {eff}")
-
-            print("\n" + "="*60)
-            QMessageBox.information(self, "Test", "Revisa la consola para ver las reglas compiladas.")
-
-        except Exception as e:
-            print(f"Error en test: {e}")
-
     def _try_autoload_rules(self):
         """Intenta cargar el último archivo de reglas usado (convirtiendo ruta relativa a absoluta)."""
         settings = QSettings("ProyectoSimulacion", "AppConfig")
@@ -886,7 +830,6 @@ class Main_Frame(QWidget):
             abs_path = os.path.abspath(rel_path)
             
             if os.path.exists(abs_path):
-                print(f"Autocargando reglas desde: {abs_path}")
                 self._load_rules_from_path(abs_path)
             else:
                 print(f"El archivo guardado no existe en: {abs_path}")
@@ -937,7 +880,6 @@ class Main_Frame(QWidget):
             self.btn_load_proj.style().unpolish(self.btn_load_proj)
             self.btn_load_proj.style().polish(self.btn_load_proj)
             
-            print(f"Reglas cargadas correctamente desde: {path}")
 
         except Exception as e:
             print(f"Error cargando reglas: {e}")
@@ -1020,13 +962,6 @@ class Main_Frame(QWidget):
         try:
             with open(path, 'w', encoding='utf-8') as f:
                 json.dump(reglas_filtradas, f, indent=4, ensure_ascii=False)
-            
-            print("\n" + "="*50)
-            print(" REGLAS FILTRADAS CON ÉXITO ")
-            print("="*50)
-            print(f"Archivo guardado en: {path}")
-            print(json.dumps(reglas_filtradas, indent=4, ensure_ascii=False))
-            print("="*50 + "\n")
             
         except Exception as e:
             print(f"Error guardando reglas_para_calculo: {e}")

@@ -1176,7 +1176,6 @@ class RulesFrameWindow(QMainWindow):
             
             settings = QSettings("ProyectoSimulacion", "AppConfig")
             settings.setValue("last_rules_path", rel_path)
-            print(f"Ruta guardada (relativa): {rel_path}")
         except Exception as e:
             print(f"No se pudo convertir a ruta relativa: {e}")
 

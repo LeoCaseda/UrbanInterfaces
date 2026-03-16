@@ -160,7 +160,6 @@ class Login_Frame(QWidget):
                 if os.path.exists(last_path):
                     with open(last_path, 'r', encoding='utf-8') as f:
                         self.rules = json.load(f)
-                    print(f"Reglas actualizadas cargadas desde: {last_path}")
         except Exception as e:
             print(f"No se pudieron recargar las reglas recientes: {e}")
             # Si falla, usa las self.rules que ya tenía en memoria (defaults)
@@ -198,7 +197,6 @@ class Login_Frame(QWidget):
                 if os.path.exists(last_path):
                     with open(last_path, 'r', encoding='utf-8') as f:
                         self.rules = json.load(f)
-                    print(f"Reglas actualizadas cargadas para Simulación desde: {last_path}")
         except Exception as e:
             print(f"No se pudieron recargar las reglas recientes: {e}")
         # --------------------------------------------------------------------------
