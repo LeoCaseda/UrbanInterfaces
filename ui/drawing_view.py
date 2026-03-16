@@ -440,28 +440,7 @@ class DrawingView(QGraphicsView):
         for it in self.scene.items():
             if hasattr(it, "zValue") and it.zValue() == -1:
                 self.scene.removeItem(it)
-<<<<<<< HEAD
-
-        # Tamaño disponible del lienzo visible
-        viewport_size = self.viewport().size()
-        available_width = viewport_size.width()
-        available_height = viewport_size.height()
-
-        if available_width <= 0 or available_height <= 0:
-            return
-
-        # Escalar sin deformar, adaptándose lo mejor posible al espacio disponible
-        scaled_pixmap = pixmap.scaled(
-            available_width,
-            available_height,
-            Qt.KeepAspectRatio,
-            Qt.SmoothTransformation
-        )
-
-        item = QGraphicsPixmapItem(scaled_pixmap)
-=======
         item = QGraphicsPixmapItem(pixmap)
->>>>>>> 3814668168a9d386975f117c1de818968aec3b23
         item.setZValue(-1)
         self.scene.addItem(item)
         self.file_path = path
