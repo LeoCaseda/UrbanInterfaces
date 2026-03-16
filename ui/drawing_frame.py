@@ -638,6 +638,18 @@ class Drawing_Frame(QMainWindow):
             self._show_styled_message_box("Error", f"No se pudo abrir:\n{e}", QMessageBox.Critical)
 
 
+    def _show_styled_message_box(self, title, text, icon=QMessageBox.Information):
+        """
+        Muestra un cartel de aviso/error usando el estilo global (styles.py)
+        """
+        msg = QMessageBox(self)
+        msg.setIcon(icon)
+        msg.setWindowTitle(title)
+        msg.setText(text)
+        # El estilo y los colores los toma automáticamente de tu styles.py
+        msg.addButton(QMessageBox.Ok)
+        msg.exec_()
+
     def _show_styled_question(self, title, text):
         """
         Muestra un diálogo de pregunta (Yes/No) con estilo oscuro.
@@ -653,6 +665,9 @@ class Drawing_Frame(QMainWindow):
 
         # 3. Botones
         yes_btn = msg.addButton(QMessageBox.Yes)
+        # --- AQUÍ TAMBIÉN LE AGREGAMOS EL COLOR ROJO ---
+        yes_btn.setObjectName("Danger") 
+        
         no_btn = msg.addButton(QMessageBox.No)
               
         msg.setDefaultButton(no_btn)

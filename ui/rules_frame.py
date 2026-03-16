@@ -1263,17 +1263,13 @@ class RulesFrameWindow(QMainWindow):
             reply.setText("Hay cambios no guardados en las reglas.\n¿Desea guardarlos antes de salir?")
             reply.setIcon(QMessageBox.Question)
             
-            # Estilos
-            reply.setStyle(QStyleFactory.create("Fusion"))
-            reply.setStyleSheet(self._get_messagebox_qss())
-            
             btn_save = reply.addButton("Guardar", QMessageBox.AcceptRole)
             btn_discard = reply.addButton("No guardar", QMessageBox.DestructiveRole)
             btn_cancel = reply.addButton("Cancelar", QMessageBox.RejectRole)
             
-            btn_save.setStyleSheet(self._get_messagebox_button_qss(danger=False))
-            btn_discard.setStyleSheet(self._get_messagebox_button_qss(danger=True))
-            btn_cancel.setStyleSheet(self._get_messagebox_button_qss(danger=False))
+            # Le asignamos los nombres de tu styles.py para que tomen los colores automáticamente
+            btn_discard.setObjectName("Danger") 
+            btn_cancel.setObjectName("CancelButton")
             
             reply.exec_()
             
@@ -1384,17 +1380,25 @@ class RulesFrameWindow(QMainWindow):
                         
     # --- DIÁLOGOS Y ESTILOS ---
     def _show_styled_info(self, title, text, icon=QMessageBox.Information):
-        msg = QMessageBox(self); msg.setIcon(icon); msg.setWindowTitle(title); msg.setText(text)
-        msg.setStyle(QStyleFactory.create("Fusion")); 
-        msg.addButton(QMessageBox.Ok).setStyleSheet(self._get_messagebox_button_qss())
+        msg = QMessageBox(self)
+        msg.setIcon(icon)
+        msg.setWindowTitle(title)
+        msg.setText(text)
+        msg.addButton(QMessageBox.Ok)
         msg.exec_()
 
     def _show_styled_question(self, title, text):
-        msg = QMessageBox(self); msg.setIcon(QMessageBox.Question); msg.setWindowTitle(title); msg.setText(text)
-        msg.setStyle(QStyleFactory.create("Fusion"));
-        yes = msg.addButton(QMessageBox.Yes); yes.setStyleSheet(self._get_messagebox_button_qss(danger=True))
-        msg.addButton(QMessageBox.No).setStyleSheet(self._get_messagebox_button_qss())
-        msg.setDefaultButton(msg.buttons()[1]); msg.exec_()
+        msg = QMessageBox(self)
+        msg.setIcon(QMessageBox.Question)
+        msg.setWindowTitle(title)
+        msg.setText(text)
+        
+        yes = msg.addButton(QMessageBox.Yes)
+        yes.setObjectName("Danger") # Lo seteamos rojo por ser una acción crítica (ej. Eliminar)
+        no = msg.addButton(QMessageBox.No)
+        
+        msg.setDefaultButton(no)
+        msg.exec_()
         return QMessageBox.Yes if msg.clickedButton() == yes else QMessageBox.No
 
     def _show_styled_input(self, title, label):
