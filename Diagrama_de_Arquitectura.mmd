@@ -1,0 +1,46 @@
+---
+config:
+  layout: elk
+---
+flowchart TB
+ subgraph UI["UI / Ventanas"]
+        LOGIN["login_frame.py"]
+        DRAWF["drawing_frame.py"]
+        MAINF["main_frame.py"]
+        FACTORDLG["load_frame.py\nFactorDialog"]
+        RULES["rules_frame.py"]
+  end
+ subgraph CANVAS["Canvas / Edición gráfica"]
+        DRAWV["drawing_view.py"]
+        EDITITEM["editable_path_item_2.py"]
+        COMMANDS["commands.py"]
+  end
+ subgraph DOMAIN["Dominio"]
+        FACTOR["factor_model.py"]
+        INTERSECTION["intersection_model.py"]
+  end
+ subgraph REPOS["Repositorios"]
+        FREG["factor_registry.py"]
+        IREG["intersection_registry.py"]
+  end
+ subgraph ENGINE["Motor"]
+        SIM["simulation.py\nSimulationEngine"]
+  end
+ subgraph DATA["Datos / Persistencia"]
+        DM["data_manager.py"]
+        RULESJSON["JSON de reglas"]
+        PROJJSON["JSON de proyecto"]
+  end
+    LOGIN --> DRAWF & MAINF & RULES
+    RULES --> RULESJSON
+    RULESJSON --> DRAWF & MAINF
+    DRAWF --> DRAWV
+    MAINF --> DRAWV & SIM
+    FACTORDLG --> DRAWV
+    DRAWV --> EDITITEM & FREG & IREG & PROJJSON
+    COMMANDS --> DRAWV
+    FREG --> FACTOR
+    IREG --> INTERSECTION
+    SIM --> FREG & IREG & FACTOR & INTERSECTION
+    DM --> FACTORDLG & RULES
+    PROJJSON --> DRAWV
