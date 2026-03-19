@@ -40,44 +40,46 @@ class SimulationEngine:
     # 1) Coeficientes
     # ================================================================
     def aplicar_coeficientes(self, model):
-        """
-        Aplica:
-        - coef_crecimiento a masa_critica (idx 0)
-        - coef_mantenimiento a calidad    (idx 2)
-
-        Con probabilidad 50/50:
-        - el coeficiente aumenta el valor
-        - el coeficiente lo reduce
-        """
         self._ensure_state(model)
 
         cg = float(getattr(model, "coef_crecimiento", 1.0) or 1.0)
         cm = float(getattr(model, "coef_mantenimiento", 1.0) or 1.0)
 
-        # --------------------------------------------------
-        # masa_critica
-        # --------------------------------------------------
+        fuerza_base = 0.25
+
+        # ================================
+        # masa crítica
+        # ================================
         k_mc = PROP_KEYS[0]
         v_mc = float(model.props.get(k_mc, 0.0))
 
-        if random.random() < 0.5:
-            nuevo_mc = v_mc * cg        # crecimiento
+        p_crecer_mc = cg / (cg + 1.0)
+
+        if random.random() < p_crecer_mc:
+            signo = +1
         else:
-            nuevo_mc = v_mc / cg if cg != 0 else v_mc   # decrecimiento
+            signo = -1
+
+        delta_mc = signo * fuerza_base * abs(cg - 1.0)
+        nuevo_mc = v_mc + delta_mc
 
         model.props[k_mc] = max(0.0, min(7.0, nuevo_mc))
 
-
-        # --------------------------------------------------
+        # ================================
         # calidad
-        # --------------------------------------------------
+        # ================================
         k_ca = PROP_KEYS[2]
         v_ca = float(model.props.get(k_ca, 0.0))
 
-        if random.random() < 0.5:
-            nuevo_ca = v_ca * cm        # mejora
+        p_crecer_ca = cm / (cm + 1.0)
+
+        if random.random() < p_crecer_ca:
+            signo = +1
         else:
-            nuevo_ca = v_ca / cm if cm != 0 else v_ca   # deterioro
+            signo = -1
+
+        delta_ca = signo * fuerza_base * abs(cm - 1.0)
+        nuevo_ca = v_ca + delta_ca
 
         model.props[k_ca] = max(0.0, min(7.0, nuevo_ca))
 
