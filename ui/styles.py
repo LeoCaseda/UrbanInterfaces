@@ -50,7 +50,7 @@ QLineEdit, QComboBox, QDoubleSpinBox, QSpinBox {
     padding: 6px 8px; 
     font-size: 13px; 
 }
-QLineEdit#ReadOnlyID { background: #1e293b; color: #94a3b8; font-weight: bold; border: 1px solid #334155; }
+QLineEdit#ReadOnly { background: #1e293b; color: #94a3b8; font-weight: bold; border: 1px solid #334155; }
 QComboBox::drop-down { border: 0px; padding-right: 10px; }
 QComboBox QAbstractItemView { background: #1e293b; color: #e5e7eb; border: 1px solid #334155; selection-background-color: #2563eb; selection-color: white; padding: 4px; outline: 0px; }
 QComboBox QAbstractItemView::item:disabled { color: #93a3b8; background: #0b1220; }
