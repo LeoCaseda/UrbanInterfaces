@@ -223,23 +223,23 @@ class Main_Frame(QWidget):
         row = 0
         self.ed_id = add_row(row, "ID:", "none")
         self.ed_id.setReadOnly(True)
-        self.ed_id.setObjectName("ReadOnlyID")
+        self.ed_id.setObjectName("ReadOnly")
         row += 1
         
-        self.ed_nombre = add_row(row, "Nombre:", "ok_cancel"); row += 1
+        self.ed_nombre = add_row(row, "Nombre:", "none"); row += 1
         
-        # --- NUEVOS COMBOS DINÁMICOS ---
-        self.Tipo = QComboBox()
-        self.Tipo.addItems(["", "Interseccion", "Fisicos", "Sociales", "Simbolicos", "Compuestos"])
-        add_row(row, "Tipo:", "ok_cancel", custom_widget=self.Tipo); row += 1
+        self.ed_tipo = add_row(row, "Tipo:", "none"); row += 1
+        self.ed_tipo.setReadOnly(True)
+        self.ed_tipo.setObjectName("ReadOnly")
         
-        self.ed_comp = QComboBox()
-        self.ed_comp.addItems([""])
-        add_row(row, "Comp.:", "ok_cancel", custom_widget=self.ed_comp); row += 1
+        self.ed_comp = add_row(row, "Comp.:", "none"); row += 1
+        self.ed_comp.setReadOnly(True)
+        self.ed_comp.setObjectName("ReadOnly")
+        
         
         # Conectar el cambio y poblar la lista inicial
-        self.Tipo.currentTextChanged.connect(self._actualizar_componentes)
-        self._actualizar_componentes(self.Tipo.currentText())
+        #self.Tipo.currentTextChanged.connect(self._actualizar_componentes)
+        #self._actualizar_componentes(self.Tipo.currentText())
         # -------------------------------
 
         self.ed_mc  = add_row(row, "MC:",   "ok_cancel"); row += 1
@@ -591,14 +591,17 @@ class Main_Frame(QWidget):
             self.ed_id.clear()
             self.ed_nombre.clear()
             
-            self.Tipo.blockSignals(True)
-            self.Tipo.setCurrentIndex(0) 
-            self.Tipo.blockSignals(False)
+            #self.Tipo.blockSignals(True)
+            #self.Tipo.setCurrentIndex(0) 
+            #self.Tipo.blockSignals(False)
             
+            """
             self.ed_comp.blockSignals(True)
             if self.ed_comp.model(): self.ed_comp.model().clear() 
             self.ed_comp.blockSignals(False)
+            """
             
+            self.ed_tipo.clear(); self.ed_comp.clear()
             self.ed_mc.clear(); self.ed_di.clear(); self.ed_or.clear()
             self.ed_eam.clear(); self.ed_ca.clear(); self.ed_en.clear() 
             self.ed_crecim.clear(); self.ed_manten.clear(); self.ed_borde.clear()
@@ -606,50 +609,21 @@ class Main_Frame(QWidget):
             return
 
         def get_str(key):
-            val = props.get(key, "")
-            return str(val) if val is not None else ""
-
-        self.ed_id.setText(get_str("id"))
-        self.ed_nombre.setText(get_str("nombre_factor"))
-        
-        tipo_str = get_str("tipo_factor").strip()
-        comp_str = get_str("componente").strip()
-          
-        if not tipo_str and comp_str:
+            val = props.get(key, None)
+            if val is None:
+                return ""
             try:
-                fid = int(comp_str.split('-')[0].strip())
-                cat_map = getattr(self, 'categories_map', {})
-                tipo_str = cat_map.get(fid, "Fisicos")
-            except:
-                tipo_str = "Fisicos"
+                return f"{float(val):.2f}"
+            except Exception:
+                return str(val)
 
-        if tipo_str:
-            self.Tipo.blockSignals(True)
-            idx = self.Tipo.findText(tipo_str)
-            if idx >= 0:
-                self.Tipo.setCurrentIndex(idx)
-            else:
-                self.Tipo.setCurrentText(tipo_str)
-            self.Tipo.blockSignals(False)
-            
-            self._actualizar_componentes(tipo_str)
-            
-        if comp_str:
-            match_idx = -1
-            for i in range(self.ed_comp.count()):
-                if self.ed_comp.itemText(i).strip() == comp_str:
-                    match_idx = i
-                    break
-            
-            self.ed_comp.blockSignals(True)
-            if match_idx >= 0:
-                self.ed_comp.setCurrentIndex(match_idx)
-            else:
-                self.ed_comp.addItem(f"  {comp_str}")
-                self.ed_comp.setCurrentIndex(self.ed_comp.count() - 1)
-            self.ed_comp.blockSignals(False)
+        self.ed_id.setText(str(props.get("id", None)))
+        self.ed_nombre.setText(get_str("nombre_factor"))
+        self.ed_tipo.setText(get_str("tipo_factor"))
+        self.ed_comp.setText(get_str("componente"))
 
-        self.ed_comp.setToolTip(get_str("componente"))
+        self.ed_tipo.setText(get_str("tipo_factor"))
+        self.ed_comp.setText(get_str("componente"))
         self.ed_mc.setText(get_str("masa_critica"))
         self.ed_di.setText(get_str("diversidad"))
         self.ed_or.setText(get_str("orden"))
@@ -659,6 +633,21 @@ class Main_Frame(QWidget):
         self.ed_crecim.setText(get_str("coef_crecimiento"))
         self.ed_manten.setText(get_str("coef_mantenimiento"))
         self.Permeabilidad.setText(get_str("tipo_permeabilidad"))
+        
+        valores_reales = [
+            float(props.get("masa_critica", 0.0)),
+            float(props.get("diversidad", 0.0)),
+            float(props.get("orden", 0.0)),
+            float(props.get("calidad", 0.0)),
+            float(props.get("entropia", 0.0))
+        ]
+        
+        nia = sum(valores_reales) / 5.0
+        
+        self.chart.set_values(valores_reales)
+        self.lbl_nia.setText(f"NIA: {nia:.2f}")
+
+        
 
     def _on_load_project_clicked(self):
         """Carga solo las figuras desde el JSON."""
@@ -968,64 +957,3 @@ class Main_Frame(QWidget):
             
         return reglas_filtradas
     
-    def _actualizar_componentes(self, tipo_seleccionado: str):
-        from PyQt5.QtGui import QFont, QStandardItem, QStandardItemModel
-        if not isinstance(self.ed_comp.model(), QStandardItemModel):
-            self.ed_comp.setModel(QStandardItemModel(self.ed_comp))
-            
-        model = self.ed_comp.model()
-        model.clear()
-
-        if not tipo_seleccionado or tipo_seleccionado.strip() == "":
-            return
-
-        factores_list = getattr(self, 'allowed_factors_strings', [])
-        cat_map = getattr(self, 'categories_map', {})
-        
-        # --- MEGA-FALLBACK: Si llega vacío, lo forzamos ---
-        if not factores_list or not cat_map:
-            try:
-                from data.data_manager import get_default_factors_strings, get_default_factors_dict
-                factores_list = get_default_factors_strings()
-                cat_map = get_default_factors_dict()
-            except Exception as e:
-                pass
-                
-        # Salvavidas extremo por si falla la importación
-        if not factores_list:
-            factores_list = ["1 - TRAZADO", "2 - PARCELARIO", "18 - POBLACION", "30 - CONFORT"]
-            cat_map = {1:"Fisicos", 2:"Fisicos", 18:"Sociales", 30:"Compuestos"}
-        # ----------------------------------------------------
-
-        def add_header(texto):
-            it = QStandardItem(texto)
-            it.setFlags(Qt.NoItemFlags)
-            f = QFont(); f.setBold(True); it.setFont(f)
-            model.appendRow(it)
-
-        def add_item(texto):
-            it = QStandardItem(texto)
-            it.setFlags(Qt.ItemIsSelectable | Qt.ItemIsEnabled)
-            model.appendRow(it)
-
-        target_cat = {"Fisicos": "Fisicos", "Físicos": "Fisicos", "Sociales": "Sociales", "Simbolicos": "Simbolicos", "Compuestos": "Compuestos"}.get(tipo_seleccionado, tipo_seleccionado)
-
-        items_to_show = []
-        for f_str in factores_list:
-            try:
-                fid = int(f_str.split(' - ')[0])
-                cat = cat_map.get(fid, "Fisicos") # Por defecto Físico
-                if cat == target_cat:
-                    items_to_show.append((fid, f_str))
-            except: continue
-
-        if items_to_show:
-            items_to_show.sort(key=lambda x: x[0])
-            add_header(f"--- {target_cat.upper()} ---")
-            for _, text in items_to_show:
-                add_item(f"  {text}")
-        else:
-            add_header("(Vacío)")
-
-        self.ed_comp.setCurrentIndex(-1)
-

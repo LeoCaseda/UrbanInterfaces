@@ -8,7 +8,6 @@ from .editable_path_item_2 import EditablePathItem, HandleItem
 from .load_frame import FactorDialog
 
 #Import Intersecciones
-from itertools import combinations
 from shapely.geometry import LineString, Polygon, MultiPolygon, GeometryCollection
 from shapely.ops import unary_union, polygonize
 
@@ -16,7 +15,6 @@ from shapely.ops import unary_union, polygonize
 from core.factor_registry import FactorRegistry
 from core.factor_model import FactorModel
 
-from core.intersection_model import IntersectionModel
 from core.intersection_registry import IntersectionRegistry
 from core.intersection_service import IntersectionService
 
@@ -202,29 +200,15 @@ class DrawingView(QGraphicsView):
 
         return out
 
-    def _avg_numeric_props(self, items):
-        """
-        Promedia props numéricas (int/float) de get_properties() en una sola dict.
-        """
-        acc = {}
-        count = {}
-
-        for it in items:
-            props = it.get_properties() if hasattr(it, "get_properties") else {}
-            for k, v in (props or {}).items():
-                if isinstance(v, (int, float)):
-                    acc[k] = acc.get(k, 0.0) + float(v)
-                    count[k] = count.get(k, 0) + 1
-
-        return {k: (acc[k] / count[k]) for k in acc if count.get(k, 0) > 0}
-
     def show_intersections(self):
         """
         Programa el cálculo de intersecciones con un pequeño retraso
         para evitar cálculos repetitivos durante el arrastre.
         """
-        self._intersection_timer.stop()
-        self._intersection_timer.start(100)  # 100ms de retraso
+        if (self.enable_drawing):
+            self._intersection_timer.stop()
+            self._intersection_timer.start(100)  # 100ms de retraso
+            
 
     def _intersection_brush_for_order(self, k: int) -> QBrush:
         """
@@ -271,7 +255,6 @@ class DrawingView(QGraphicsView):
             self.shapes,
             self.factor_registry,
             scene=self.scene,
-            iteration=getattr(self, "sim_iteration", None),
         )
 
         if not results:
@@ -1307,7 +1290,7 @@ class DrawingView(QGraphicsView):
                     coef_mantenimiento=coef_mant,
                     init_mode=init_mode,
                     init_trends=init_trends,
-                    trends=tendency,
+                    trends=list(init_trends.values()) if(tendency is None) else list(tendency.values()),
                     alive=True,
                 )
                 
@@ -1345,7 +1328,7 @@ class DrawingView(QGraphicsView):
                     pass
 
         # 2. Recalcular intersecciones visuales
-        self.show_intersections()
+        self._delayed_show_intersections()
 
     def filter_by_component(self, component_name):
         """

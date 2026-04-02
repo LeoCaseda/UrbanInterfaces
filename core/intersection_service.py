@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from itertools import combinations
 from typing import List, Optional, Dict, Iterable, Any
 
-from shapely.geometry import LineString, Polygon, MultiPolygon, GeometryCollection
+from shapely.geometry import LineString
 from shapely.ops import unary_union, polygonize
 
 from .intersection_model import IntersectionModel
@@ -35,13 +35,7 @@ class IntersectionService:
     No usa scene.addItem().
     """
 
-    def __init__(
-        self,
-        *,
-        max_order: int = 9,
-        min_area: float = 1.0,
-        min_component_area: float = 1.0,
-    ):
+    def __init__(self, *, max_order: int = 9, min_area: float = 1.0, min_component_area: float = 1.0):
         self.max_order = int(max_order)
         self.min_area = float(min_area)
         self.min_component_area = float(min_component_area)
@@ -55,7 +49,6 @@ class IntersectionService:
         factor_registry: FactorRegistry,
         *,
         scene=None,
-        iteration: Optional[int] = None,
     ) -> List[ComputedIntersection]:
         """
         Calcula intersecciones exclusivas a partir de una colección de items.
@@ -100,7 +93,6 @@ class IntersectionService:
             exclusive_geoms=exclusive_geoms,
             base_meta=base_meta,
             factor_registry=factor_registry,
-            iteration=iteration,
         )
         return results
 
@@ -354,7 +346,6 @@ class IntersectionService:
         exclusive_geoms: Dict[frozenset, Any],
         base_meta: Dict[frozenset, Dict[str, Any]],
         factor_registry: FactorRegistry,
-        iteration: Optional[int],
     ) -> List[ComputedIntersection]:
         results: List[ComputedIntersection] = []
 
@@ -386,7 +377,7 @@ class IntersectionService:
                 exclusive=True,
                 order=order,
                 area=area_val,
-                iteration=iteration,
+                iteration=0,
             )
 
             results.append(

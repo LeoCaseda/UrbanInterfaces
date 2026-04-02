@@ -6,8 +6,6 @@ from core.intersection_model import IntersectionModel
 from core.intersection_registry import IntersectionRegistry
 
 import random
-import json
-import os
 
 
 
@@ -18,7 +16,7 @@ class SimulationEngine:
         self.rules_db = rules_db  # dict: {"COMP|COMP": {"1": {"2": {...}, ...}, ...}, ...}
 
         # parámetros
-        self.threshold = 0.1
+        self.threshold = 0.001
         self.base_step = 0.01      # fuerza base (como venías usando)
         self.iteracion = 0
 
@@ -40,44 +38,46 @@ class SimulationEngine:
     # 1) Coeficientes
     # ================================================================
     def aplicar_coeficientes(self, model):
-        """
-        Aplica:
-        - coef_crecimiento a masa_critica (idx 0)
-        - coef_mantenimiento a calidad    (idx 2)
-
-        Con probabilidad 50/50:
-        - el coeficiente aumenta el valor
-        - el coeficiente lo reduce
-        """
         self._ensure_state(model)
 
         cg = float(getattr(model, "coef_crecimiento", 1.0) or 1.0)
         cm = float(getattr(model, "coef_mantenimiento", 1.0) or 1.0)
 
-        # --------------------------------------------------
-        # masa_critica
-        # --------------------------------------------------
+        fuerza_base = 0.25
+
+        # ================================
+        # masa crítica
+        # ================================
         k_mc = PROP_KEYS[0]
         v_mc = float(model.props.get(k_mc, 0.0))
 
-        if random.random() < 0.5:
-            nuevo_mc = v_mc * cg        # crecimiento
+        p_crecer_mc = cg / (cg + 1.0)
+
+        if random.random() < p_crecer_mc:
+            signo = +1
         else:
-            nuevo_mc = v_mc / cg if cg != 0 else v_mc   # decrecimiento
+            signo = -1
+
+        delta_mc = signo * fuerza_base * abs(cg - 1.0)
+        nuevo_mc = v_mc + delta_mc
 
         model.props[k_mc] = max(0.0, min(7.0, nuevo_mc))
 
-
-        # --------------------------------------------------
+        # ================================
         # calidad
-        # --------------------------------------------------
+        # ================================
         k_ca = PROP_KEYS[2]
         v_ca = float(model.props.get(k_ca, 0.0))
 
-        if random.random() < 0.5:
-            nuevo_ca = v_ca * cm        # mejora
+        p_crecer_ca = cm / (cm + 1.0)
+
+        if random.random() < p_crecer_ca:
+            signo = +1
         else:
-            nuevo_ca = v_ca / cm if cm != 0 else v_ca   # deterioro
+            signo = -1
+
+        delta_ca = signo * fuerza_base * abs(cm - 1.0)
+        nuevo_ca = v_ca + delta_ca
 
         model.props[k_ca] = max(0.0, min(7.0, nuevo_ca))
 
@@ -91,6 +91,7 @@ class SimulationEngine:
         - Commit: model.prev_props = copia(model.props)
         """
         self._ensure_state(model)
+        
         thr = self.threshold if threshold is None else threshold
 
         prev = model.prev_props
@@ -277,7 +278,7 @@ class SimulationEngine:
         moderador = float(props.get(prop_row, 0.0))
 
         # fuerza como habíamos usado: base_step * (moderador/7) * intensity
-        fuerza = self.base_step * (moderador / 7.0) * intensity
+        fuerza = self.base_step * (moderador / 7) * intensity
         delta = float(eff) * fuerza
 
         new_val = float(props.get(prop_col, 0.0)) + delta
@@ -363,12 +364,16 @@ class SimulationEngine:
         Evalúa una celda de la matriz source|target y, si dispara,
         ACUMULA el impacto en out_delta[prop_col].
 
-        source_model: factor que dispara la regla (usa sus trends y su props como moderador)
-        target_model: factor "destino" conceptual de la relación
-                      (no se modifica directamente acá, pero se deja por claridad semántica)
+        source_model: factor que dispara la regla
+        target_model: factor destino conceptual
         row_idx_1b / col_idx_1b: 1..5
         cell_dict: {'type':'rules_v2', 'data':[...], 'int':1.0, 'prob':1.0}
         out_delta: dict acumulador de impactos sobre la intersección
+
+        Reglas:
+        - Las condiciones se evalúan usando source_model.trends
+        - El moderador se toma desde source_model.prev_props
+        - NO modifica ni source ni target
         """
         if not isinstance(cell_dict, dict):
             return
@@ -399,13 +404,12 @@ class SimulationEngine:
         prop_row = PROP_KEYS[r0]   # moderador tomado del source
         prop_col = PROP_KEYS[c0]   # propiedad afectada en la interacción
 
-        source_props = getattr(source_model, "props", None) or {}
-        moderador = float(source_props.get(prop_row, 0.0))
+        # Snapshot estable del tick
+        source_prev = getattr(source_model, "prev_props", None) or {}
+        moderador = float(source_prev.get(prop_row, 0.0))
 
-        # Misma lógica que venías usando internamente:
-        # fuerza = base_step * (moderador/7) * intensity
-        #fuerza = self.base_step * (moderador / 7.0) * intensity
-        fuerza = (moderador / 7.0) * intensity
+        # Misma lógica base que usás internamente, pero sobre prev_props
+        fuerza = (moderador) * intensity
         delta = float(eff) * fuerza
 
         out_delta[prop_col] = float(out_delta.get(prop_col, 0.0)) + delta
@@ -419,7 +423,7 @@ class SimulationEngine:
 
         - Busca reglas con clave: "{source.componente}|{target.componente}"
         - Evalúa usando source_model.trends
-        - Usa source_model.props como moderador
+        - Usa source_model.prev_props como moderador
         - NO modifica ni source ni target
         - Devuelve un dict con deltas por propiedad
         """
@@ -464,16 +468,13 @@ class SimulationEngine:
     # ================================================================
     def procesar_interseccion(self, inter_model):
         """
-        Procesa una IntersectionModel considerando TODOS los pares dirigidos
-        entre sus factores padres:
+        Recalcula UNA intersección en el tick actual.
 
-            fi -> fj   para todo i != j
-
-        Reglas:
-        - cada relación usa una matriz binaria source|target
-        - si la matriz no existe, impacto nulo
-        - se suman todos los impactos
-        - el resultado se guarda en inter_model.props
+        - Toma los factor_id desde inter_model.key.parent_ids
+        - Busca los factores vivos en el registry
+        - Usa prev_props de los factores como snapshot estable del tick
+        - Evalúa todas las relaciones dirigidas fi -> fj con i != j
+        - Suma los impactos y guarda el resultado en inter_model.props
         """
         if inter_model is None or getattr(inter_model, "key", None) is None:
             return
@@ -481,8 +482,6 @@ class SimulationEngine:
         parent_ids = list(getattr(inter_model.key, "parent_ids", ()) or ())
         if len(parent_ids) < 2:
             inter_model.props = self._zero_props_dict()
-            inter_model.parents_props = []
-            inter_model.parent_names = []
             inter_model.coef_valoracion = 0.0
             inter_model.iteration = self.iteracion
             return
@@ -497,8 +496,6 @@ class SimulationEngine:
         # Si quedan menos de 2 factores válidos/vivos, la intersección no aporta
         if len(parent_models) < 2:
             inter_model.props = self._zero_props_dict()
-            inter_model.parents_props = [dict(getattr(m, "props", {}) or {}) for m in parent_models]
-            inter_model.parent_names = [(m.nombre or f"Factor {m.factor_id}") for m in parent_models]
             inter_model.coef_valoracion = (
                 sum(float(m.coef_valoracion) for m in parent_models) / len(parent_models)
                 if parent_models else 0.0
@@ -522,11 +519,11 @@ class SimulationEngine:
 
         # Guardar resultado en la intersección
         inter_model.props = total_impact
-        inter_model.parents_props = [dict((m.props or {})) for m in parent_models]
-        inter_model.parent_names = [(m.nombre or f"Factor {m.factor_id}") for m in parent_models]
         inter_model.name = self._build_intersection_name(parent_models)
         inter_model.order = len(parent_models)
-        inter_model.coef_valoracion = sum(float(m.coef_valoracion) for m in parent_models) / len(parent_models)
+        inter_model.coef_valoracion = (
+            sum(float(m.coef_valoracion) for m in parent_models) / len(parent_models)
+        )
         inter_model.iteration = self.iteracion
 
     # ================================================================
@@ -534,7 +531,7 @@ class SimulationEngine:
     # ================================================================
     def procesar_intersecciones(self):
         """
-        Recorre todas las IntersectionModel del registry y actualiza sus props
+        Recorre todas las IntersectionModel del registry y recalcula sus props
         según la suma de todas las interacciones binarias dirigidas entre los
         factores involucrados.
         """
@@ -543,7 +540,6 @@ class SimulationEngine:
                 self.procesar_interseccion(inter)
             except Exception:
                 continue
-    
     
     # ================================================================
     # 12) Tick interno (todos los factores)
