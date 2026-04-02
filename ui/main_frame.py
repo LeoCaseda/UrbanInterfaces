@@ -224,9 +224,19 @@ class Main_Frame(QWidget):
         self.ed_id = add_row(row, "ID:", "none")
         self.ed_id.setReadOnly(True)
         self.ed_id.setObjectName("ReadOnly")
+        self.ed_id.setObjectName("ReadOnly")
         row += 1
         
         self.ed_nombre = add_row(row, "Nombre:", "none"); row += 1
+        self.ed_nombre = add_row(row, "Nombre:", "none"); row += 1
+        
+        self.ed_tipo = add_row(row, "Tipo:", "none"); row += 1
+        self.ed_tipo.setReadOnly(True)
+        self.ed_tipo.setObjectName("ReadOnly")
+        
+        self.ed_comp = add_row(row, "Comp.:", "none"); row += 1
+        self.ed_comp.setReadOnly(True)
+        self.ed_comp.setObjectName("ReadOnly")
         
         self.ed_tipo = add_row(row, "Tipo:", "none"); row += 1
         self.ed_tipo.setReadOnly(True)
@@ -238,6 +248,8 @@ class Main_Frame(QWidget):
         
         
         # Conectar el cambio y poblar la lista inicial
+        #self.Tipo.currentTextChanged.connect(self._actualizar_componentes)
+        #self._actualizar_componentes(self.Tipo.currentText())
         #self.Tipo.currentTextChanged.connect(self._actualizar_componentes)
         #self._actualizar_componentes(self.Tipo.currentText())
         # -------------------------------
@@ -594,13 +606,19 @@ class Main_Frame(QWidget):
             #self.Tipo.blockSignals(True)
             #self.Tipo.setCurrentIndex(0) 
             #self.Tipo.blockSignals(False)
+            #self.Tipo.blockSignals(True)
+            #self.Tipo.setCurrentIndex(0) 
+            #self.Tipo.blockSignals(False)
             
+            """
             """
             self.ed_comp.blockSignals(True)
             if self.ed_comp.model(): self.ed_comp.model().clear() 
             self.ed_comp.blockSignals(False)
             """
+            """
             
+            self.ed_tipo.clear(); self.ed_comp.clear()
             self.ed_tipo.clear(); self.ed_comp.clear()
             self.ed_mc.clear(); self.ed_di.clear(); self.ed_or.clear()
             self.ed_eam.clear(); self.ed_ca.clear(); self.ed_en.clear() 
@@ -619,6 +637,11 @@ class Main_Frame(QWidget):
 
         self.ed_id.setText(str(props.get("id", None)))
         self.ed_nombre.setText(get_str("nombre_factor"))
+        self.ed_tipo.setText(get_str("tipo_factor"))
+        self.ed_comp.setText(get_str("componente"))
+
+        self.ed_tipo.setText(get_str("tipo_factor"))
+        self.ed_comp.setText(get_str("componente"))
         self.ed_tipo.setText(get_str("tipo_factor"))
         self.ed_comp.setText(get_str("componente"))
 
@@ -956,4 +979,5 @@ class Main_Frame(QWidget):
             print(f"Error guardando reglas_para_calculo: {e}")
             
         return reglas_filtradas
+    
     
