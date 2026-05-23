@@ -17,7 +17,7 @@ class SimulationEngine:
 
         # parámetros
         self.threshold = 0.001
-        self.base_step = 0.01      # fuerza base (como venías usando)
+        self.base_step = 0.006      # fuerza base (como venías usando)
         self.iteracion = 0
 
     # ================================================================
@@ -355,6 +355,24 @@ class SimulationEngine:
     def _build_intersection_name(self, parent_models):
         names = [(m.nombre or f"Factor {m.factor_id}") for m in parent_models]
         return " ∩ ".join(names)
+    
+    def _avg_coef_valoracion(self, models):
+        if not models:
+            return 0.0
+        return sum(float(getattr(m, "coef_valoracion", 0.0)) for m in models) / len(models)
+
+    def _squash_intersection_value(self, x: float, alpha: float = 0.5) -> float:
+        x = float(x) * float(alpha)
+        return 3.5 + 3.5 * (x / (1.0 + abs(x)))
+
+    def _delta_has_signal(self, delta: dict, eps: float = 1e-12) -> bool:
+        """
+        True si el dict delta tiene al menos una componente con magnitud apreciable.
+        """
+        for k in PROP_KEYS:
+            if abs(float(delta.get(k, 0.0))) > eps:
+                return True
+        return False
 
     # ================================================================
     # 8) Aplicar una celda direccional source -> target sobre acumulador
@@ -470,11 +488,12 @@ class SimulationEngine:
         """
         Recalcula UNA intersección en el tick actual.
 
-        - Toma los factor_id desde inter_model.key.parent_ids
-        - Busca los factores vivos en el registry
-        - Usa prev_props de los factores como snapshot estable del tick
-        - Evalúa todas las relaciones dirigidas fi -> fj con i != j
-        - Suma los impactos y guarda el resultado en inter_model.props
+        Criterio numérico:
+        - Se consideran todos los pares dirigidos fi -> fj con i != j
+        - Se acumula un balance bruto por propiedad
+        - Se normaliza por cantidad de relaciones válidas
+        - El resultado bruto se proyecta al rango (0,7)
+        usando 3.5 como punto de equilibrio
         """
         if inter_model is None or getattr(inter_model, "key", None) is None:
             return
@@ -486,6 +505,9 @@ class SimulationEngine:
             inter_model.iteration = self.iteracion
             return
 
+        # --------------------------------------------------
+        # 1) Obtener factores padre vivos
+        # --------------------------------------------------
         parent_models = []
         for fid in parent_ids:
             fm = self.factors.get(fid)
@@ -496,16 +518,16 @@ class SimulationEngine:
         # Si quedan menos de 2 factores válidos/vivos, la intersección no aporta
         if len(parent_models) < 2:
             inter_model.props = self._zero_props_dict()
-            inter_model.coef_valoracion = (
-                sum(float(m.coef_valoracion) for m in parent_models) / len(parent_models)
-                if parent_models else 0.0
-            )
+            inter_model.coef_valoracion = self._avg_coef_valoracion(parent_models)
             inter_model.iteration = self.iteracion
             return
 
-        total_impact = self._zero_props_dict()
+        # --------------------------------------------------
+        # 2) Acumular balances brutos
+        # --------------------------------------------------
+        total_balance = self._zero_props_dict()
+        relation_count = 0
 
-        # Todas las relaciones dirigidas fi -> fj con i != j
         n = len(parent_models)
         for i in range(n):
             source = parent_models[i]
@@ -515,15 +537,39 @@ class SimulationEngine:
 
                 target = parent_models[j]
                 delta_dir = self.calcular_impacto_entre_factores(source, target)
-                total_impact = self._sum_props_dicts(total_impact, delta_dir)
 
-        # Guardar resultado en la intersección
-        inter_model.props = total_impact
+                # Contar solo relaciones que realmente aportan señal
+                if self._delta_has_signal(delta_dir):
+                    total_balance = self._sum_props_dicts(total_balance, delta_dir)
+                    relation_count += 1
+
+        # --------------------------------------------------
+        # 3) Si no hubo relaciones efectivas, equilibrio
+        # --------------------------------------------------
+        if relation_count == 0:
+            inter_model.props = {k: 3.5 for k in PROP_KEYS}
+            inter_model.name = self._build_intersection_name(parent_models)
+            inter_model.order = len(parent_models)
+            inter_model.coef_valoracion = self._avg_coef_valoracion(parent_models)
+            inter_model.iteration = self.iteracion
+            return
+
+        # --------------------------------------------------
+        # 4) Normalizar + squash al rango (0,7)
+        # --------------------------------------------------
+        final_props = self._zero_props_dict()
+
+        for k in PROP_KEYS:
+            raw_balance = float(total_balance.get(k, 0.0)) / float(relation_count)
+            final_props[k] = self._squash_intersection_value(raw_balance)
+
+        # --------------------------------------------------
+        # 5) Guardar resultado
+        # --------------------------------------------------
+        inter_model.props = final_props
         inter_model.name = self._build_intersection_name(parent_models)
         inter_model.order = len(parent_models)
-        inter_model.coef_valoracion = (
-            sum(float(m.coef_valoracion) for m in parent_models) / len(parent_models)
-        )
+        inter_model.coef_valoracion = self._avg_coef_valoracion(parent_models)
         inter_model.iteration = self.iteracion
 
     # ================================================================
