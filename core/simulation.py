@@ -1,12 +1,13 @@
-#Import Modelo y gestor de factores
 from core.factor_registry import FactorRegistry
-from core.factor_model import FactorModel, PROP_KEYS 
+from core.factor_model import FactorModel, PROP_KEYS
 
 from core.intersection_model import IntersectionModel
 from core.intersection_registry import IntersectionRegistry
 
 import random
-
+import math
+import json
+import os
 
 
 class SimulationEngine:
@@ -15,138 +16,189 @@ class SimulationEngine:
         self.intersections = intersection_registry
         self.rules_db = rules_db  # dict: {"COMP|COMP": {"1": {"2": {...}, ...}, ...}, ...}
 
-        # parámetros
+        # Parámetros globales
         self.threshold = 0.001
-        self.base_step = 0.006      # fuerza base (como venías usando)
+        self.base_step = 0.006
         self.iteracion = 0
 
+        # Escala del modelo
+        self.K_MAX = 7.0
+        self.K_MIN = 0.0
+        self.E_EQUILIBRIO = 4.0
+
+        # Protección numérica para exp().
+        # No es un recorte de escala del modelo; evita overflow matemático.
+        self.EXP_FORCE_LIMIT = 60.0
+
     # ================================================================
-    # 0) Estado mínimo
+    # 0) Estado mínimo y helpers
     # ================================================================
     def _ensure_state(self, model):
+        """
+        Garantiza que el modelo tenga:
+        - props
+        - prev_props
+        - trends
+
+        No aplica reescalado iterativo. Solo inicializa estructuras faltantes.
+        """
         if not isinstance(getattr(model, "props", None), dict):
             model.props = {}
+
+        for k in PROP_KEYS:
+            if k not in model.props:
+                model.props[k] = self.E_EQUILIBRIO
 
         if not isinstance(getattr(model, "prev_props", None), dict) or not model.prev_props:
             model.prev_props = dict(model.props)
 
+        for k in PROP_KEYS:
+            if k not in model.prev_props:
+                model.prev_props[k] = float(model.props.get(k, self.E_EQUILIBRIO))
+
         if not isinstance(getattr(model, "trends", None), list) or len(model.trends) != 5:
-            # si por algún motivo falta, arrancamos con ceros
             model.trends = [0, 0, 0, 0, 0]
 
-    # ================================================================
-    # 1) Coeficientes
-    # ================================================================
-    def aplicar_coeficientes(self, model):
-        self._ensure_state(model)
+    def _zero_props_dict(self):
+        return {k: 0.0 for k in PROP_KEYS}
 
-        cg = float(getattr(model, "coef_crecimiento", 1.0) or 1.0)
-        cm = float(getattr(model, "coef_mantenimiento", 1.0) or 1.0)
+    def _equilibrium_props_dict(self):
+        return {k: self.E_EQUILIBRIO for k in PROP_KEYS}
 
-        fuerza_base = 0.25
+    def _sum_props_dicts(self, a: dict, b: dict) -> dict:
+        out = self._zero_props_dict()
+        for k in PROP_KEYS:
+            out[k] = float(a.get(k, 0.0)) + float(b.get(k, 0.0))
+        return out
 
-        # ================================
-        # masa crítica
-        # ================================
-        k_mc = PROP_KEYS[0]
-        v_mc = float(model.props.get(k_mc, 0.0))
+    def _build_intersection_name(self, parent_models):
+        names = [(m.nombre or f"Factor {m.factor_id}") for m in parent_models]
+        return " ∩ ".join(names)
 
-        p_crecer_mc = cg / (cg + 1.0)
+    def _avg_coef_valoracion(self, models):
+        if not models:
+            return 0.0
+        return sum(float(getattr(m, "coef_valoracion", 0.0)) for m in models) / len(models)
 
-        if random.random() < p_crecer_mc:
-            signo = +1
-        else:
-            signo = -1
-
-        delta_mc = signo * fuerza_base * abs(cg - 1.0)
-        nuevo_mc = v_mc + delta_mc
-
-        model.props[k_mc] = max(0.0, min(7.0, nuevo_mc))
-
-        # ================================
-        # calidad
-        # ================================
-        k_ca = PROP_KEYS[2]
-        v_ca = float(model.props.get(k_ca, 0.0))
-
-        p_crecer_ca = cm / (cm + 1.0)
-
-        if random.random() < p_crecer_ca:
-            signo = +1
-        else:
-            signo = -1
-
-        delta_ca = signo * fuerza_base * abs(cm - 1.0)
-        nuevo_ca = v_ca + delta_ca
-
-        model.props[k_ca] = max(0.0, min(7.0, nuevo_ca))
-
-    # ================================================================
-    # 2) Tendencias + commit
-    # ================================================================
-    def actualizar_tendencias_y_commit(self, model, threshold: float = None) -> list:
+    def _delta_has_signal(self, delta: dict, eps: float = 1e-12) -> bool:
         """
-        - Calcula trends comparando props vs prev_props
-        - Guarda model.trends
-        - Commit: model.prev_props = copia(model.props)
+        True si el dict delta tiene al menos una componente con magnitud apreciable.
         """
-        self._ensure_state(model)
-        
-        thr = self.threshold if threshold is None else threshold
+        for k in PROP_KEYS:
+            if abs(float(delta.get(k, 0.0))) > eps:
+                return True
+        return False
 
-        prev = model.prev_props
-        cur = model.props
+    def _sanitize_input_value(self, x: float) -> float:
+        """
+        Protección para datos iniciales corruptos o proyectos viejos.
 
-        trends = [0] * 5
-        for i, key in enumerate(PROP_KEYS):
-            a = float(prev.get(key, 0.0))
-            b = float(cur.get(key, 0.0))
-            d = b - a
+        Importante:
+        Esto no es la lógica principal del modelo.
+        La escala se respeta por construcción en _bounded_step().
+        """
+        x = float(x)
 
-            if d > thr:
-                trends[i] = 1
-            elif d < -thr:
-                trends[i] = -1
-            else:
-                trends[i] = 0
+        if math.isnan(x):
+            return self.E_EQUILIBRIO
 
-        model.trends = trends
-        model.prev_props = dict(model.props)  # commit (copia)
-        return trends
+        if math.isinf(x):
+            return self.K_MAX if x > 0 else self.K_MIN
+
+        if x < self.K_MIN:
+            return self.K_MIN
+
+        if x > self.K_MAX:
+            return self.K_MAX
+
+        return x
+
+    def _bounded_step(self, valor_actual: float, fuerza: float) -> float:
+        """
+        Actualización intrínsecamente acotada en [K_MIN, K_MAX].
+
+        Propiedad matemática:
+
+        - Si fuerza > 0:
+          el valor se acerca a K_MAX de forma asintótica, sin superarlo.
+
+        - Si fuerza < 0:
+          el valor se acerca a K_MIN de forma asintótica, sin cruzarlo.
+
+        - Si fuerza = 0:
+          el valor permanece igual.
+
+        No usa clamp final para corregir el resultado.
+        """
+        x = self._sanitize_input_value(valor_actual)
+
+        F = float(fuerza)
+
+        if math.isnan(F) or math.isinf(F):
+            F = 0.0
+
+        # Evita overflow en math.exp().
+        # No deforma la escala 0..7; solo limita una fuerza numéricamente absurda.
+        if F > self.EXP_FORCE_LIMIT:
+            F = self.EXP_FORCE_LIMIT
+        elif F < -self.EXP_FORCE_LIMIT:
+            F = -self.EXP_FORCE_LIMIT
+
+        if F > 0:
+            return self.K_MAX - (self.K_MAX - x) * math.exp(-F)
+
+        if F < 0:
+            return self.K_MIN + (x - self.K_MIN) * math.exp(F)
+
+        return x
+
+    def _trend_from_delta(self, delta: float) -> int:
+        """
+        Convierte un delta real de propiedad en tendencia:
+        1  -> sube
+        0  -> estable
+        -1 -> baja
+        """
+        if delta > self.threshold:
+            return 1
+        if delta < -self.threshold:
+            return -1
+        return 0
 
     # ================================================================
-    # 3) Evaluación rules_v2 (N condiciones + conectores mezclados)
-    #    data ejemplo:
-    #      [[-1,1,1]]
-    #      [[1,1,1], 'OR', [-1,1,1]]
-    #      [[1,1,1], 'AND', [1,3,-1], 'AND', [1,2,-1]]
+    # 1) Evaluación rules_v2
     # ================================================================
     def _is_triplet(self, x) -> bool:
         return isinstance(x, list) and len(x) == 3 and all(isinstance(v, (int, float)) for v in x)
 
     def _cond_eval(self, triplet, trend):
-        """
-        triplet = [eff, driver, req]
-          driver: 1..5 (indice 1-based)
-          req: -1/0/1
-        """
         try:
             eff, driver_raw, req = triplet
+
             idx = int(driver_raw) - 1
             req = int(req)
             eff = int(eff)
+
             if 0 <= idx < 5 and int(trend[idx]) == req:
                 return True, eff
+
             return False, None
+
         except Exception:
             return False, None
 
     def _to_postfix(self, tokens):
         """
-        Shunting-yard: infix -> postfix
-        Precedencia elegida: AND > XOR > OR
+        Convierte una expresión infija con AND/OR/XOR a postfix.
+
+        Precedencia:
+        AND > XOR > OR
         """
-        prec = {"OR": 1, "XOR": 2, "AND": 3}
+        prec = {
+            "OR": 1,
+            "XOR": 2,
+            "AND": 3,
+        }
 
         output = []
         ops = []
@@ -154,11 +206,15 @@ class SimulationEngine:
         for tok in tokens:
             if isinstance(tok, str):
                 op = tok.strip().upper()
+
                 if op not in prec:
                     continue
+
                 while ops and prec.get(ops[-1], 0) >= prec[op]:
                     output.append(ops.pop())
+
                 ops.append(op)
+
             else:
                 output.append(tok)
 
@@ -169,17 +225,23 @@ class SimulationEngine:
 
     def _eval_postfix(self, postfix, trend):
         """
-        Stack items: (ok: bool, eff: int|None)
-        Reglas para elegir eff:
-          - OR: si ambos true, prioridad izquierda
-          - AND: si ambos true, prioridad izquierda
-          - XOR: true si exactamente uno true, eff del que disparó
+        Evalúa reglas en postfix.
+
+        Cada condición devuelve:
+        - ok: si se cumplió
+        - eff: efecto asociado (-1, 0, 1)
+
+        Reglas:
+        - AND: verdadero si ambas condiciones son verdaderas.
+        - OR: verdadero si al menos una es verdadera.
+        - XOR: verdadero si exactamente una es verdadera.
         """
         stack = []
 
         for tok in postfix:
             if isinstance(tok, str):
                 op = tok
+
                 if len(stack) < 2:
                     return False, None
 
@@ -205,12 +267,14 @@ class SimulationEngine:
                         stack.append((True, left_eff if left_ok else right_eff))
                     else:
                         stack.append((False, None))
+
                 else:
                     return False, None
 
             else:
                 cond = tok
-                # algunos datos pueden venir como [[triplet]]
+
+                # Algunos datos pueden venir como [[triplet]]
                 if isinstance(cond, list) and len(cond) == 1 and self._is_triplet(cond[0]):
                     cond = cond[0]
 
@@ -221,17 +285,20 @@ class SimulationEngine:
 
         if len(stack) != 1:
             return False, None
+
         return stack[0]
 
     def eval_rules_v2_data(self, data, trend):
         if not isinstance(data, list) or not data:
             return False, None
 
-        # casos simples
+        # Caso simple: una sola condición
         if len(data) == 1:
             x = data[0]
+
             if isinstance(x, list) and len(x) == 1 and self._is_triplet(x[0]):
                 return self._cond_eval(x[0], trend)
+
             if self._is_triplet(x):
                 return self._cond_eval(x, trend)
 
@@ -239,211 +306,220 @@ class SimulationEngine:
         return self._eval_postfix(postfix, trend)
 
     # ================================================================
-    # 4) Aplicar una celda interna (fila, columna) con prob / int
+    # 2) Reglas internas A|A
     # ================================================================
-    def _apply_internal_cell(self, model, trend, row_idx_1b, col_idx_1b, cell_dict):
+    def _apply_internal_cell(self, model, trend, row_idx_1b, col_idx_1b, cell_dict, out_fuerzas):
         """
-        model: FactorModel
-        trend: model.trends (vigente)
-        row_idx_1b / col_idx_1b: 1..5
-        cell_dict: {'type':'rules_v2', 'data': [...], 'int':1.0, 'prob':1.0}
+        Evalúa una celda de la matriz interna A|A y acumula su fuerza.
+
+        La celda no modifica directamente la propiedad.
+        Solo aporta fuerza al sistema dinámico.
         """
         if not isinstance(cell_dict, dict):
             return
+
         if cell_dict.get("type") != "rules_v2":
             return
 
         data = cell_dict.get("data", [])
         ok, eff = self.eval_rules_v2_data(data, trend)
+
         if not ok or eff is None:
             return
 
-        # probabilidad
         prob = float(cell_dict.get("prob", 1.0) or 1.0)
-        numero = random.random()
-        if prob < 1.0 and numero > prob:
+
+        if prob < 1.0 and random.random() > prob:
             return
 
         intensity = float(cell_dict.get("int", 1.0) or 1.0)
 
         r0 = int(row_idx_1b) - 1
         c0 = int(col_idx_1b) - 1
+
         if not (0 <= r0 < 5 and 0 <= c0 < 5):
             return
 
-        prop_row = PROP_KEYS[r0]  # moderador
-        prop_col = PROP_KEYS[c0]  # afectada
+        prop_row = PROP_KEYS[r0]  # propiedad moderadora
+        prop_col = PROP_KEYS[c0]  # propiedad afectada
 
-        props = model.props
-        moderador = float(props.get(prop_row, 0.0))
+        moderador = float(model.prev_props.get(prop_row, self.E_EQUILIBRIO))
+        moderador = self._sanitize_input_value(moderador)
 
-        # fuerza como habíamos usado: base_step * (moderador/7) * intensity
-        fuerza = self.base_step * (moderador / 7) * intensity
-        delta = float(eff) * fuerza
+        fuerza = self.base_step * (moderador / self.K_MAX) * intensity
+        delta_fuerza = float(eff) * fuerza
 
-        new_val = float(props.get(prop_col, 0.0)) + delta
-        props[prop_col] = new_val
-        #props[prop_col] = max(0.0, min(7.0, new_val))
-        model.props = props
+        out_fuerzas[prop_col] += delta_fuerza
 
-    # ================================================================
-    # 5) Reglas internas A|A
-    # ================================================================
     def aplicar_reglas_internas(self, model):
+        """
+        Devuelve un dict con las fuerzas netas generadas por reglas internas A|A.
+        """
         self._ensure_state(model)
 
+        fuerzas = self._zero_props_dict()
+
         comp = (getattr(model, "componente", None) or "").strip()
+
         if not comp:
-            return
+            return fuerzas
 
         key = f"{comp}|{comp}"
         matrix = self.rules_db.get(key)
-        if not isinstance(matrix, dict):
-            return
 
-        trend = model.trends  # USAR tendencias vigentes del factor
+        if not isinstance(matrix, dict):
+            return fuerzas
+
+        trend = model.trends
 
         for row_str, cols in matrix.items():
             if not isinstance(cols, dict):
                 continue
+
             for col_str, cell in cols.items():
                 try:
                     self._apply_internal_cell(
-                        model,
-                        trend,
+                        model=model,
+                        trend=trend,
                         row_idx_1b=int(row_str),
                         col_idx_1b=int(col_str),
-                        cell_dict=cell
+                        cell_dict=cell,
+                        out_fuerzas=fuerzas,
                     )
                 except Exception:
                     continue
 
+        return fuerzas
+
     # ================================================================
-    # 6) Paso completo por factor (lo que llamás cada iteración)
+    # 3) Dinámica homeostática de factores
     # ================================================================
+    def _compute_lambda_factor(self, model) -> float:
+        """
+        Calcula resiliencia dinámica del factor.
+
+        Interpretación:
+        - coef_mantenimiento alto: más capacidad de conservar/recuperar estabilidad.
+        - coef_valoracion alto: mayor peso ambiental/social del factor.
+        - masa crítica alta: mayor inercia sistémica.
+        """
+        c_mant = float(getattr(model, "coef_mantenimiento", 1.0) or 1.0)
+        c_val = float(getattr(model, "coef_valoracion", 0.5) or 0.5)
+
+        mc_actual = float(model.prev_props.get("masa_critica", self.E_EQUILIBRIO))
+        mc_actual = self._sanitize_input_value(mc_actual)
+
+        lambda_dinamico = (
+            0.015
+            * c_mant
+            * (1.0 + c_val)
+            * max(0.5, mc_actual / self.E_EQUILIBRIO)
+        )
+
+        return max(0.0, lambda_dinamico)
+
     def procesar_factor_interno(self, model):
         """
+        Procesa una iteración interna del factor.
+
         Flujo:
-          1) coeficientes (MC y Calidad)
-          2) reglas internas (A|A) usando model.trends vigente
-          3) actualizar tendencias por delta (prev_props vs props) y commit
+        1. Guarda snapshot previo.
+        2. Calcula fuerzas internas A|A según reglas.
+        3. Calcula fuerza homeostática hacia equilibrio.
+        4. Aplica integrador acotado por construcción.
+        5. Calcula tendencias por delta real.
         """
         self._ensure_state(model)
 
-        self.aplicar_coeficientes(model)
-        self.aplicar_reglas_internas(model)
-        self.actualizar_tendencias_y_commit(model)
+        # Snapshot estable de la iteración anterior
+        model.prev_props = dict(model.props)
 
-        # opcional
+        fuerzas_externas = self.aplicar_reglas_internas(model)
+        lambda_dinamico = self._compute_lambda_factor(model)
+
+        nuevas_props = {}
+
+        for i, prop in enumerate(PROP_KEYS):
+            valor_actual = float(model.prev_props.get(prop, self.E_EQUILIBRIO))
+            valor_actual = self._sanitize_input_value(valor_actual)
+
+            F_neto = float(fuerzas_externas.get(prop, 0.0))
+
+            # Fuerza restauradora:
+            # si valor_actual > equilibrio, empuja hacia abajo.
+            # si valor_actual < equilibrio, empuja hacia arriba.
+            F_res = -lambda_dinamico * (valor_actual - self.E_EQUILIBRIO)
+
+            F_efectiva = F_neto + F_res
+
+            nuevo_valor = self._bounded_step(valor_actual, F_efectiva)
+            nuevas_props[prop] = nuevo_valor
+
+            delta_real = nuevo_valor - valor_actual
+            model.trends[i] = self._trend_from_delta(delta_real)
+
+        model.props.update(nuevas_props)
+
         try:
             model.compute_intelligence()
         except Exception:
             pass
-    
-    # ================================================================
-    # 7) Helpers para intersecciones
-    # ================================================================
-    def _zero_props_dict(self):
-        return {k: 0.0 for k in PROP_KEYS}
-
-    def _sum_props_dicts(self, a: dict, b: dict) -> dict:
-        out = self._zero_props_dict()
-        for k in PROP_KEYS:
-            out[k] = float(a.get(k, 0.0)) + float(b.get(k, 0.0))
-        return out
-
-    def _build_intersection_name(self, parent_models):
-        names = [(m.nombre or f"Factor {m.factor_id}") for m in parent_models]
-        return " ∩ ".join(names)
-    
-    def _avg_coef_valoracion(self, models):
-        if not models:
-            return 0.0
-        return sum(float(getattr(m, "coef_valoracion", 0.0)) for m in models) / len(models)
-
-    def _squash_intersection_value(self, x: float, alpha: float = 0.5) -> float:
-        x = float(x) * float(alpha)
-        return 3.5 + 3.5 * (x / (1.0 + abs(x)))
-
-    def _delta_has_signal(self, delta: dict, eps: float = 1e-12) -> bool:
-        """
-        True si el dict delta tiene al menos una componente con magnitud apreciable.
-        """
-        for k in PROP_KEYS:
-            if abs(float(delta.get(k, 0.0))) > eps:
-                return True
-        return False
 
     # ================================================================
-    # 8) Aplicar una celda direccional source -> target sobre acumulador
+    # 4) Reglas direccionales A|B
     # ================================================================
     def _apply_directional_cell(self, source_model, target_model, row_idx_1b, col_idx_1b, cell_dict, out_delta):
         """
-        Evalúa una celda de la matriz source|target y, si dispara,
-        ACUMULA el impacto en out_delta[prop_col].
+        Evalúa una celda de la matriz source|target.
 
-        source_model: factor que dispara la regla
-        target_model: factor destino conceptual
-        row_idx_1b / col_idx_1b: 1..5
-        cell_dict: {'type':'rules_v2', 'data':[...], 'int':1.0, 'prob':1.0}
-        out_delta: dict acumulador de impactos sobre la intersección
-
-        Reglas:
-        - Las condiciones se evalúan usando source_model.trends
-        - El moderador se toma desde source_model.prev_props
-        - NO modifica ni source ni target
+        No modifica directamente la intersección.
+        Solo acumula fuerza sobre out_delta.
         """
         if not isinstance(cell_dict, dict):
             return
+
         if cell_dict.get("type") != "rules_v2":
             return
 
         trend = getattr(source_model, "trends", None)
+
         if not isinstance(trend, list) or len(trend) != 5:
             trend = [0, 0, 0, 0, 0]
 
         data = cell_dict.get("data", [])
         ok, eff = self.eval_rules_v2_data(data, trend)
+
         if not ok or eff is None:
             return
 
         prob = float(cell_dict.get("prob", 1.0) or 1.0)
-        numero = random.random()
-        if prob < 1.0 and numero > prob:
+
+        if prob < 1.0 and random.random() > prob:
             return
 
         intensity = float(cell_dict.get("int", 1.0) or 1.0)
 
         r0 = int(row_idx_1b) - 1
         c0 = int(col_idx_1b) - 1
+
         if not (0 <= r0 < 5 and 0 <= c0 < 5):
             return
 
-        prop_row = PROP_KEYS[r0]   # moderador tomado del source
-        prop_col = PROP_KEYS[c0]   # propiedad afectada en la interacción
+        prop_row = PROP_KEYS[r0]
+        prop_col = PROP_KEYS[c0]
 
-        # Snapshot estable del tick
         source_prev = getattr(source_model, "prev_props", None) or {}
-        moderador = float(source_prev.get(prop_row, 0.0))
+        moderador = float(source_prev.get(prop_row, self.E_EQUILIBRIO))
+        moderador = self._sanitize_input_value(moderador)
 
-        # Misma lógica base que usás internamente, pero sobre prev_props
-        fuerza = (moderador) * intensity
-        delta = float(eff) * fuerza
+        fuerza = self.base_step * (moderador / self.K_MAX) * intensity
+        delta_fuerza = float(eff) * fuerza
 
-        out_delta[prop_col] = float(out_delta.get(prop_col, 0.0)) + delta
+        out_delta[prop_col] = float(out_delta.get(prop_col, 0.0)) + delta_fuerza
 
-    # ================================================================
-    # 9) Impacto dirigido entre dos factores: source -> target
-    # ================================================================
     def calcular_impacto_entre_factores(self, source_model, target_model):
         """
-        Calcula el impacto dirigido source -> target.
-
-        - Busca reglas con clave: "{source.componente}|{target.componente}"
-        - Evalúa usando source_model.trends
-        - Usa source_model.prev_props como moderador
-        - NO modifica ni source ni target
-        - Devuelve un dict con deltas por propiedad
+        Devuelve las fuerzas generadas por source_model hacia target_model.
         """
         self._ensure_state(source_model)
         self._ensure_state(target_model)
@@ -452,13 +528,13 @@ class SimulationEngine:
 
         source_comp = (getattr(source_model, "componente", None) or "").strip()
         target_comp = (getattr(target_model, "componente", None) or "").strip()
+
         if not source_comp or not target_comp:
             return out_delta
 
         key = f"{source_comp}|{target_comp}"
         matrix = self.rules_db.get(key)
 
-        # Si no hay matriz, la relación es nula
         if not isinstance(matrix, dict):
             return out_delta
 
@@ -474,7 +550,7 @@ class SimulationEngine:
                         row_idx_1b=int(row_str),
                         col_idx_1b=int(col_str),
                         cell_dict=cell,
-                        out_delta=out_delta
+                        out_delta=out_delta,
                     )
                 except Exception:
                     continue
@@ -482,121 +558,166 @@ class SimulationEngine:
         return out_delta
 
     # ================================================================
-    # 10) Procesar UNA intersección de 2..n factores
+    # 5) Dinámica homeostática de intersecciones
     # ================================================================
+    def _ensure_intersection_state(self, inter_model):
+        """
+        Inicializa estado dinámico de una intersección.
+        IntersectionModel no necesariamente declara prev_props/trends,
+        pero Python permite agregarlos dinámicamente.
+        """
+        if getattr(inter_model, "props", None) is None or not isinstance(inter_model.props, dict):
+            inter_model.props = self._equilibrium_props_dict()
+
+        for k in PROP_KEYS:
+            if k not in inter_model.props:
+                inter_model.props[k] = self.E_EQUILIBRIO
+
+        if not isinstance(getattr(inter_model, "prev_props", None), dict) or not inter_model.prev_props:
+            inter_model.prev_props = dict(inter_model.props)
+
+        for k in PROP_KEYS:
+            if k not in inter_model.prev_props:
+                inter_model.prev_props[k] = float(inter_model.props.get(k, self.E_EQUILIBRIO))
+
+        if not isinstance(getattr(inter_model, "trends", None), list) or len(inter_model.trends) != 5:
+            inter_model.trends = [0, 0, 0, 0, 0]
+
+    def _compute_lambda_intersection(self, inter_model, parent_models) -> float:
+        """
+        Resiliencia dinámica de la intersección heredada de los padres.
+        """
+        c_mant_padres = [
+            float(getattr(m, "coef_mantenimiento", 1.0) or 1.0)
+            for m in parent_models
+        ]
+
+        c_mant = sum(c_mant_padres) / len(c_mant_padres) if c_mant_padres else 1.0
+        c_val = self._avg_coef_valoracion(parent_models)
+
+        mc_actual = float(inter_model.prev_props.get("masa_critica", self.E_EQUILIBRIO))
+        mc_actual = self._sanitize_input_value(mc_actual)
+
+        lambda_dinamico = (
+            0.015
+            * c_mant
+            * (1.0 + c_val)
+            * max(0.5, mc_actual / self.E_EQUILIBRIO)
+        )
+
+        return max(0.0, lambda_dinamico)
+
     def procesar_interseccion(self, inter_model):
         """
-        Recalcula UNA intersección en el tick actual.
+        Procesa una intersección.
 
-        Criterio numérico:
-        - Se consideran todos los pares dirigidos fi -> fj con i != j
-        - Se acumula un balance bruto por propiedad
-        - Se normaliza por cantidad de relaciones válidas
-        - El resultado bruto se proyecta al rango (0,7)
-        usando 3.5 como punto de equilibrio
+        La intersección recibe fuerzas desde todas las relaciones direccionales
+        entre sus factores padre, y luego se actualiza con la misma lógica
+        acotada-homeostática que los factores.
         """
         if inter_model is None or getattr(inter_model, "key", None) is None:
             return
 
         parent_ids = list(getattr(inter_model.key, "parent_ids", ()) or ())
-        if len(parent_ids) < 2:
-            inter_model.props = self._zero_props_dict()
-            inter_model.coef_valoracion = 0.0
-            inter_model.iteration = self.iteracion
-            return
 
-        # --------------------------------------------------
-        # 1) Obtener factores padre vivos
-        # --------------------------------------------------
         parent_models = []
+
         for fid in parent_ids:
             fm = self.factors.get(fid)
+
             if fm is not None and getattr(fm, "alive", True):
                 self._ensure_state(fm)
                 parent_models.append(fm)
 
-        # Si quedan menos de 2 factores válidos/vivos, la intersección no aporta
         if len(parent_models) < 2:
-            inter_model.props = self._zero_props_dict()
-            inter_model.coef_valoracion = self._avg_coef_valoracion(parent_models)
-            inter_model.iteration = self.iteracion
             return
 
-        # --------------------------------------------------
-        # 2) Acumular balances brutos
-        # --------------------------------------------------
+        self._ensure_intersection_state(inter_model)
+
+        # Snapshot estable de la iteración anterior
+        inter_model.prev_props = dict(inter_model.props)
+
+        # 1. Acumular fuerzas de todas las relaciones cruzadas
         total_balance = self._zero_props_dict()
         relation_count = 0
 
         n = len(parent_models)
+
         for i in range(n):
-            source = parent_models[i]
             for j in range(n):
                 if i == j:
                     continue
 
-                target = parent_models[j]
-                delta_dir = self.calcular_impacto_entre_factores(source, target)
+                delta_dir = self.calcular_impacto_entre_factores(
+                    parent_models[i],
+                    parent_models[j],
+                )
 
-                # Contar solo relaciones que realmente aportan señal
                 if self._delta_has_signal(delta_dir):
                     total_balance = self._sum_props_dicts(total_balance, delta_dir)
                     relation_count += 1
 
-        # --------------------------------------------------
-        # 3) Si no hubo relaciones efectivas, equilibrio
-        # --------------------------------------------------
-        if relation_count == 0:
-            inter_model.props = {k: 3.5 for k in PROP_KEYS}
-            inter_model.name = self._build_intersection_name(parent_models)
-            inter_model.order = len(parent_models)
-            inter_model.coef_valoracion = self._avg_coef_valoracion(parent_models)
-            inter_model.iteration = self.iteracion
-            return
+        # 2. Promediar impactos para evitar que las intersecciones de mayor orden
+        # exploten solo por tener más relaciones.
+        fuerzas_externas = self._zero_props_dict()
 
-        # --------------------------------------------------
-        # 4) Normalizar + squash al rango (0,7)
-        # --------------------------------------------------
-        final_props = self._zero_props_dict()
+        if relation_count > 0:
+            for k in PROP_KEYS:
+                fuerzas_externas[k] = total_balance[k] / relation_count
 
-        for k in PROP_KEYS:
-            raw_balance = float(total_balance.get(k, 0.0)) / float(relation_count)
-            final_props[k] = self._squash_intersection_value(raw_balance)
+        # 3. Resiliencia heredada
+        c_val = self._avg_coef_valoracion(parent_models)
+        lambda_dinamico = self._compute_lambda_intersection(inter_model, parent_models)
 
-        # --------------------------------------------------
-        # 5) Guardar resultado
-        # --------------------------------------------------
-        inter_model.props = final_props
+        nuevas_props = {}
+
+        for i, prop in enumerate(PROP_KEYS):
+            valor_actual = float(inter_model.prev_props.get(prop, self.E_EQUILIBRIO))
+            valor_actual = self._sanitize_input_value(valor_actual)
+
+            F_neto = float(fuerzas_externas.get(prop, 0.0))
+
+            F_res = -lambda_dinamico * (valor_actual - self.E_EQUILIBRIO)
+
+            F_efectiva = F_neto + F_res
+
+            nuevo_valor = self._bounded_step(valor_actual, F_efectiva)
+            nuevas_props[prop] = nuevo_valor
+
+            delta_real = nuevo_valor - valor_actual
+            inter_model.trends[i] = self._trend_from_delta(delta_real)
+
+        inter_model.props.update(nuevas_props)
+
         inter_model.name = self._build_intersection_name(parent_models)
         inter_model.order = len(parent_models)
-        inter_model.coef_valoracion = self._avg_coef_valoracion(parent_models)
+        inter_model.coef_valoracion = c_val
         inter_model.iteration = self.iteracion
 
-    # ================================================================
-    # 11) Procesar TODAS las intersecciones registradas
-    # ================================================================
     def procesar_intersecciones(self):
-        """
-        Recorre todas las IntersectionModel del registry y recalcula sus props
-        según la suma de todas las interacciones binarias dirigidas entre los
-        factores involucrados.
-        """
         for inter in self.intersections.all():
             try:
                 self.procesar_interseccion(inter)
             except Exception:
                 continue
-    
+
     # ================================================================
-    # 12) Tick interno (todos los factores)
+    # 6) Tick interno principal
     # ================================================================
     def run_step_internal_only(self):
-        # 1) dinámica interna de factores
+        """
+        Ejecuta un tick completo del motor:
+
+        1. Procesa factores vivos.
+        2. Procesa intersecciones.
+        3. Incrementa iteración.
+        """
         for m in self.factors.alive_models():
             self.procesar_factor_interno(m)
 
-        # 2) dinámica de intersecciones
         self.procesar_intersecciones()
 
         self.iteracion += 1
+        print(f"Iteración {self.iteracion} completada (Modelo Homeostático Acotado).")
+
         return True

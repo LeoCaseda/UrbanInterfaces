@@ -10,7 +10,7 @@ from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
 import matplotlib.pyplot as plt 
 from .drawing_view import DrawingView
-from core.simulation import SimulationEngine
+from core.simulation_actual import SimulationEngine
 import json
 import os
 
