@@ -228,7 +228,6 @@ class Main_Frame(QWidget):
         row += 1
         
         self.ed_nombre = add_row(row, "Nombre:", "none"); row += 1
-        self.ed_nombre = add_row(row, "Nombre:", "none"); row += 1
         
         self.ed_tipo = add_row(row, "Tipo:", "none"); row += 1
         self.ed_tipo.setReadOnly(True)
@@ -237,16 +236,7 @@ class Main_Frame(QWidget):
         self.ed_comp = add_row(row, "Comp.:", "none"); row += 1
         self.ed_comp.setReadOnly(True)
         self.ed_comp.setObjectName("ReadOnly")
-        
-        self.ed_tipo = add_row(row, "Tipo:", "none"); row += 1
-        self.ed_tipo.setReadOnly(True)
-        self.ed_tipo.setObjectName("ReadOnly")
-        
-        self.ed_comp = add_row(row, "Comp.:", "none"); row += 1
-        self.ed_comp.setReadOnly(True)
-        self.ed_comp.setObjectName("ReadOnly")
-        
-        
+
         # Conectar el cambio y poblar la lista inicial
         #self.Tipo.currentTextChanged.connect(self._actualizar_componentes)
         #self._actualizar_componentes(self.Tipo.currentText())
