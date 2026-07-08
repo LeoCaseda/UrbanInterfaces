@@ -205,9 +205,8 @@ class DrawingView(QGraphicsView):
         Programa el cálculo de intersecciones con un pequeño retraso
         para evitar cálculos repetitivos durante el arrastre.
         """
-        if (self.enable_drawing):
-            self._intersection_timer.stop()
-            self._intersection_timer.start(100)  # 100ms de retraso
+        self._intersection_timer.stop()
+        self._intersection_timer.start(100)  # 100ms de retraso
             
 
     def _intersection_brush_for_order(self, k: int) -> QBrush:
