@@ -17,18 +17,18 @@ class SimulationEngine:
         self.rules_db = rules_db  # dict: {"COMP|COMP": {"1": {"2": {...}, ...}, ...}, ...}
 
         # Parámetros globales
-        self.threshold = 0.001
+        self.threshold = 0.1
         self.base_step = 0.006
         self.iteracion = 0
 
         # Escala del modelo
         self.K_MAX = 7.0
-        self.K_MIN = 0.0
+        self.K_MIN = 1.0
         self.E_EQUILIBRIO = 4.0
 
         # Protección numérica para exp().
         # No es un recorte de escala del modelo; evita overflow matemático.
-        self.EXP_FORCE_LIMIT = 60.0
+        self.EXP_FORCE_LIMIT = 100.0
 
     # ================================================================
     # 0) Estado mínimo y helpers
