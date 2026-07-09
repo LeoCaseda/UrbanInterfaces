@@ -599,12 +599,6 @@ class DrawingView(QGraphicsView):
         scene_pos = self.mapToScene(event.pos())
 
         if event.button() == Qt.LeftButton and self.draw_mode == "Select":
-            # 3) click vacío -> deseleccionar
-            if self._selected_shape is not None:
-                self._selected_shape.setEditable(False)
-            self._selected_shape = None
-            self.selectedShapeChanged.emit(None)
-            self.editable_item = None
 
             scene_pos = self.mapToScene(event.pos())
             items = self.scene.items(scene_pos)
@@ -698,28 +692,34 @@ class DrawingView(QGraphicsView):
                 return
 
             # =========================================================
-            # B) DRAWING_FRAME: EDITABLE (tu lógica actual)
+            # B) DRAWING_FRAME: EDITABLE
             # =========================================================
 
-            # 1) si tocó un handle -> habilitar edición del editable correspondiente
+            # 1) Si tocó un handle, NO deseleccionar antes.
             for it in items:
                 if isinstance(it, HandleItem):
                     editable = self._editable_from_clicked_item(it)
+
                     if editable is not None and editable in self.shapes:
                         if self._selected_shape is not None and self._selected_shape is not editable:
                             self._selected_shape.setEditable(False)
+
                         self._selected_shape = editable
+                        self.selectedShapeChanged.emit(editable)
                         self.editable_item = editable
                         editable.setEditable(True)
-                    return super().mousePressEvent(event)
 
-            # 2) si tocó figura -> seleccionarla y habilitar edición
+                        return super().mousePressEvent(event)
+
+            # 2) Si tocó una figura o segmento, seleccionarla.
             editable = None
-            for it in items:  # items = self.scene.items(scene_pos)
-                # SALTEAR intersecciones visuales
+
+            for it in items:
                 if it in self._intersection_visuals:
                     continue
+
                 candidate = self._editable_from_clicked_item(it)
+
                 if candidate is not None and candidate in self.shapes:
                     editable = candidate
                     break
@@ -727,26 +727,22 @@ class DrawingView(QGraphicsView):
             if editable is not None:
                 if self._selected_shape is not None and self._selected_shape is not editable:
                     self._selected_shape.setEditable(False)
+
                 self._selected_shape = editable
                 self.selectedShapeChanged.emit(editable)
                 self.editable_item = editable
                 editable.setEditable(True)
-                return super().mousePressEvent(event)
-            if editable is not None and editable in self.shapes:
-                if self._selected_shape is not None and self._selected_shape is not editable:
-                    self._selected_shape.setEditable(False)
-                self._selected_shape = editable
-                self.selectedShapeChanged.emit(editable)
-                self.editable_item = editable
-                editable.setEditable(True)
+
                 return super().mousePressEvent(event)
 
-            # 3) click vacío -> deseleccionar
+            # 3) Recién acá, si no tocó ni handle ni figura, es click vacío.
             if self._selected_shape is not None:
                 self._selected_shape.setEditable(False)
+
             self._selected_shape = None
             self.selectedShapeChanged.emit(None)
             self.editable_item = None
+
             return super().mousePressEvent(event)
 
         elif event.button() == Qt.LeftButton and self.draw_mode == "Polyline":

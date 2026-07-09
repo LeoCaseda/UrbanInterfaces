@@ -212,8 +212,30 @@ class EditablePathItem(QGraphicsObject):
         self.min_step = 2.0
         self.rdp_eps = 3.0
         self.chaikin = 0
-        
+
+        # ------------------------------------------------------------
+        # Freehand avanzado:
+        # - raw_original_points: trazo original capturado, no se modifica.
+        # - raw_working_points: trazo crudo de trabajo, luego podrá deformarse
+        #   cuando el usuario edite handles.
+        # - base_source_indices: indica de qué punto crudo viene cada handle base.
+        # ------------------------------------------------------------
+        self._raw_original_points = [QPointF(first_point)]
+        self._raw_working_points = [QPointF(first_point)]
+        self._base_source_indices = [0]
+
+        # Item visual para dibujar la curva suavizada por Chaikin.
+        # Los handles siguen siendo los puntos base limpios.
+        self._visual_item = QGraphicsPathItem(parent=self)
+        self._visual_item.setAcceptedMouseButtons(Qt.NoButton)
+        self._visual_item.setFlag(QGraphicsPathItem.GraphicsItemFlag.ItemIsSelectable, False)
+        self._visual_item.setFlag(QGraphicsPathItem.GraphicsItemFlag.ItemIsFocusable, False)
+        self._visual_item.setZValue(4)
+        self._visual_item.setBrush(QBrush(Qt.NoBrush))
+        self._visual_item.setVisible(False)
+                
         h0 = HandleItem(first_point, radius=4.0, parent=self, pen_to_next=self._default_pen)
+        self._connect_handle(h0)
         self._handles.append(h0)
 
         self.setFlag(self.GraphicsItemFlag.ItemHasNoContents, True)
@@ -223,27 +245,26 @@ class EditablePathItem(QGraphicsObject):
     # ========================================================================
     def path(self) -> QPainterPath:
         """
-        Construye y retorna un QPainterPath que representa la geometría completa
-        de esta figura (todos sus segmentos unidos).
-        
-        Este método es ESENCIAL para que el cálculo de intersecciones funcione.
+        Devuelve la geometría real de la figura.
+            Para Freehand:
+            - Chaikin 0: usa los handles base.
+            - Chaikin 1..3: usa una curva visual suavizada,
+            pero los handles editables siguen siendo los base.
         """
+        pts = self._get_visual_points()
+
         path = QPainterPath()
-        
-        if not self._handles or len(self._handles) < 2:
-            return path  # Path vacío
-        
-        # Comenzar desde el primer handle
-        path.moveTo(self._handles[0].pos())
-        
-        # Conectar todos los handles en orden
-        for i in range(1, len(self._handles)):
-            path.lineTo(self._handles[i].pos())
-        
-        # Si está cerrada, cerrar el path
+        if not pts or len(pts) < 2:
+            return path
+
+        path.moveTo(pts[0])
+
+        for p in pts[1:]:
+            path.lineTo(p)
+
         if self._closed:
             path.closeSubpath()
-        
+
         return path
 
     # ========================================================================
@@ -320,15 +341,22 @@ class EditablePathItem(QGraphicsObject):
             s.setZValue(1500 if editable else 5)
 
         self.update()
+        self._sync_visual_path()
 
     def add_point(self, pt: QPointF, pen: QPen) -> QGraphicsPathItem:
         if self._closed:
             return None
 
+        if self._shape_type == "Freehand":
+            self._raw_original_points.append(QPointF(pt))
+            self._raw_working_points.append(QPointF(pt))
+
         h_new = HandleItem(pt, radius=4.0, parent=self, pen_to_next=self._default_pen)
-        
+        self._connect_handle(h_new)
+
         if self._handles:
             h_new.setEditable(self._handles[0].isVisible())
+
         if self._handles:
             h_last = self._handles[-1]
             h_last.setPenToNext(pen)
@@ -338,6 +366,8 @@ class EditablePathItem(QGraphicsObject):
 
         self._handles.append(h_new)
         self.prepareGeometryChange()
+        self._sync_visual_path()
+
         return self._segments[-1] if self._segments else None
 
     def close(self, pen: QPen) -> QGraphicsPathItem:
@@ -352,9 +382,11 @@ class EditablePathItem(QGraphicsObject):
         self.segmentAdded.emit(seg)
         self.prepareGeometryChange()
         self.setEditable(False)
+        self._sync_visual_path()
+        
         return seg
     
-    def rebuild_from_points(self, points: list, pen: QPen):
+    def rebuild_from_points(self, points: list, pen: QPen, update_raw: bool = True, source_indices: list | None = None):
         if not points or len(points) < 2:
             return
 
@@ -370,10 +402,12 @@ class EditablePathItem(QGraphicsObject):
         self._default_pen = QPen(pen)
 
         h0 = HandleItem(points[0], radius=4.0, parent=self, pen_to_next=self._default_pen)
+        self._connect_handle(h0)
         self._handles.append(h0)
 
         for pt in points[1:]:
             h_new = HandleItem(pt, radius=4.0, parent=self, pen_to_next=self._default_pen)
+            self._connect_handle(h_new)
             h_last = self._handles[-1]
             h_last.setPenToNext(pen)
             seg = SegmentItem(h_last, h_new, parent=self)
@@ -381,23 +415,131 @@ class EditablePathItem(QGraphicsObject):
             self._handles.append(h_new)
 
         self.prepareGeometryChange()
+        
+        if update_raw:
+            self._raw_original_points = [QPointF(p) for p in points]
+            self._raw_working_points = [QPointF(p) for p in points]
+            self._base_source_indices = list(range(len(points)))
+        else:
+            if source_indices is not None:
+                self._base_source_indices = list(source_indices)
+            else:
+                self._base_source_indices = list(range(len(points)))
+
+        self._sync_visual_path()
+        self.update()
+
+    def _get_base_points(self):
+        """
+        Puntos base actuales. Estos son los handles editables.
+        Equivalen a Chaikin 0.
+        """
+        return [QPointF(h.pos()) for h in self._handles]
+
+
+    def _get_visual_points(self):
+        """
+        Puntos usados para dibujar/calcular la geometría visible.
+
+        Importante:
+        Chaikin NO modifica handles.
+        Solo genera puntos visuales derivados de los handles base.
+        """
+        base = self._get_base_points()
+
+        if len(base) < 2:
+            return base
+
+        if self._shape_type != "Freehand":
+            return base
+
+        ch = max(0, min(3, int(getattr(self, "chaikin", 0))))
+
+        if ch <= 0:
+            return base
+
+        return smooth_chaikin(base, iters=ch, closed=bool(self._closed))
+
+
+    def _sync_visual_path(self):
+        """
+        Sincroniza el item visual suavizado.
+
+        Si Chaikin está en 0, no se muestra un item visual extra.
+        Si Chaikin > 0, se muestra la curva suavizada.
+        Los segmentos base pueden seguir visibles durante edición para mostrar handles.
+        """
+        if not hasattr(self, "_visual_item") or self._visual_item is None:
+            return
+
+        visual_path = self.path()
+
+        self.prepareGeometryChange()
+        self._visual_item.setPath(visual_path)
+
+        show_visual = (
+            self._shape_type == "Freehand"
+            and int(getattr(self, "chaikin", 0)) > 0
+            and not visual_path.isEmpty()
+        )
+
+        self._visual_item.setVisible(show_visual)
+
+        pen = QPen(self._default_pen)
+        pen.setCapStyle(Qt.RoundCap)
+        pen.setJoinStyle(Qt.RoundJoin)
+        self._visual_item.setPen(pen)
+
+        # Si hay suavizado y NO está en edición, ocultamos los segmentos rectos base
+        # para que el usuario vea solo la curva limpia.
+        # Si está en edición, dejamos segmentos + handles visibles como guía.
+        for seg in self._segments:
+            try:
+                seg.setVisible((not show_visual) or bool(self._editing))
+            except Exception:
+                pass
+
         self.update()
 
     def simplify_freehand(self, min_step: float | None = None, rdp_eps: float | None = None, keep_at_least: int = 6):
-        pts = self.current_points()
-        if len(pts) < 3:
+        """
+        Limpia el trazo freehand usando:
+        1) distancia mínima
+        2) RDP
+
+        El resultado se convierte en handles base editables.
+        Chaikin NO genera handles: solo se aplica visualmente desde esos puntos base.
+        """
+        if self._shape_type != "Freehand":
+            return
+
+        # Usamos raw_working_points como fuente.
+        # Si por compatibilidad no existe, caemos a current_points().
+        raw = getattr(self, "_raw_working_points", None)
+        if not raw or len(raw) < 3:
+            raw = self.current_points()
+
+        if len(raw) < 3:
             return
 
         ms = self.min_step if min_step is None else float(min_step)
         eps = self.rdp_eps if rdp_eps is None else float(rdp_eps)
 
-        pts2 = filter_min_step(pts, ms)
-        pts3 = simplify_rdp(pts2, eps)
+        pts2, idx2 = filter_min_step_with_indices(raw, ms)
+        pts3, idx3 = simplify_rdp_with_indices(pts2, idx2, eps)
 
         if len(pts3) < max(2, int(keep_at_least)):
-            pts3 = pts2 if len(pts2) >= 2 else pts
+            pts3 = pts2 if len(pts2) >= 2 else raw
+            idx3 = idx2 if len(pts2) >= 2 else list(range(len(raw)))
 
-        self.rebuild_from_points(pts3, self._default_pen)
+        self.rebuild_from_points(
+            pts3,
+            self._default_pen,
+            update_raw=False,
+            source_indices=idx3
+        )
+
+        self._sync_visual_path()
 
     def remove_handle(self, handle: 'HandleItem'):
         if handle not in self._handles:
@@ -433,18 +575,91 @@ class EditablePathItem(QGraphicsObject):
         for h in self._handles:
             h.setZValue(2000 if editable else 10)
 
-        self.prepareGeometryChange()
-        self.update()
+        self._after_geometry_changed()
+
+    def _on_handle_position_changed(self, pos=None):
+        """
+        Se ejecuta cada vez que un handle cambia de posición.
+
+        Actualiza:
+        - el path visual suavizado por Chaikin
+        - la geometría real usada por path()
+        - el repintado de la escena
+        """
+        try:
+            self.prepareGeometryChange()
+            self._sync_visual_path()
+            self.update()
+
+            sc = self.scene()
+            if sc is not None:
+                sc.update(self.sceneBoundingRect())
+
+        except RuntimeError:
+            pass
+        except Exception as e:
+            print(f"Error actualizando curva visual por movimiento de handle: {e}")
+
+    def _connect_handle(self, handle):
+        """
+        Conecta un handle con la actualización visual del EditablePathItem.
+        Evita que la curva Chaikin quede desactualizada al mover nodos.
+        """
+        if handle is None:
+            return
+
+        try:
+            handle.positionChanged.disconnect(self._on_handle_position_changed)
+        except Exception:
+            pass
+
+        try:
+            handle.positionChanged.connect(self._on_handle_position_changed)
+        except Exception:
+            pass
+    
+    def _after_geometry_changed(self):
+        """
+        Se llama cuando cambia la geometría base:
+        - se agregó un handle
+        - se eliminó un handle
+        - se reconstruyeron segmentos
+        - cambió la forma base
+
+        Fuerza la actualización inmediata de la curva visual Chaikin.
+        """
+        try:
+            self.prepareGeometryChange()
+            self._sync_visual_path()
+            self.update()
+
+            sc = self.scene()
+            if sc is not None:
+                sc.update(self.sceneBoundingRect())
+
+        except RuntimeError:
+            pass
+        except Exception as e:
+            print(f"Error en _after_geometry_changed: {e}")
 
     def _on_segment_double_clicked(self, segment: 'SegmentItem', scene_pos: QPointF):
         if self._closed is True and len(self._handles) < 3:
             return
 
         h1, h2 = segment.handles
-        new_pt = _project_point_on_segment(scene_pos, h1.pos(), h2.pos())
+        
+
+        if self._shape_type == "Freehand" and int(getattr(self, "chaikin", 0)) > 0:
+            # En figuras suavizadas, respetamos más el punto visual donde el usuario hizo doble click.
+            new_pt = self.mapFromScene(scene_pos)
+        else:
+            # En figuras sin suavizado, proyectar al segmento recto tiene sentido.
+            new_pt = _project_point_on_segment(scene_pos, h1.pos(), h2.pos())
+
         old_pen = h1.penToNext()
 
         h_new = HandleItem(new_pt, radius=4.0, parent=self, pen_to_next=old_pen)
+        self._connect_handle(h_new)
         h_new.setEditable(h1.isVisible())
 
         i1 = self._handles.index(h1)
@@ -453,9 +668,10 @@ class EditablePathItem(QGraphicsObject):
             insert_at = i1 + 1
         else:
             insert_at = min(i1, i2) + 1
+        
         self._handles.insert(insert_at, h_new)
-
         self._rebuild_segments()
+        self._after_geometry_changed()
 
     def set_simplify_params(self, min_step=None, rdp_eps=None, chaikin=None):
         if min_step is not None:
@@ -472,7 +688,8 @@ class EditablePathItem(QGraphicsObject):
         self.rdp_eps = float(value)
 
     def set_chaikin(self, value: int):
-        self.chaikin = int(value)
+        self.chaikin = max(0, min(3, int(value)))
+        self._sync_visual_path()
 
     def isClosed(self) -> bool:
         return self._closed
@@ -568,6 +785,49 @@ def simplify_rdp(points, epsilon=2.0):
         return left[:-1] + right
     else:
         return [a, b]
+    
+def filter_min_step_with_indices(points, min_step=1.5):
+    if not points:
+        return [], []
+
+    out = [points[0]]
+    idxs = [0]
+    ms2 = min_step * min_step
+
+    for i, p in enumerate(points[1:], start=1):
+        if _dist2(p, out[-1]) >= ms2:
+            out.append(p)
+            idxs.append(i)
+
+    return out, idxs
+
+
+def simplify_rdp_with_indices(points, indices, epsilon=2.0):
+    if len(points) < 3:
+        return list(points), list(indices)
+
+    a, b = points[0], points[-1]
+    dmax, idx = 0.0, 0
+
+    for i in range(1, len(points) - 1):
+        d = _perp_dist(points[i], a, b)
+        if d > dmax:
+            idx, dmax = i, d
+
+    if dmax > epsilon:
+        left_pts, left_idxs = simplify_rdp_with_indices(
+            points[:idx + 1],
+            indices[:idx + 1],
+            epsilon
+        )
+        right_pts, right_idxs = simplify_rdp_with_indices(
+            points[idx:],
+            indices[idx:],
+            epsilon
+        )
+        return left_pts[:-1] + right_pts, left_idxs[:-1] + right_idxs
+
+    return [a, b], [indices[0], indices[-1]]
 
 def smooth_chaikin(points, iters=1, closed=True):
     if len(points) < 3:
