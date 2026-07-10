@@ -224,6 +224,16 @@ class EditablePathItem(QGraphicsObject):
         self._raw_working_points = [QPointF(first_point)]
         self._base_source_indices = [0]
 
+
+        # Indica si el usuario ya modificó manualmente algún handle.
+        # Sirve para saber que raw_working_points ya no es exactamente el trazo original,
+        # sino una versión deformada por edición manual.
+        self._manual_edit_applied = False
+
+        # Evita que actualizaciones internas disparen deformaciones accidentales.
+        self._updating_from_internal_operation = False
+
+
         # Item visual para dibujar la curva suavizada por Chaikin.
         # Los handles siguen siendo los puntos base limpios.
         self._visual_item = QGraphicsPathItem(parent=self)
@@ -347,9 +357,12 @@ class EditablePathItem(QGraphicsObject):
         if self._closed:
             return None
 
+        # En Freehand guardamos también el punto crudo,
+        # pero NO frenamos la creación visual del handle.
         if self._shape_type == "Freehand":
-            self._raw_original_points.append(QPointF(pt))
-            self._raw_working_points.append(QPointF(pt))
+            p = QPointF(pt)
+            self._raw_original_points.append(QPointF(p))
+            self._raw_working_points.append(QPointF(p))
 
         h_new = HandleItem(pt, radius=4.0, parent=self, pen_to_next=self._default_pen)
         self._connect_handle(h_new)
@@ -385,49 +398,66 @@ class EditablePathItem(QGraphicsObject):
         self._sync_visual_path()
         
         return seg
-    
+
+
     def rebuild_from_points(self, points: list, pen: QPen, update_raw: bool = True, source_indices: list | None = None):
+        
         if not points or len(points) < 2:
             return
 
-        for seg in list(self._segments):
-            seg.setParentItem(None)
-        self._segments.clear()
+        was_closed = bool(getattr(self, "_closed", False))
+        was_editing = bool(getattr(self, "_editing", False))
 
-        for h in list(self._handles):
-            h.setParentItem(None)
-        self._handles.clear()
+        self._updating_from_internal_operation = True
 
-        self._closed = False
-        self._default_pen = QPen(pen)
+        try:
+            self.prepareGeometryChange()
 
-        h0 = HandleItem(points[0], radius=4.0, parent=self, pen_to_next=self._default_pen)
-        self._connect_handle(h0)
-        self._handles.append(h0)
+            # CLAVE: eliminar realmente handles y segmentos anteriores
+            self._clear_handles_and_segments()
 
-        for pt in points[1:]:
-            h_new = HandleItem(pt, radius=4.0, parent=self, pen_to_next=self._default_pen)
-            self._connect_handle(h_new)
-            h_last = self._handles[-1]
-            h_last.setPenToNext(pen)
-            seg = SegmentItem(h_last, h_new, parent=self)
-            self._segments.append(seg)
-            self._handles.append(h_new)
+            self._closed = False
+            self._default_pen = QPen(pen)
 
-        self.prepareGeometryChange()
-        
-        if update_raw:
-            self._raw_original_points = [QPointF(p) for p in points]
-            self._raw_working_points = [QPointF(p) for p in points]
-            self._base_source_indices = list(range(len(points)))
-        else:
-            if source_indices is not None:
-                self._base_source_indices = list(source_indices)
-            else:
+            h0 = HandleItem(points[0], radius=4.0, parent=self, pen_to_next=self._default_pen)
+            self._connect_handle(h0)
+            self._handles.append(h0)
+
+            for pt in points[1:]:
+                h_new = HandleItem(pt, radius=4.0, parent=self, pen_to_next=self._default_pen)
+                self._connect_handle(h_new)
+
+                h_last = self._handles[-1]
+                h_last.setPenToNext(pen)
+
+                seg = SegmentItem(h_last, h_new, parent=self)
+                self._segments.append(seg)
+                self._handles.append(h_new)
+
+            # Si la figura ya estaba cerrada, reconstruimos también el segmento de cierre
+            self._closed = was_closed
+            self._rebuild_segments()
+
+            # Mantener estado de edición:
+            # - durante dibujo inicial, luego close() lo ocultará
+            # - si el usuario estaba editando, los nuevos handles siguen visibles
+            self.setEditable(was_editing)
+
+            if update_raw:
+                self._raw_original_points = [QPointF(p) for p in points]
+                self._raw_working_points = [QPointF(p) for p in points]
                 self._base_source_indices = list(range(len(points)))
+            else:
+                if source_indices is not None:
+                    self._base_source_indices = list(source_indices)
+                else:
+                    self._base_source_indices = list(range(len(points)))
 
-        self._sync_visual_path()
-        self.update()
+            self._sync_visual_path()
+            self.update()
+
+        finally:
+            self._updating_from_internal_operation = False
 
     def _get_base_points(self):
         """
@@ -513,9 +543,8 @@ class EditablePathItem(QGraphicsObject):
         if self._shape_type != "Freehand":
             return
 
-        # Usamos raw_working_points como fuente.
-        # Si por compatibilidad no existe, caemos a current_points().
         raw = getattr(self, "_raw_working_points", None)
+
         if not raw or len(raw) < 3:
             raw = self.current_points()
 
@@ -540,6 +569,7 @@ class EditablePathItem(QGraphicsObject):
         )
 
         self._sync_visual_path()
+        self.update()
 
     def remove_handle(self, handle: 'HandleItem'):
         if handle not in self._handles:
@@ -553,12 +583,12 @@ class EditablePathItem(QGraphicsObject):
 
     def _rebuild_segments(self):
         for seg in list(self._segments):
-            seg.setParentItem(None)
+            self._discard_graphics_item(seg)
         self._segments.clear()
 
         n = len(self._handles)
         if n < 2:
-            self.prepareGeometryChange()
+            self._after_geometry_changed()
             return
 
         for i in range(n - 1):
@@ -576,17 +606,26 @@ class EditablePathItem(QGraphicsObject):
             h.setZValue(2000 if editable else 10)
 
         self._after_geometry_changed()
+        
 
-    def _on_handle_position_changed(self, pos=None):
+    def _on_handle_position_changed(self, handle=None, pos=None):
         """
         Se ejecuta cada vez que un handle cambia de posición.
 
         Actualiza:
+        - raw_working_points mediante una deformación local
         - el path visual suavizado por Chaikin
-        - la geometría real usada por path()
         - el repintado de la escena
         """
         try:
+            if self._updating_from_internal_operation:
+                self._sync_visual_path()
+                self.update()
+                return
+
+            if handle is not None:
+                self._deform_raw_working_points_from_handle(handle)
+
             self.prepareGeometryChange()
             self._sync_visual_path()
             self.update()
@@ -602,19 +641,28 @@ class EditablePathItem(QGraphicsObject):
 
     def _connect_handle(self, handle):
         """
-        Conecta un handle con la actualización visual del EditablePathItem.
-        Evita que la curva Chaikin quede desactualizada al mover nodos.
+        Conecta un handle con la actualización visual y geométrica del EditablePathItem.
+
+        Además guarda la última posición conocida del handle para poder calcular
+        desplazamientos cuando el usuario lo mueve manualmente.
         """
         if handle is None:
             return
 
         try:
-            handle.positionChanged.disconnect(self._on_handle_position_changed)
+            handle._last_raw_sync_pos = QPointF(handle.pos())
         except Exception:
             pass
 
         try:
-            handle.positionChanged.connect(self._on_handle_position_changed)
+            handle.positionChanged.disconnect()
+        except Exception:
+            pass
+
+        try:
+            handle.positionChanged.connect(
+                lambda pos, h=handle: self._on_handle_position_changed(h, pos)
+            )
         except Exception:
             pass
     
@@ -641,6 +689,161 @@ class EditablePathItem(QGraphicsObject):
             pass
         except Exception as e:
             print(f"Error en _after_geometry_changed: {e}")
+
+    def _deform_raw_working_points_from_handle(self, handle):
+        """
+        Propaga el movimiento de un handle base a raw_working_points.
+
+        No modifica raw_original_points.
+        Solo modifica raw_working_points, que representa la versión cruda editable
+        de la figura.
+
+        La deformación es local:
+        - el punto raw que originó el handle se mueve completo.
+        - los puntos raw cercanos se mueven parcialmente.
+        - los puntos raw próximos a los handles vecinos se mueven poco o nada.
+        """
+        if self._shape_type != "Freehand":
+            return
+
+        raw = getattr(self, "_raw_working_points", None)
+        source_indices = getattr(self, "_base_source_indices", None)
+
+        if not raw or not source_indices:
+            return
+
+        try:
+            handle_idx = self._handles.index(handle)
+        except ValueError:
+            return
+
+        if handle_idx < 0 or handle_idx >= len(source_indices):
+            return
+
+        raw_idx = int(source_indices[handle_idx])
+
+        if raw_idx < 0 or raw_idx >= len(raw):
+            return
+
+        try:
+            old_pos = QPointF(getattr(handle, "_last_raw_sync_pos", handle.pos()))
+            new_pos = QPointF(handle.pos())
+        except Exception:
+            return
+
+        delta = new_pos - old_pos
+
+        if abs(delta.x()) < 1e-9 and abs(delta.y()) < 1e-9:
+            return
+
+        # Actualizar la referencia para el próximo movimiento.
+        handle._last_raw_sync_pos = QPointF(new_pos)
+
+        # Definir vecindad en raw a partir de los handles vecinos.
+        if handle_idx > 0:
+            left_idx = int(source_indices[handle_idx - 1])
+        else:
+            left_idx = 0
+
+        if handle_idx + 1 < len(source_indices):
+            right_idx = int(source_indices[handle_idx + 1])
+        else:
+            right_idx = len(raw) - 1
+
+        left_idx = max(0, min(left_idx, len(raw) - 1))
+        right_idx = max(0, min(right_idx, len(raw) - 1))
+
+        # Asegurar orden.
+        if left_idx > right_idx:
+            left_idx, right_idx = right_idx, left_idx
+
+        # Evitar tramos degenerados.
+        if left_idx == right_idx:
+            raw[raw_idx] = QPointF(raw[raw_idx] + delta)
+            self._manual_edit_applied = True
+            return
+
+        left_span = max(1, raw_idx - left_idx)
+        right_span = max(1, right_idx - raw_idx)
+
+        new_raw = list(raw)
+
+        for j in range(left_idx, right_idx + 1):
+            if j <= raw_idx:
+                # Peso 0 cerca del handle anterior, 1 en el handle movido.
+                weight = 1.0 - ((raw_idx - j) / left_span)
+            else:
+                # Peso 1 en el handle movido, 0 cerca del handle siguiente.
+                weight = 1.0 - ((j - raw_idx) / right_span)
+
+            weight = max(0.0, min(1.0, float(weight)))
+
+            if weight <= 0.0:
+                continue
+
+            new_raw[j] = QPointF(
+                raw[j].x() + delta.x() * weight,
+                raw[j].y() + delta.y() * weight
+            )
+
+        self._raw_working_points = new_raw
+        self._manual_edit_applied = True
+
+    def _discard_graphics_item(self, item):
+        """
+        Elimina de verdad un QGraphicsItem hijo:
+        - lo oculta
+        - lo saca de la escena
+        - lo desparenta
+        - si es QObject, intenta deleteLater()
+        """
+        if item is None:
+            return
+
+        try:
+            item.setVisible(False)
+        except Exception:
+            pass
+
+        try:
+            sc = item.scene()
+        except Exception:
+            sc = None
+
+        try:
+            if sc is not None:
+                sc.removeItem(item)
+        except Exception:
+            pass
+
+        try:
+            item.setParentItem(None)
+        except Exception:
+            pass
+
+        try:
+            if hasattr(item, "deleteLater"):
+                item.deleteLater()
+        except Exception:
+            pass
+
+
+    def _clear_handles_and_segments(self):
+        """
+        Limpia completamente los handles y segmentos actuales.
+        Evita que queden nodos viejos huérfanos en la escena.
+        """
+        for seg in list(getattr(self, "_segments", [])):
+            self._discard_graphics_item(seg)
+        self._segments.clear()
+
+        for h in list(getattr(self, "_handles", [])):
+            try:
+                h.positionChanged.disconnect()
+            except Exception:
+                pass
+            self._discard_graphics_item(h)
+        self._handles.clear()
 
     def _on_segment_double_clicked(self, segment: 'SegmentItem', scene_pos: QPointF):
         if self._closed is True and len(self._handles) < 3:
@@ -682,14 +885,38 @@ class EditablePathItem(QGraphicsObject):
             self.chaikin = int(chaikin)
 
     def set_min_step(self, value: float):
-        self.min_step = float(value)
+        """
+        Cambia la distancia mínima y recalcula los handles base
+        desde raw_working_points.
+        """
+        self.min_step = max(0.1, float(value))
+
+        if self._shape_type == "Freehand":
+            self.simplify_freehand(
+                min_step=self.min_step,
+                rdp_eps=self.rdp_eps
+            )
+            self._after_geometry_changed()
+
 
     def set_rdp_eps(self, value: float):
-        self.rdp_eps = float(value)
+        """
+        Cambia el epsilon de RDP y recalcula los handles base
+        desde raw_working_points.
+        """
+        self.rdp_eps = max(0.0, float(value))
+
+        if self._shape_type == "Freehand":
+            self.simplify_freehand(
+                min_step=self.min_step,
+                rdp_eps=self.rdp_eps
+            )
+            self._after_geometry_changed()
 
     def set_chaikin(self, value: int):
         self.chaikin = max(0, min(3, int(value)))
         self._sync_visual_path()
+        self.update()
 
     def isClosed(self) -> bool:
         return self._closed

@@ -292,21 +292,21 @@ class Drawing_Frame(QMainWindow):
         self.spin_min = QDoubleSpinBox()
         self.spin_min.setRange(0.1, 50.0); self.spin_min.setValue(2.0); self.spin_min.setSingleStep(0.5)
         # Conexión directa a la vista
-        self.spin_min.valueChanged.connect(self.view.set_freehand_min_step)
+        self.spin_min.valueChanged.connect(lambda v: self._set_freehand_attr("min_step", v))
         add_param("Distancia mínima entre puntos (px):", self.spin_min)
 
         # 2. Simplificación RDP
         self.spin_rdp = QDoubleSpinBox()
         self.spin_rdp.setRange(0.1, 50.0); self.spin_rdp.setValue(3.0); self.spin_rdp.setSingleStep(0.5)
         # Conexión directa a la vista
-        self.spin_rdp.valueChanged.connect(self.view.set_freehand_rdp)
+        self.spin_rdp.valueChanged.connect(lambda v: self._set_freehand_attr("rdp_eps", v))
         add_param("Simplificación RDP (epsilon, px):", self.spin_rdp)
 
         # 3. Suavizado Chaikin
         self.spin_chaikin = QSpinBox()
         self.spin_chaikin.setRange(0, 3); self.spin_chaikin.setValue(0)
         # Conexión directa a la vista
-        self.spin_chaikin.valueChanged.connect(self.view.set_freehand_chaikin)
+        self.spin_chaikin.valueChanged.connect(lambda v: self._set_freehand_attr("chaikin", v))
         add_param("Suavizado Chaikin (iteraciones 0..3):", self.spin_chaikin)
         
         return container 
@@ -315,27 +315,33 @@ class Drawing_Frame(QMainWindow):
     def _on_selected_shape_changed(self, item):
         """
         Cuando el usuario selecciona una figura, setea los spinners con los params
-        de esa figura (min_step, rdp_eps, chaikin).
+        de esa figura. Cuando no hay figura seleccionada, muestra los defaults,
+        pero SIN disparar valueChanged.
         """
-        if item is None:
-            self.spin_min.setValue(2.0)
-            self.spin_rdp.setValue(3.0)
-            self.spin_chaikin.setValue(0)
-            return
 
-        # Tomar valores del item (si no existen, usar defaults razonables)
-        min_step = float(getattr(item, "min_step", 2.0))
-        rdp_eps  = float(getattr(item, "rdp_eps", 3.0))
-        chaikin  = int(getattr(item, "chaikin", 0))
-
-        # IMPORTANTÍSIMO: bloquear señales para no disparar valueChanged en cascada
+        # IMPORTANTÍSIMO:
+        # bloquear señales siempre que los valores se cambian desde código.
         self.spin_min.blockSignals(True)
         self.spin_rdp.blockSignals(True)
         self.spin_chaikin.blockSignals(True)
+
         try:
+            if item is None:
+                # Mostrar defaults actuales de la vista, no pisar la figura anterior.
+                self.spin_min.setValue(float(getattr(self.view, "freehand_min_step_default", 2.0)))
+                self.spin_rdp.setValue(float(getattr(self.view, "freehand_rdp_eps_default", 3.0)))
+                self.spin_chaikin.setValue(int(getattr(self.view, "freehand_chaikin_default", 0)))
+                return
+
+            # Tomar valores propios de la figura seleccionada
+            min_step = float(getattr(item, "min_step", 2.0))
+            rdp_eps = float(getattr(item, "rdp_eps", 3.0))
+            chaikin = int(getattr(item, "chaikin", 0))
+
             self.spin_min.setValue(min_step)
             self.spin_rdp.setValue(rdp_eps)
             self.spin_chaikin.setValue(chaikin)
+
         finally:
             self.spin_min.blockSignals(False)
             self.spin_rdp.blockSignals(False)
@@ -347,11 +353,11 @@ class Drawing_Frame(QMainWindow):
         # 1) Primero: figura seleccionada
         item = getattr(v, "_selected_shape", None)
 
-        # 2) Si no hay seleccionada: item activo (dibujando)
+        # 2) Si no hay seleccionada: item activo mientras se está dibujando
         if item is None:
             item = getattr(v, "editable_item", None)
 
-        # Si hay item, seteamos en el item
+        # Si hay figura, modificamos esa figura
         if item is not None:
             if attr_name == "min_step":
                 if hasattr(item, "set_min_step"):
@@ -374,13 +380,13 @@ class Drawing_Frame(QMainWindow):
                     item.chaikin = int(value)
                 return
 
-        # Si no hay item: guardar defaults para próximos items
+        # Si NO hay figura seleccionada ni activa, recién ahí cambiamos defaults
         if attr_name == "min_step":
-            v.freehand_min_step_default = float(value)
+            v.set_freehand_min_step(float(value))
         elif attr_name == "rdp_eps":
-            v.freehand_rdp_eps_default = float(value)
+            v.set_freehand_rdp(float(value))
         elif attr_name == "chaikin":
-            v.freehand_chaikin_default = int(value)
+            v.set_freehand_chaikin(int(value))
 
 
 

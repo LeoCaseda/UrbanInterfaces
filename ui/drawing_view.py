@@ -740,8 +740,8 @@ class DrawingView(QGraphicsView):
                 self._selected_shape.setEditable(False)
 
             self._selected_shape = None
-            self.selectedShapeChanged.emit(None)
             self.editable_item = None
+            self.selectedShapeChanged.emit(None)
 
             return super().mousePressEvent(event)
 
