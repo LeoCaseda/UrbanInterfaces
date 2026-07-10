@@ -12,6 +12,8 @@ from PyQt5.QtWidgets import (
 from PyQt5.QtCore import Qt, QSettings, pyqtSignal
 from PyQt5.QtGui import QIcon
 
+from ui.custom_file_dialog import CustomFileSelector as QFileDialog
+
 # --- Importaciones Reales del Proyecto ---
 try:
     from .drawing_view import DrawingView

@@ -7,6 +7,8 @@ from PyQt5.QtCore import Qt, QPointF, pyqtSignal, QTimer
 from .editable_path_item_2 import EditablePathItem, HandleItem
 from .load_frame import FactorDialog
 
+from ui.custom_file_dialog import CustomFileSelector as QFileDialog
+
 #Import Intersecciones
 from shapely.geometry import LineString, Polygon, MultiPolygon, GeometryCollection
 from shapely.ops import unary_union, polygonize

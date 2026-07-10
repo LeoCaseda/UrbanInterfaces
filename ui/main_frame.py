@@ -11,6 +11,7 @@ from matplotlib.figure import Figure
 import matplotlib.pyplot as plt 
 from .drawing_view import DrawingView
 from core.simulation_actual import SimulationEngine
+from ui.custom_file_dialog import CustomFileSelector as QFileDialog
 import json
 import os
 

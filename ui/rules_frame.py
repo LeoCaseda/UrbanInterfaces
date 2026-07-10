@@ -10,6 +10,7 @@ from PyQt5.QtWidgets import (
 )
 from PyQt5.QtCore import pyqtSignal, Qt, QSettings
 from PyQt5.QtGui import QIcon
+from ui.custom_file_dialog import CustomFileSelector as QFileDialog
 
 # Importar funciones de gestión de datos
 from data.data_manager import (

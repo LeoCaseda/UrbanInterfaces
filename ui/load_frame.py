@@ -79,7 +79,7 @@ class FactorDialog(QDialog):
     def __init__(self, on_save_callback=None, parent=None, allowed_factors=None, categories_map=None):
         super().__init__(parent)
         self.on_save_callback = on_save_callback
-        #self._saved = False  # bloquear cierre hasta guardar (mismo comportamiento que tu Tk)
+        self._saved = False  # bandera de guardado
         
 
         self.allowed_factors_strings = allowed_factors if allowed_factors else []
@@ -331,24 +331,26 @@ class FactorDialog(QDialog):
             label.setText("Estable")
             label.setStyleSheet("color: #eab308; font-size: 11px; font-weight: bold;") # Amarillo
             
-    # Bloquear cierre como en tu Tkinter
+    # Permitir cancelar y confirmar si desea descartar la figura
     def closeEvent(self, event):
         if not self._saved:
-            # ANTES: QMessageBox.information(self, "Información", ...)
-            self._show_styled_message_box(
-                "Información",
-                "No puedes cerrar esta ventana hasta guardar el factor."
+            reply = QMessageBox.question(
+                self, 
+                "Descartar Figura", 
+                "¿Desea cancelar el ingreso de datos y descartar la figura actual?", 
+                QMessageBox.Yes | QMessageBox.No, 
+                QMessageBox.No
             )
-            event.ignore()
+            if reply == QMessageBox.Yes:
+                self.reject()
+                event.accept()
+            else:
+                event.ignore()
         else:
             super().closeEvent(event)
 
     def _on_cancel_clicked(self):
-        # ANTES: QMessageBox.information(self, "Información", ...)
-        self._show_styled_message_box(
-            "Información",
-            "Esta ventana no permite salir sin guardar. Completá y presioná «Guardar Factor»."
-        )
+        self.close()
 
     def _show_styled_message_box(self, title: str, text: str, icon: QMessageBox.Icon = QMessageBox.Information):
         """Muestra un QMessageBox con el estilo oscuro de la UI."""

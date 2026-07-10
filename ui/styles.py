@@ -167,4 +167,30 @@ QFrame#SepTendencia { background-color: #334155; margin-top: 10px; margin-bottom
 QWidget#ConditionRow QComboBox { background: #0f172a; border: 1px solid #475569; padding: 2px 4px; font-size: 12px; min-height: 20px; }
 QWidget#MatrixCell QLabel { font-size: 10px; color: #94a3b8; }
 QWidget#MatrixCell QComboBox { font-size: 10px; padding: 1px; }
+
+/* =======================================================
+   VISTAS DE LISTAS Y ÁRBOLES (QTreeView, QListView, QHeaderView)
+   ======================================================= */
+QTreeView, QListView {
+    background-color: #111827;
+    color: #e5e7eb;
+    border: 1px solid #334155;
+}
+QTreeView::item, QListView::item {
+    color: #e5e7eb;
+    background-color: transparent;
+}
+QTreeView::item:hover, QListView::item:hover {
+    background-color: #1e293b;
+}
+QTreeView::item:selected, QListView::item:selected {
+    background-color: #2563eb;
+    color: #ffffff;
+}
+QHeaderView::section {
+    background-color: #1e293b;
+    color: #e2e8f0;
+    border: 1px solid #334155;
+    padding: 4px;
+}
 """
