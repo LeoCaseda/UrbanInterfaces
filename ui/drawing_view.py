@@ -246,6 +246,14 @@ class DrawingView(QGraphicsView):
                 pass
         self._intersection_visuals.clear()
 
+        # Guardar una copia temporal del estado previo de las intersecciones para no perder sus datos dinámicos
+        old_props = {}
+        for inter in self.intersection_registry.all():
+            old_props[inter.intersection_id] = {
+                "props": dict(inter.props) if isinstance(inter.props, dict) else None,
+                "iteration": inter.iteration
+            }
+
         # Fuente de verdad del modelo
         self.intersection_registry.clear()
 
@@ -262,8 +270,15 @@ class DrawingView(QGraphicsView):
             return
 
         # --------------------------------------------------
-        # 3) REGISTRAR MODELOS
+        # 3) RESTAURAR ESTADO PREVIO Y REGISTRAR MODELOS
         # --------------------------------------------------
+        for r in results:
+            old_state = old_props.get(r.model.intersection_id)
+            if old_state:
+                if old_state["props"] is not None:
+                    r.model.props = old_state["props"]
+                r.model.iteration = old_state["iteration"]
+
         self.intersection_registry.upsert_many([r.model for r in results])
 
         # --------------------------------------------------

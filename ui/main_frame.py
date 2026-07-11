@@ -478,37 +478,56 @@ class Main_Frame(QWidget):
             # Leemos el ID actual que está en el recuadro "ID:" del panel izquierdo
             str_id = self.ed_id.text().strip()
             
-            if str_id and hasattr(self, 'view') and hasattr(self.view, 'factor_registry'):
-                try:
-                    factor_id = int(str_id)
-                    # Buscamos la figura exacta en el registro
-                    model = self.view.factor_registry.get(factor_id)
-                    
-                    # Si el modelo existe y sigue "vivo"
-                    if model and getattr(model, 'alive', True):
-                        # Extraemos sus 5 propiedades previas
-                        # El gráfico las muestra en el orden: ["MC", "DI", "OR", "CA", "EN"]
+            if str_id and hasattr(self, 'view'):
+                # Caso 1: Es una intersección
+                if str_id.startswith("I:") and hasattr(self.view, 'intersection_registry'):
+                    model = self.view.intersection_registry.get(str_id)
+                    if model and isinstance(getattr(model, 'props', None), dict):
                         valores_reales = [
-                            float(model.prev_props.get("masa_critica", 0.0)),
-                            float(model.prev_props.get("diversidad", 0.0)),
-                            float(model.prev_props.get("orden", 0.0)),
-                            float(model.prev_props.get("calidad", 0.0)),
-                            float(model.prev_props.get("entropia", 0.0))
+                            float(model.props.get("masa_critica", 0.0)),
+                            float(model.props.get("diversidad", 0.0)),
+                            float(model.props.get("orden", 0.0)),
+                            float(model.props.get("calidad", 0.0)),
+                            float(model.props.get("entropia", 0.0))
                         ]
-                        
-                        # Calculamos el NIA específico de esta figura
                         nia = sum(valores_reales) / 5.0
                         
-                        #Actualizar los recuadros de texto en vivo
-                        # para que no queden congelados con valores viejos mientras el gráfico se mueve
+                        # Actualizar los recuadros de texto en vivo
                         self.ed_mc.setText(f"{valores_reales[0]:.1f}")
                         self.ed_di.setText(f"{valores_reales[1]:.1f}")
                         self.ed_or.setText(f"{valores_reales[2]:.1f}")
                         self.ed_ca.setText(f"{valores_reales[3]:.1f}")
                         self.ed_eam.setText(f"{valores_reales[4]:.1f}")
+                # Caso 2: Es un factor
+                elif hasattr(self.view, 'factor_registry'):
+                    try:
+                        factor_id = int(str_id)
+                        # Buscamos la figura exacta en el registro
+                        model = self.view.factor_registry.get(factor_id)
                         
-                except ValueError:
-                    pass # El ID no era un número válido
+                        # Si el modelo existe y sigue "vivo"
+                        if model and getattr(model, 'alive', True):
+                            # Extraemos sus 5 propiedades previas
+                            valores_reales = [
+                                float(model.prev_props.get("masa_critica", 0.0)),
+                                float(model.prev_props.get("diversidad", 0.0)),
+                                float(model.prev_props.get("orden", 0.0)),
+                                float(model.prev_props.get("calidad", 0.0)),
+                                float(model.prev_props.get("entropia", 0.0))
+                            ]
+                            
+                            # Calculamos el NIA específico de esta figura
+                            nia = sum(valores_reales) / 5.0
+                            
+                            # Actualizar los recuadros de texto en vivo
+                            self.ed_mc.setText(f"{valores_reales[0]:.1f}")
+                            self.ed_di.setText(f"{valores_reales[1]:.1f}")
+                            self.ed_or.setText(f"{valores_reales[2]:.1f}")
+                            self.ed_ca.setText(f"{valores_reales[3]:.1f}")
+                            self.ed_eam.setText(f"{valores_reales[4]:.1f}")
+                            
+                    except ValueError:
+                        pass # El ID no era un número válido
 
             # 3. ACA VA LA LLAMADA AL MOTOR DE REGLAS (Que modificará model.props)
             # self.motor_simulacion.avanzar_un_paso(self.reglas_calculo) O ALGO ASI
