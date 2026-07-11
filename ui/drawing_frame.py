@@ -285,69 +285,240 @@ class Drawing_Frame(QMainWindow):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(8)
 
-        # Helper para añadir etiqueta + widget
-        def add_param(label, widget):
-            layout.addWidget(QLabel(label))
-            layout.addWidget(widget)
+        # ------------------------------------------------------------
+        # 1) Control simple para usuarios no técnicos
+        # ------------------------------------------------------------
+        lbl_preset = QLabel("Detalle del contorno:")
+        self.cmb_freehand_preset = QComboBox()
+        self.cmb_freehand_preset.addItems([
+            "Muy fiel",
+            "Equilibrado",
+            "Simplificado",
+            "Personalizado"
+        ])
+        self.cmb_freehand_preset.setCurrentText("Equilibrado")
+        self.cmb_freehand_preset.setToolTip(
+            "Define cuántos detalles conserva la figura dibujada a mano alzada."
+        )
+        self.cmb_freehand_preset.currentTextChanged.connect(
+            self._on_freehand_preset_changed
+        )
 
-        # 1. Distancia mínima
-        self.spin_min = QDoubleSpinBox()
-        self.spin_min.setRange(0.1, 50.0); self.spin_min.setValue(2.0); self.spin_min.setSingleStep(0.5)
-        # Conexión directa a la vista
-        self.spin_min.valueChanged.connect(lambda v: self._set_freehand_attr("min_step", v))
-        add_param("Distancia mínima entre puntos (px):", self.spin_min)
+        layout.addWidget(lbl_preset)
+        layout.addWidget(self.cmb_freehand_preset)
 
-        # 2. Simplificación RDP
-        self.spin_rdp = QDoubleSpinBox()
-        self.spin_rdp.setRange(0.1, 50.0); self.spin_rdp.setValue(3.0); self.spin_rdp.setSingleStep(0.5)
-        # Conexión directa a la vista
-        self.spin_rdp.valueChanged.connect(lambda v: self._set_freehand_attr("rdp_eps", v))
-        add_param("Simplificación RDP (epsilon, px):", self.spin_rdp)
-
-        # 3. Suavizado Chaikin
+        # ------------------------------------------------------------
+        # 2) Suavizado, suficientemente simple para dejarlo visible
+        # ------------------------------------------------------------
         self.spin_chaikin = QSpinBox()
-        self.spin_chaikin.setRange(0, 3); self.spin_chaikin.setValue(0)
-        # Conexión directa a la vista
-        self.spin_chaikin.valueChanged.connect(lambda v: self._set_freehand_attr("chaikin", v))
-        add_param("Suavizado Chaikin (iteraciones 0..3):", self.spin_chaikin)
-        
-        return container 
+        self.spin_chaikin.setRange(0, 3)
+        self.spin_chaikin.setValue(0)
+        self.spin_chaikin.setToolTip(
+            "0 = sin suavizado. 3 = suavizado más alto."
+        )
+        self.spin_chaikin.valueChanged.connect(
+            lambda v: self._set_freehand_attr("chaikin", v)
+        )
+
+        layout.addWidget(QLabel("Suavizado de borde:"))
+        layout.addWidget(self.spin_chaikin)
+
+        # ------------------------------------------------------------
+        # 3) Modo avanzado: parámetros técnicos
+        # ------------------------------------------------------------
+        self.chk_freehand_advanced = QCheckBox("Mostrar parámetros técnicos")
+        self.chk_freehand_advanced.setChecked(False)
+        self.chk_freehand_advanced.toggled.connect(
+            self._set_freehand_advanced_visible
+        )
+        layout.addWidget(self.chk_freehand_advanced)
+
+        self.advanced_freehand_widgets = []
+
+        def add_advanced_param(label, widget):
+            lbl = QLabel(label)
+            layout.addWidget(lbl)
+            layout.addWidget(widget)
+            self.advanced_freehand_widgets.append(lbl)
+            self.advanced_freehand_widgets.append(widget)
+
+        # Distancia mínima
+        self.spin_min = QDoubleSpinBox()
+        self.spin_min.setRange(0.1, 50.0)
+        self.spin_min.setValue(2.0)
+        self.spin_min.setSingleStep(0.5)
+        self.spin_min.setToolTip(
+            "Elimina puntos demasiado cercanos entre sí. "
+            "Valores más altos simplifican más el trazo."
+        )
+        self.spin_min.valueChanged.connect(
+            lambda v: self._set_freehand_attr("min_step", v)
+        )
+        add_advanced_param("Distancia mínima entre puntos (px):", self.spin_min)
+
+        # RDP epsilon
+        self.spin_rdp = QDoubleSpinBox()
+        self.spin_rdp.setRange(0.1, 50.0)
+        self.spin_rdp.setValue(3.0)
+        self.spin_rdp.setSingleStep(0.5)
+        self.spin_rdp.setToolTip(
+            "Controla cuánto se simplifica la figura. "
+            "Valores más altos reducen más puntos."
+        )
+        self.spin_rdp.valueChanged.connect(
+            lambda v: self._set_freehand_attr("rdp_eps", v)
+        )
+        add_advanced_param("Simplificación RDP (epsilon, px):", self.spin_rdp)
+
+        # Ocultar técnicos por defecto
+        self._set_freehand_advanced_visible(False)
+
+        return container
     
-            
+
+    def _freehand_presets(self):
+        """
+        Presets simples para usuarios no técnicos.
+
+        min_step:
+            distancia mínima entre puntos capturados.
+
+        rdp_eps:
+            nivel de simplificación geométrica.
+        """
+        return {
+            "Muy fiel": {
+                "min_step": 1.0,
+                "rdp_eps": 1.5,
+            },
+            "Equilibrado": {
+                "min_step": 2.0,
+                "rdp_eps": 3.0,
+            },
+            "Simplificado": {
+                "min_step": 4.0,
+                "rdp_eps": 6.0,
+            },
+        }
+
+
+    def _set_freehand_advanced_visible(self, visible: bool):
+        """
+        Muestra u oculta los parámetros técnicos de Freehand.
+        """
+        for w in getattr(self, "advanced_freehand_widgets", []):
+            try:
+                w.setVisible(bool(visible))
+            except Exception:
+                pass
+
+
+    def _on_freehand_preset_changed(self, preset_name: str):
+        """
+        Aplica un preset visual de simplificación.
+
+        Si el usuario elige 'Personalizado', no se toca nada.
+        """
+        if preset_name == "Personalizado":
+            return
+
+        presets = self._freehand_presets()
+        preset = presets.get(preset_name)
+
+        if not preset:
+            return
+
+        min_step = float(preset["min_step"])
+        rdp_eps = float(preset["rdp_eps"])
+
+        # Evitar que setValue dispare valueChanged dos veces
+        self.spin_min.blockSignals(True)
+        self.spin_rdp.blockSignals(True)
+
+        try:
+            self.spin_min.setValue(min_step)
+            self.spin_rdp.setValue(rdp_eps)
+        finally:
+            self.spin_min.blockSignals(False)
+            self.spin_rdp.blockSignals(False)
+
+        # Aplicar realmente a la figura seleccionada o a los defaults
+        self._set_freehand_attr("min_step", min_step)
+        self._set_freehand_attr("rdp_eps", rdp_eps)
+
+
+    def _sync_preset_combo_from_values(self):
+        """
+        Sincroniza el combo de preset según los valores actuales.
+        Si no coinciden exactamente con un preset, muestra 'Personalizado'.
+        """
+        if not hasattr(self, "cmb_freehand_preset"):
+            return
+
+        min_step = round(float(self.spin_min.value()), 3)
+        rdp_eps = round(float(self.spin_rdp.value()), 3)
+
+        selected = "Personalizado"
+
+        for name, values in self._freehand_presets().items():
+            p_min = round(float(values["min_step"]), 3)
+            p_rdp = round(float(values["rdp_eps"]), 3)
+
+            if min_step == p_min and rdp_eps == p_rdp:
+                selected = name
+                break
+
+        self.cmb_freehand_preset.blockSignals(True)
+        try:
+            self.cmb_freehand_preset.setCurrentText(selected)
+        finally:
+            self.cmb_freehand_preset.blockSignals(False)
+    
+
     def _on_selected_shape_changed(self, item):
         """
-        Cuando el usuario selecciona una figura, setea los spinners con los params
+        Cuando el usuario selecciona una figura, setea los controles con los params
         de esa figura. Cuando no hay figura seleccionada, muestra los defaults,
         pero SIN disparar valueChanged.
         """
 
-        # IMPORTANTÍSIMO:
-        # bloquear señales siempre que los valores se cambian desde código.
         self.spin_min.blockSignals(True)
         self.spin_rdp.blockSignals(True)
         self.spin_chaikin.blockSignals(True)
 
+        if hasattr(self, "cmb_freehand_preset"):
+            self.cmb_freehand_preset.blockSignals(True)
+
         try:
             if item is None:
-                # Mostrar defaults actuales de la vista, no pisar la figura anterior.
-                self.spin_min.setValue(float(getattr(self.view, "freehand_min_step_default", 2.0)))
-                self.spin_rdp.setValue(float(getattr(self.view, "freehand_rdp_eps_default", 3.0)))
-                self.spin_chaikin.setValue(int(getattr(self.view, "freehand_chaikin_default", 0)))
-                return
+                self.spin_min.setValue(
+                    float(getattr(self.view, "freehand_min_step_default", 2.0))
+                )
+                self.spin_rdp.setValue(
+                    float(getattr(self.view, "freehand_rdp_eps_default", 3.0))
+                )
+                self.spin_chaikin.setValue(
+                    int(getattr(self.view, "freehand_chaikin_default", 0))
+                )
+            else:
+                min_step = float(getattr(item, "min_step", 2.0))
+                rdp_eps = float(getattr(item, "rdp_eps", 3.0))
+                chaikin = int(getattr(item, "chaikin", 0))
 
-            # Tomar valores propios de la figura seleccionada
-            min_step = float(getattr(item, "min_step", 2.0))
-            rdp_eps = float(getattr(item, "rdp_eps", 3.0))
-            chaikin = int(getattr(item, "chaikin", 0))
-
-            self.spin_min.setValue(min_step)
-            self.spin_rdp.setValue(rdp_eps)
-            self.spin_chaikin.setValue(chaikin)
+                self.spin_min.setValue(min_step)
+                self.spin_rdp.setValue(rdp_eps)
+                self.spin_chaikin.setValue(chaikin)
 
         finally:
             self.spin_min.blockSignals(False)
             self.spin_rdp.blockSignals(False)
             self.spin_chaikin.blockSignals(False)
+
+            if hasattr(self, "cmb_freehand_preset"):
+                self.cmb_freehand_preset.blockSignals(False)
+
+        self._sync_preset_combo_from_values()
+
 
     def _set_freehand_attr(self, attr_name, value):
         v = self.view
@@ -366,21 +537,26 @@ class Drawing_Frame(QMainWindow):
                     item.set_min_step(float(value))
                 else:
                     item.min_step = float(value)
-                return
 
-            if attr_name == "rdp_eps":
+            elif attr_name == "rdp_eps":
                 if hasattr(item, "set_rdp_eps"):
                     item.set_rdp_eps(float(value))
                 else:
                     item.rdp_eps = float(value)
-                return
 
-            if attr_name == "chaikin":
+            elif attr_name == "chaikin":
                 if hasattr(item, "set_chaikin"):
                     item.set_chaikin(int(value))
                 else:
                     item.chaikin = int(value)
-                return
+
+            try:
+                self.view.show_intersections()
+            except Exception:
+                pass
+
+            self._sync_preset_combo_from_values()
+            return
 
         # Si NO hay figura seleccionada ni activa, recién ahí cambiamos defaults
         if attr_name == "min_step":
@@ -389,6 +565,8 @@ class Drawing_Frame(QMainWindow):
             v.set_freehand_rdp(float(value))
         elif attr_name == "chaikin":
             v.set_freehand_chaikin(int(value))
+
+        self._sync_preset_combo_from_values()
 
 
 
