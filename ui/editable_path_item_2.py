@@ -945,18 +945,53 @@ class EditablePathItem(QGraphicsObject):
 
     def to_dict(self):
         points_data = [[p.x(), p.y()] for p in self.current_points()]
-        
-        return {
+
+        data = {
             "type": "EditablePathItem",
             "id": self.get_id(),
             "shape_type": self._shape_type,
             "closed": self._closed,
             "points": points_data,
-            
+
             "pen_color": self._default_pen.color().name(),
             "pen_width": self._default_pen.widthF(),
             "z_value": self.zValue()
         }
+
+        # ------------------------------------------------------------
+        # Datos específicos de Freehand
+        # ------------------------------------------------------------
+        if self._shape_type == "Freehand":
+            raw_original = getattr(self, "_raw_original_points", [])
+            raw_working = getattr(self, "_raw_working_points", [])
+            source_indices = getattr(self, "_base_source_indices", [])
+
+            data["freehand"] = {
+                "min_step": float(getattr(self, "min_step", 2.0)),
+                "rdp_eps": float(getattr(self, "rdp_eps", 3.0)),
+                "chaikin": int(getattr(self, "chaikin", 0)),
+
+                # Trazo original capturado.
+                "raw_original_points": [
+                    [float(p.x()), float(p.y())] for p in raw_original
+                ],
+
+                # Trazo crudo de trabajo, posiblemente deformado por edición manual.
+                "raw_working_points": [
+                    [float(p.x()), float(p.y())] for p in raw_working
+                ],
+
+                # Relación entre handles base y puntos crudos.
+                "base_source_indices": [
+                    int(i) for i in source_indices
+                ],
+
+                "manual_edit_applied": bool(
+                    getattr(self, "_manual_edit_applied", False)
+                )
+            }
+
+        return data
 
 # =============================== helper geométrico ===============================
 def _project_point_on_segment(p: QPointF, a: QPointF, b: QPointF) -> QPointF:

@@ -1178,7 +1178,7 @@ class DrawingView(QGraphicsView):
             items_data.append(d)
 
         return {
-            "version": "1.2",  # subí versión por init_mode/init_trends (opcional)
+            "version": "1.3",  # subí versión por init_mode/init_trends (opcional)
             "canvas_width": self.scene.width(),
             "canvas_height": self.scene.height(),
             "items": items_data
@@ -1229,13 +1229,82 @@ class DrawingView(QGraphicsView):
             if loaded_id is not None and hasattr(new_item, "set_id"):
                 new_item.set_id(int(loaded_id))
 
-            # C. Reconstruir geometría
+            # ------------------------------------------------------------
+            # B.1 Restaurar configuración Freehand antes de reconstruir
+            # ------------------------------------------------------------
+            freehand_data = item_dict.get("freehand", {}) or {}
+
+            if shape_type == "Freehand":
+                try:
+                    new_item.min_step = float(freehand_data.get("min_step", 2.0))
+                    new_item.rdp_eps = float(freehand_data.get("rdp_eps", 3.0))
+                    new_item.chaikin = int(freehand_data.get("chaikin", 0))
+                    new_item._manual_edit_applied = bool(
+                        freehand_data.get("manual_edit_applied", False)
+                    )
+                except Exception as e:
+                    print(f"[load] No se pudieron restaurar parámetros Freehand: {e}")
+
+            # C. Reconstruir geometría base
             qpoints = [QPointF(p[0], p[1]) for p in points]
-            new_item.rebuild_from_points(qpoints, base_pen)
+
+            source_indices = None
+            if shape_type == "Freehand":
+                source_indices = freehand_data.get("base_source_indices", None)
+
+            new_item.rebuild_from_points(
+                qpoints,
+                base_pen,
+                update_raw=False if shape_type == "Freehand" else True,
+                source_indices=source_indices
+            )
+
+            # ------------------------------------------------------------
+            # C.1 Restaurar raw_original_points y raw_working_points
+            # ------------------------------------------------------------
+            if shape_type == "Freehand":
+                try:
+                    raw_original_data = freehand_data.get("raw_original_points", [])
+                    raw_working_data = freehand_data.get("raw_working_points", [])
+
+                    raw_original = [
+                        QPointF(float(p[0]), float(p[1]))
+                        for p in raw_original_data
+                    ]
+
+                    raw_working = [
+                        QPointF(float(p[0]), float(p[1]))
+                        for p in raw_working_data
+                    ]
+
+                    # Fallback para proyectos viejos o datos incompletos
+                    if not raw_original:
+                        raw_original = [QPointF(p) for p in qpoints]
+
+                    if not raw_working:
+                        raw_working = [QPointF(p) for p in qpoints]
+
+                    new_item._raw_original_points = raw_original
+                    new_item._raw_working_points = raw_working
+
+                    if not getattr(new_item, "_base_source_indices", None):
+                        new_item._base_source_indices = list(range(len(qpoints)))
+
+                except Exception as e:
+                    print(f"[load] No se pudieron restaurar puntos crudos Freehand: {e}")
+                    new_item._raw_original_points = [QPointF(p) for p in qpoints]
+                    new_item._raw_working_points = [QPointF(p) for p in qpoints]
+                    new_item._base_source_indices = list(range(len(qpoints)))
 
             # D. Cerrar (si corresponde)
             if item_dict.get("closed", False):
                 new_item.close(base_pen)
+
+            # Sincronizar visualmente Chaikin después de cargar
+            try:
+                new_item._after_geometry_changed()
+            except Exception:
+                pass
 
             # --- E. RESTAURAR PROPIEDADES (UI + Lógica) ---
             # 1. Obtener el dict de propiedades base
