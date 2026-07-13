@@ -134,8 +134,47 @@ class Drawing_Frame(QMainWindow):
         self.input_value.setFixedWidth(120)
         self.input_value.textChanged.connect(self.save_value)
 
+        self.lbl_edge_preview = QLabel("Próximo tramo: negro | valor: 0")
+        self.lbl_edge_preview.setWordWrap(True)
+
+        self.lbl_edge_hint = QLabel(
+            "El valor ingresado se aplicará al próximo tramo dibujado."
+        )
+        self.lbl_edge_hint.setWordWrap(True)
+        self.lbl_edge_hint.setObjectName("Subtitle")
+
+        # Ahora sí seteamos el valor inicial
+        self.input_value.setText("0")
+
+        self.btn_apply_edge_to_shape = QPushButton("Aplicar a figura seleccionada")
+        self.btn_apply_edge_to_shape.setObjectName("Ghost")
+        self.btn_apply_edge_to_shape.clicked.connect(
+            self._apply_edge_value_to_selected_shape
+        )
+
+        self.chk_segment_paint_mode = QCheckBox("Modo pincel de segmentos")
+        self.chk_segment_paint_mode.setToolTip(
+            "Con este modo activo, hacé clic o arrastrá sobre segmentos base "
+            "para aplicar el valor de borde actual."
+        )
+        self.chk_segment_paint_mode.toggled.connect(self._toggle_segment_paint_mode)
+
+        self.lbl_segment_paint_hint = QLabel(
+            "Pincel: clic o arrastre sobre segmentos base para aplicar el valor actual."
+        )
+        self.lbl_segment_paint_hint.setWordWrap(True)
+        self.lbl_segment_paint_hint.setObjectName("Subtitle")
+        self.lbl_segment_paint_hint.setVisible(False)
+
+        layout.addWidget(self.chk_segment_paint_mode)
+        layout.addWidget(self.lbl_segment_paint_hint)
+
         layout.addWidget(self.input_value, alignment=Qt.AlignTop)
-        layout.addStretch() 
+        layout.addWidget(self.lbl_edge_preview)
+        layout.addWidget(self.lbl_edge_hint)
+        layout.addWidget(self.btn_apply_edge_to_shape)
+        layout.addStretch()
+
         container.setLayout(layout)
 
         self.text_dock.setWidget(container)
@@ -143,13 +182,28 @@ class Drawing_Frame(QMainWindow):
 
     def save_value(self):
         text = self.input_value.text().strip()
+
         if not text:
             return
+
         try:
             valor_numerico = float(text)
+
             self.view.set_edge_value(valor_numerico)
+            self._update_edge_preview(valor_numerico)
+
+            # Sincronizar combo Color con el valor numérico.
+            if hasattr(self, "cmb_color"):
+                self.cmb_color.blockSignals(True)
+                self.cmb_color.setCurrentText("Rojo" if valor_numerico > 0 else "Negro")
+                self.cmb_color.blockSignals(False)
+
+            if hasattr(self, "chk_segment_paint_mode") and self.chk_segment_paint_mode.isChecked():
+                self.view.set_edge_value(valor_numerico)
+
         except ValueError:
-            pass
+            if hasattr(self, "lbl_edge_preview"):
+                self.lbl_edge_preview.setText("Valor inválido")
 
     # ---------------------------- Toolbars ----------------------------
     def create_toolbars(self):
@@ -262,8 +316,14 @@ class Drawing_Frame(QMainWindow):
         self.sp_width.setValue(2.0)
         self.sp_width.valueChanged.connect(self.view.set_pen_width)
 
-        lay_app.addWidget(QLabel("Color:"))
+        lay_app.addWidget(QLabel("Color del próximo tramo:"))
         lay_app.addWidget(self.cmb_color)
+        lbl_color_hint = QLabel(
+            "El color se deriva del valor de borde: rojo si es positivo, negro si es 0 o negativo."
+        )
+        lbl_color_hint.setWordWrap(True)
+        lbl_color_hint.setObjectName("Subtitle")
+        lay_app.addWidget(lbl_color_hint)
         lay_app.addWidget(QLabel("Grosor:"))
         lay_app.addWidget(self.sp_width)
         
@@ -306,6 +366,22 @@ class Drawing_Frame(QMainWindow):
 
         layout.addWidget(lbl_preset)
         layout.addWidget(self.cmb_freehand_preset)
+
+        self.lbl_freehand_edge_warning = QLabel(
+            "Nota: se recomienda ajustar primero la forma del contorno "
+            "y después editar los valores de borde. "
+            "Si modifica el detalle del contorno, la distancia mínima o RDP "
+            "luego de pintar segmentos, algunos valores de borde pueden reiniciarse."
+        )
+        self.lbl_freehand_edge_warning.setWordWrap(True)
+        self.lbl_freehand_edge_warning.setObjectName("Subtitle")
+        self.lbl_freehand_edge_warning.setStyleSheet(
+            "color: #fbbf24; font-size: 12px; padding: 6px;"
+            "border: 1px solid #92400e; border-radius: 6px;"
+            "background-color: rgba(120, 53, 15, 80);"
+        )
+
+        layout.addWidget(self.lbl_freehand_edge_warning)
 
         # ------------------------------------------------------------
         # 2) Suavizado, suficientemente simple para dejarlo visible
@@ -428,10 +504,16 @@ class Drawing_Frame(QMainWindow):
         if not preset:
             return
 
+        item = self._current_freehand_item()
+
+        if item is not None:
+            if not self._confirm_freehand_simplification_change(item):
+                self._restore_freehand_controls_from_item(item)
+                return
+
         min_step = float(preset["min_step"])
         rdp_eps = float(preset["rdp_eps"])
 
-        # Evitar que setValue dispare valueChanged dos veces
         self.spin_min.blockSignals(True)
         self.spin_rdp.blockSignals(True)
 
@@ -442,9 +524,14 @@ class Drawing_Frame(QMainWindow):
             self.spin_min.blockSignals(False)
             self.spin_rdp.blockSignals(False)
 
-        # Aplicar realmente a la figura seleccionada o a los defaults
-        self._set_freehand_attr("min_step", min_step)
-        self._set_freehand_attr("rdp_eps", rdp_eps)
+        # Para evitar dos confirmaciones, aplicamos directo luego de haber confirmado.
+        self._set_freehand_attr_without_confirmation("min_step", min_step)
+        self._set_freehand_attr_without_confirmation("rdp_eps", rdp_eps)
+
+        try:
+            self._sync_preset_combo_from_values()
+        except Exception:
+            pass
 
 
     def _sync_preset_combo_from_values(self):
@@ -532,6 +619,15 @@ class Drawing_Frame(QMainWindow):
 
         # Si hay figura, modificamos esa figura
         if item is not None:
+            
+             # Aviso PREVENTIVO:
+            # RDP y distancia mínima reconstruyen handles base.
+            # Si la figura ya tiene bordes personalizados, pedimos confirmación antes.
+            if attr_name in ("min_step", "rdp_eps"):
+                if not self._confirm_freehand_simplification_change(item):
+                    self._restore_freehand_controls_from_item(item)
+                    return
+            
             if attr_name == "min_step":
                 if hasattr(item, "set_min_step"):
                     item.set_min_step(float(value))
@@ -677,9 +773,33 @@ class Drawing_Frame(QMainWindow):
         self._apply_tool(txt, source="combo")
 
     def _on_color_changed(self, idx: int):
+        """
+        El combo de color funciona como atajo del valor de borde:
+
+        - Negro -> valor 0
+        - Rojo  -> valor 1
+
+        El color real siempre se deriva del valor de borde.
+        """
         txt = self.cmb_color.currentText()
-        color = "Black" if txt == "Negro" else "Red"
-        self.view.set_draw_color(color)
+
+        value = 1.0 if txt == "Rojo" else 0.0
+
+        # Actualizar campo numérico sin generar inconsistencias.
+        if hasattr(self, "input_value"):
+            self.input_value.blockSignals(True)
+            self.input_value.setText(str(int(value)))
+            self.input_value.blockSignals(False)
+
+        try:
+            self.view.set_edge_value(value)
+        except Exception:
+            pass
+
+        try:
+            self._update_edge_preview(value)
+        except Exception:
+            pass
 
     # ---------------------------- Settings save/restore ----------------------------
     def _restore_window_state(self):
@@ -865,3 +985,296 @@ class Drawing_Frame(QMainWindow):
         self.settings.setValue("geometry", self.saveGeometry())
         self.settings.setValue("state", self.saveState())
         self.hide(); self.closed.emit(); event.accept()
+
+    def _get_current_edge_value_from_input(self):
+        """
+        Lee el valor actual del campo de borde.
+        Si el campo está vacío o es inválido, devuelve None.
+        """
+        text = self.input_value.text().strip()
+
+        if not text:
+            return None
+
+        try:
+            return float(text)
+        except ValueError:
+            return None
+
+
+    def _update_edge_preview(self, value):
+        """
+        Actualiza el texto informativo del valor/color activo.
+        """
+        try:
+            v = float(value)
+        except Exception:
+            v = 0.0
+
+        color_name = "rojo" if v > 0 else "negro"
+
+        if hasattr(self, "lbl_edge_preview"):
+            self.lbl_edge_preview.setText(
+                f"Próximo tramo: {color_name} | valor: {v:g}"
+            )
+
+
+    def _apply_edge_value_to_selected_shape(self):
+        """
+        Aplica el valor de borde actual a todos los segmentos de la figura seleccionada.
+        """
+        value = self._get_current_edge_value_from_input()
+
+        if value is None:
+            QMessageBox.warning(
+                self,
+                "Valor inválido",
+                "Ingrese un valor numérico de borde antes de aplicarlo."
+            )
+            return
+
+        ok = self.view.apply_edge_value_to_selected_shape(value)
+
+        if not ok:
+            QMessageBox.information(
+                self,
+                "Sin figura seleccionada",
+                "Seleccione una figura antes de aplicar el valor de borde."
+            )
+            return
+
+        self.statusBar().showMessage(
+            "Valor de borde aplicado a toda la figura seleccionada.",
+            3000
+        )
+
+    def _current_freehand_item(self):
+        """
+        Devuelve la figura Freehand actualmente seleccionada o activa.
+        """
+        item = getattr(self.view, "_selected_shape", None)
+
+        if item is None:
+            item = getattr(self.view, "editable_item", None)
+
+        if item is None:
+            return None
+
+        if getattr(item, "_shape_type", None) != "Freehand":
+            return None
+
+        return item
+
+
+    def _warn_if_freehand_edges_may_reset(self, item, attr_name: str):
+        """
+        Advierte si el usuario está por cambiar parámetros que reconstruyen
+        los segmentos base de una Freehand con valores de borde personalizados.
+
+        No bloquea la acción. Solo informa.
+        """
+        if item is None:
+            return
+
+        if getattr(item, "_shape_type", None) != "Freehand":
+            return
+
+        if attr_name not in ("min_step", "rdp_eps"):
+            return
+
+        try:
+            has_custom_edges = item.has_custom_edge_values()
+        except Exception:
+            has_custom_edges = False
+
+        if not has_custom_edges:
+            return
+
+        try:
+            self.statusBar().showMessage(
+                "Aviso: al modificar la simplificación de una Freehand con bordes editados, "
+                "algunos valores de borde pueden reiniciarse. Ajuste primero la forma y luego los bordes.",
+                6000
+            )
+        except Exception:
+            pass
+
+    def _confirm_freehand_simplification_change(self, item) -> bool:
+        """
+        Confirma preventivamente cambios de simplificación en una Freehand
+        que ya tiene valores de borde personalizados.
+
+        Devuelve:
+        - True  -> el usuario acepta continuar.
+        - False -> el usuario cancela el cambio.
+        """
+        if item is None:
+            return True
+
+        if getattr(item, "_shape_type", None) != "Freehand":
+            return True
+
+        try:
+            has_custom_edges = item.has_custom_edge_values()
+        except Exception:
+            has_custom_edges = False
+
+        if not has_custom_edges:
+            return True
+
+        resp = QMessageBox.warning(
+            self,
+            "Cambio de simplificación",
+            "Esta figura Freehand tiene valores de borde personalizados.\n\n"
+            "Si modifica el detalle del contorno, la distancia mínima o RDP, "
+            "los segmentos base pueden reconstruirse y algunos valores de borde "
+            "editados pueden reiniciarse o redistribuirse.\n\n"
+            "Se recomienda ajustar primero la forma y luego editar los valores de borde.\n\n"
+            "¿Desea continuar igualmente?",
+            QMessageBox.Yes | QMessageBox.No,
+            QMessageBox.No
+        )
+
+        return resp == QMessageBox.Yes
+    
+    def _restore_freehand_controls_from_item(self, item):
+        """
+        Restaura los controles del panel Freehand con los valores reales
+        de la figura seleccionada, sin disparar señales.
+        """
+        if item is None:
+            return
+
+        widgets = [
+            getattr(self, "spin_min", None),
+            getattr(self, "spin_rdp", None),
+            getattr(self, "spin_chaikin", None),
+            getattr(self, "cmb_freehand_preset", None),
+        ]
+
+        for w in widgets:
+            if w is not None:
+                try:
+                    w.blockSignals(True)
+                except Exception:
+                    pass
+
+        try:
+            if hasattr(self, "spin_min"):
+                self.spin_min.setValue(float(getattr(item, "min_step", 2.0)))
+
+            if hasattr(self, "spin_rdp"):
+                self.spin_rdp.setValue(float(getattr(item, "rdp_eps", 3.0)))
+
+            if hasattr(self, "spin_chaikin"):
+                self.spin_chaikin.setValue(int(getattr(item, "chaikin", 0)))
+
+        finally:
+            for w in widgets:
+                if w is not None:
+                    try:
+                        w.blockSignals(False)
+                    except Exception:
+                        pass
+
+        try:
+            self._sync_preset_combo_from_values()
+        except Exception:
+            pass
+
+    def _set_freehand_attr_without_confirmation(self, attr_name: str, value):
+        """
+        Aplica un parámetro Freehand sin mostrar confirmación.
+        Se usa cuando la confirmación ya fue realizada previamente,
+        por ejemplo al aplicar un preset.
+        """
+        item = self._current_freehand_item()
+
+        if item is None:
+            if attr_name == "min_step":
+                self.view.freehand_min_step_default = float(value)
+            elif attr_name == "rdp_eps":
+                self.view.freehand_rdp_eps_default = float(value)
+            elif attr_name == "chaikin":
+                self.view.freehand_chaikin_default = int(value)
+            return
+
+        if attr_name == "min_step":
+            if hasattr(item, "set_min_step"):
+                item.set_min_step(float(value))
+            else:
+                item.min_step = float(value)
+
+        elif attr_name == "rdp_eps":
+            if hasattr(item, "set_rdp_eps"):
+                item.set_rdp_eps(float(value))
+            else:
+                item.rdp_eps = float(value)
+
+        elif attr_name == "chaikin":
+            if hasattr(item, "set_chaikin"):
+                item.set_chaikin(int(value))
+            else:
+                item.chaikin = int(value)
+
+        try:
+            self.view.show_intersections()
+        except Exception:
+            pass
+
+    def _toggle_segment_paint_mode(self, checked: bool):
+        """
+        Activa/desactiva el modo pincel de segmentos.
+
+        Antes de activarlo, valida que exista un valor numérico de borde.
+        """
+        if checked:
+            value = self._get_current_edge_value_from_input()
+
+            if value is None:
+                QMessageBox.warning(
+                    self,
+                    "Valor de borde inválido",
+                    "Ingrese un valor numérico de borde antes de activar el modo pincel."
+                )
+
+                self.chk_segment_paint_mode.blockSignals(True)
+                self.chk_segment_paint_mode.setChecked(False)
+                self.chk_segment_paint_mode.blockSignals(False)
+
+                try:
+                    self.view.set_segment_paint_mode(False)
+                except Exception:
+                    pass
+
+                if hasattr(self, "lbl_segment_paint_hint"):
+                    self.lbl_segment_paint_hint.setVisible(False)
+
+                return
+
+            try:
+                self.view.set_edge_value(value)
+            except Exception:
+                pass
+
+        try:
+            self.view.set_segment_paint_mode(bool(checked))
+        except Exception:
+            pass
+
+        if hasattr(self, "lbl_segment_paint_hint"):
+            self.lbl_segment_paint_hint.setVisible(bool(checked))
+
+        try:
+            if checked:
+                self.statusBar().showMessage(
+                    "Modo pincel activo: clic o arrastre sobre segmentos base para aplicar el valor de borde.",
+                    4000
+                )
+            else:
+                self.statusBar().showMessage(
+                    "Modo pincel desactivado.",
+                    2500
+                )
+        except Exception:
+            pass

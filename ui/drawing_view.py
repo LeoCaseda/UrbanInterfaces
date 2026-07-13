@@ -4,7 +4,7 @@ from PyQt5.QtWidgets import (
 )
 from PyQt5.QtGui import QPixmap, QPen, QColor, QPainter, QPainterPath, QBrush, QPolygonF
 from PyQt5.QtCore import Qt, QPointF, pyqtSignal, QTimer
-from .editable_path_item_2 import EditablePathItem, HandleItem
+from .editable_path_item_2 import EditablePathItem, HandleItem, SegmentItem, make_pen_from_edge_value
 from .load_frame import FactorDialog
 
 from ui.custom_file_dialog import CustomFileSelector as QFileDialog
@@ -81,9 +81,20 @@ class DrawingView(QGraphicsView):
         self._freehand_drawing_active = False
         self._dragging_handle = None
 
-        self.pen = QPen(Qt.black, 2)
+        # Modo pincel de segmentos:
+        # permite aplicar el valor de borde activo haciendo clic o arrastrando sobre segmentos base.
+        self.segment_paint_mode = False
+        self._painted_segments_in_drag = set()
+
+        # Valor de borde activo.
+        # Este valor se aplicará al próximo tramo dibujado.
+        self.edge_value = 0.0
+
+        # El color del pen se deriva del valor de borde.
+        self.pen = make_pen_from_edge_value(self.edge_value, 2.0)
+
         self.temp_pen = QPen(Qt.red, 2, Qt.DashLine)
-        self.color = "Black" 
+        self.color = "Black"
 
         self.freehand_min_step_default = 2.0
         self.freehand_rdp_eps_default  = 3.0
@@ -459,7 +470,10 @@ class DrawingView(QGraphicsView):
             w = float(width)
             if w <= 0:
                 w = 1.0
-            self.pen.setWidthF(w)
+
+            current_edge = float(getattr(self, "edge_value", 0.0))
+            self.pen = make_pen_from_edge_value(current_edge, w)
+
         except Exception:
             pass
     
@@ -491,16 +505,43 @@ class DrawingView(QGraphicsView):
         self.show_intersections()
 
     def set_draw_color(self, color):
-        self.pen.setColor(QColor(color))
-        self.color = color
+        """
+        Método de compatibilidad.
+
+        El color ya no es un dato independiente:
+        - Rojo  -> valor de borde positivo
+        - Negro -> valor de borde 0
+
+        Si el usuario quiere un valor específico, debe usar set_edge_value().
+        """
+        color_text = str(color).strip().lower()
+
+        if color_text in ("red", "rojo"):
+            self.set_edge_value(1.0)
+        else:
+            self.set_edge_value(0.0)
 
     def set_edge_value(self, edge):
-        self.edge_value = edge
-        self.pen.setColor(QColor("Black"))
-        self.color = "Black"
-        if (edge >= 0):
-            self.pen.setColor(QColor("Red"))
-            self.color = "Red"
+        """
+        Define el valor de borde activo.
+
+        Este valor se usará para el próximo tramo dibujado.
+        El color se deriva automáticamente:
+        - valor > 0  -> rojo
+        - valor <= 0 -> negro
+        """
+        try:
+            self.edge_value = float(edge)
+        except Exception:
+            self.edge_value = 0.0
+
+        try:
+            width = self.pen.widthF()
+        except Exception:
+            width = 2.0
+
+        self.pen = make_pen_from_edge_value(self.edge_value, width)
+        self.color = "Red" if self.edge_value > 0 else "Black"
 
     def wheelEvent(self, event):
         if event.modifiers() & Qt.ControlModifier:
@@ -519,6 +560,20 @@ class DrawingView(QGraphicsView):
 
     def mouseMoveEvent(self, event):
         scene_pos = self.mapToScene(event.pos())
+
+        # =========================================================
+        # MODO PINCEL DE SEGMENTOS POR ARRASTRE
+        # =========================================================
+        if (
+            self.enable_drawing
+            and not self.read_only_select
+            and getattr(self, "segment_paint_mode", False)
+            and (event.buttons() & Qt.LeftButton)
+        ):
+            if self._paint_segment_at_scene_pos(scene_pos):
+                event.accept()
+                return    
+
         self._last_mouse_viewport_pos = event.pos()
         try:
             self.cursorMoved.emit(scene_pos.x(), scene_pos.y())
@@ -542,7 +597,17 @@ class DrawingView(QGraphicsView):
             return super().mouseMoveEvent(event)
 
         if self.draw_mode == "Freehand" and self._freehand_drawing_active and self.editable_item is not None and (event.buttons() & Qt.LeftButton):
-            self.editable_item.add_point(scene_pos, self.pen)
+            edge_value = getattr(
+                self.editable_item,
+                "_initial_edge_value",
+                getattr(self, "edge_value", 0.0)
+            )
+
+            self.editable_item.add_point(
+                scene_pos,
+                self.pen,
+                edge_value_to_next=edge_value
+            )
             return
 
         return super().mouseMoveEvent(event)
@@ -615,6 +680,23 @@ class DrawingView(QGraphicsView):
 
         scene_pos = self.mapToScene(event.pos())
 
+        # =========================================================
+        # MODO PINCEL DE SEGMENTOS
+        # =========================================================
+        if (self.enable_drawing
+            and not self.read_only_select
+            and getattr(self, "segment_paint_mode", False)
+            and event.button() == Qt.LeftButton
+        ):
+            self._painted_segments_in_drag = set()
+
+            if self._paint_segment_at_scene_pos(scene_pos):
+                event.accept()
+                return
+
+        # =========================================================
+        # MODO SELECCION
+        # =========================================================
         if event.button() == Qt.LeftButton and self.draw_mode == "Select":
 
             scene_pos = self.mapToScene(event.pos())
@@ -761,22 +843,34 @@ class DrawingView(QGraphicsView):
             self.selectedShapeChanged.emit(None)
 
             return super().mousePressEvent(event)
-
+        
+        # =========================================================
+        # MODO POLYLINE
+        # =========================================================
         elif event.button() == Qt.LeftButton and self.draw_mode == "Polyline":
             if self.editable_item is None:
                 # Polyline (cuando editable_item es None)
                 new_id = self._allocate_shape_id()
-                self.editable_item = EditablePathItem(self.pen, scene_pos, "Polyline", shape_id=new_id)
+                self.editable_item = EditablePathItem(self.pen, scene_pos, "Polyline", shape_id=new_id, edge_value_to_next=getattr(self, "edge_value", 0.0))
                 self.scene.addItem(self.editable_item)
                 self.setFocus()
             else:
-                self.editable_item.add_point(scene_pos, self.pen)
+                self.editable_item.add_point(scene_pos, self.pen, edge_value_to_next=getattr(self, "edge_value", 0.0))
             return
-
+        
+        # =========================================================
+        # MODO FREEHAND
+        # =========================================================
         elif event.button() == Qt.LeftButton and self.draw_mode == "Freehand" and self.editable_item is None:
             # Freehand (cuando editable_item es None)
             new_id = self._allocate_shape_id()
-            self.editable_item = EditablePathItem(self.pen, scene_pos, "Freehand", shape_id=new_id)
+            
+            current_edge = getattr(self, "edge_value", 0.0)
+
+            self.editable_item = EditablePathItem(self.pen, scene_pos, "Freehand", shape_id=new_id, edge_value_to_next=current_edge)
+
+            self.editable_item._initial_edge_value = current_edge
+
             self.editable_item.set_simplify_params(
                 min_step=getattr(self, "freehand_min_step_default", 2.0),
                 rdp_eps=getattr(self, "freehand_rdp_eps_default", 3.0),
@@ -791,6 +885,10 @@ class DrawingView(QGraphicsView):
 
 
     def mouseReleaseEvent(self, event):
+
+        if getattr(self, "segment_paint_mode", False):
+            self._painted_segments_in_drag = set()
+
         # --- NUEVO: limpiar drag de handle siempre ---
         was_dragging_handle = (getattr(self, "_dragging_handle", None) is not None)
         self._dragging_handle = None
@@ -1070,6 +1168,136 @@ class DrawingView(QGraphicsView):
             it = it.parentItem()
         return it if isinstance(it, EditablePathItem) else None
     
+    def apply_edge_value_to_selected_shape(self, value=None) -> bool:
+        """
+        Aplica el valor de borde indicado a todos los segmentos de la figura seleccionada.
+
+        Si value es None, usa el valor de borde activo actual.
+        """
+        item = getattr(self, "_selected_shape", None)
+
+        if item is None:
+            item = getattr(self, "editable_item", None)
+
+        if item is None:
+            return False
+
+        if value is None:
+            value = getattr(self, "edge_value", 0.0)
+
+        try:
+            value = float(value)
+        except Exception:
+            value = 0.0
+
+        if hasattr(item, "apply_edge_value_to_all_segments"):
+            item.apply_edge_value_to_all_segments(value)
+
+            try:
+                self.scene.update()
+            except Exception:
+                pass
+
+            return True
+
+        return False
+    
+    def set_segment_paint_mode(self, enabled: bool):
+        """
+        Activa/desactiva el modo pincel de segmentos.
+
+        Cuando está activo:
+        - clic izquierdo sobre un segmento base aplica el valor de borde actual;
+        - arrastrar sobre varios segmentos los pinta rápidamente.
+        """
+        self.segment_paint_mode = bool(enabled)
+
+        if self.segment_paint_mode:
+            self.setCursor(Qt.CrossCursor)
+        else:
+            if self.pan_mode:
+                self.setCursor(Qt.OpenHandCursor)
+            else:
+                self.setCursor(Qt.ArrowCursor)
+
+        self._painted_segments_in_drag = set()
+
+
+    def _segment_from_scene_items(self, items):
+        """
+        Busca un SegmentItem dentro de los items bajo el cursor.
+
+        Se usa para el modo pincel, porque el usuario debe pintar
+        sobre el segmento base entre handles.
+        """
+        for it in items:
+            if isinstance(it, SegmentItem):
+                return it
+
+        return None
+
+
+    def _paint_segment_at_scene_pos(self, scene_pos: QPointF) -> bool:
+        """
+        Aplica el valor de borde activo al segmento base ubicado bajo scene_pos.
+        Devuelve True si pintó un segmento.
+        """
+        items = self.scene.items(scene_pos)
+        seg = self._segment_from_scene_items(items)
+
+        if seg is None:
+            return False
+
+        # Evita repintar el mismo segmento muchas veces durante un arrastre.
+        seg_key = id(seg)
+
+        if seg_key in self._painted_segments_in_drag:
+            return True
+
+        self._painted_segments_in_drag.add(seg_key)
+
+        value = getattr(self, "edge_value", 0.0)
+
+        try:
+            seg.apply_edge_value(value)
+        except Exception:
+            return False
+
+        # Aseguramos que la figura quede seleccionada/editable.
+        parent = seg.parentItem()
+
+        if parent is not None and parent in self.shapes:
+            if self._selected_shape is not None and self._selected_shape is not parent:
+                try:
+                    self._selected_shape.setEditable(False)
+                except Exception:
+                    pass
+
+            self._selected_shape = parent
+            self.editable_item = parent
+
+            try:
+                parent.setEditable(True)
+            except Exception:
+                pass
+
+            try:
+                self.selectedShapeChanged.emit(parent)
+            except Exception:
+                pass
+
+        try:
+            self.scene.update()
+        except Exception:
+            pass
+
+        try:
+            self.show_intersections()
+        except Exception:
+            pass
+
+        return True
+
     def set_freehand_min_step(self, val): 
         self.freehand_min_step_default = float(val)
 
@@ -1174,10 +1402,12 @@ class DrawingView(QGraphicsView):
             except Exception as e:
                 print(f"[save] No se pudo volcar FactorModel->properties/init: {e}")
 
-            # --- NUEVO: guardar pen por handle (penToNext) ---
+            # --- Guardar valores de borde y pen por handle ---
             try:
                 if hasattr(item, "handles"):
                     handle_pens = []
+                    edge_values = []
+
                     for h in item.handles():
                         if hasattr(h, "penToNext"):
                             p = h.penToNext()
@@ -1185,10 +1415,20 @@ class DrawingView(QGraphicsView):
                                 "color": p.color().name(),
                                 "width": float(p.widthF()),
                             })
+
+                        if hasattr(h, "edgeValueToNext"):
+                            edge_values.append(float(h.edgeValueToNext()))
+                        else:
+                            edge_values.append(0.0)
+
                     if handle_pens:
                         d["handle_pens"] = handle_pens
+
+                    if edge_values:
+                        d["edge_values"] = edge_values
+
             except Exception as e:
-                print(f"[save] No se pudo serializar handle_pens: {e}")
+                print(f"[save] No se pudo serializar valores de borde por segmento: {e}")
 
             items_data.append(d)
 
@@ -1315,12 +1555,6 @@ class DrawingView(QGraphicsView):
             if item_dict.get("closed", False):
                 new_item.close(base_pen)
 
-            # Sincronizar visualmente Chaikin después de cargar
-            try:
-                new_item._after_geometry_changed()
-            except Exception:
-                pass
-
             # --- E. RESTAURAR PROPIEDADES (UI + Lógica) ---
             # 1. Obtener el dict de propiedades base
             props = item_dict.get("properties", {}).copy() if item_dict.get("properties") else {}
@@ -1381,21 +1615,52 @@ class DrawingView(QGraphicsView):
             except Exception as e:
                 print(f"[load] No se pudo reconstruir FactorModel: {e}")
 
-            # --- G. Restaurar pen por handle (penToNext) ---
+            # --- G. Restaurar valores de borde y pen por handle ---
             handle_pens = item_dict.get("handle_pens", None)
-            if handle_pens and hasattr(new_item, "handles"):
+            edge_values = item_dict.get("edge_values", None)
+
+            if hasattr(new_item, "handles"):
                 try:
                     hs = new_item.handles()
-                    n = min(len(hs), len(handle_pens))
 
-                    for i in range(n):
-                        hp = handle_pens[i] or {}
-                        c = QColor(hp.get("color", base_pen.color().name()))
-                        w = float(hp.get("width", base_pen.widthF()))
-                        p = QPen(c, w)
-                        hs[i].setPenToNext(p)
+                    # 1) Restaurar grosor desde handle_pens si existe.
+                    #    Esto mantiene compatibilidad con proyectos anteriores.
+                    if handle_pens:
+                        n = min(len(hs), len(handle_pens))
+
+                        for i in range(n):
+                            hp = handle_pens[i] or {}
+                            c = QColor(hp.get("color", base_pen.color().name()))
+                            w = float(hp.get("width", base_pen.widthF()))
+                            p = QPen(c, w)
+
+                            if hasattr(hs[i], "setPenToNext"):
+                                hs[i].setPenToNext(p)
+
+                    # 2) Restaurar valor real de borde.
+                    #    Esto es la fuente de verdad actual.
+                    if edge_values:
+                        n = min(len(hs), len(edge_values))
+
+                        for i in range(n):
+                            try:
+                                hs[i].setEdgeValueToNext(float(edge_values[i]))
+                            except Exception:
+                                pass
+
+                    # 3) Si el proyecto es viejo y no tiene edge_values,
+                    #    queda como fallback la inferencia por color hecha con setPenToNext().
+                    #
+                    # 4) Muy importante:
+                    #    Después de restaurar valores/colores, reconstruimos la visualización.
+                    #    Esto evita que una Freehand con Chaikin aparezca negra hasta seleccionarla.
+                    try:
+                        new_item._after_geometry_changed()
+                    except Exception:
+                        pass
+
                 except Exception as e:
-                    print(f"[load] No se pudo restaurar handle_pens: {e}")
+                    print(f"[load] No se pudieron restaurar valores de borde por segmento: {e}")
 
             # H. Agregar a escena
             self.scene.addItem(new_item)
