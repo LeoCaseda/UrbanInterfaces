@@ -1,42 +1,44 @@
 from PyQt5.QtWidgets import (
-    QGraphicsView, QGraphicsScene, QGraphicsPixmapItem,
-    QFileDialog, QGraphicsPathItem
+    QGraphicsPathItem,
+    QGraphicsPixmapItem,
+    QGraphicsScene,
+    QGraphicsView,
 )
-from PyQt5.QtGui import QPixmap, QPen, QColor, QPainter, QPainterPath, QBrush, QPolygonF
-from PyQt5.QtCore import Qt, QPointF, pyqtSignal, QTimer
-from .editable_path_item_2 import EditablePathItem, HandleItem, SegmentItem, make_pen_from_edge_value
-from .load_frame import FactorDialog
+from PyQt5.QtGui import QBrush, QColor, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
+from PyQt5.QtCore import QPointF, Qt, QTimer, pyqtSignal
 
+from shapely.geometry import GeometryCollection, MultiPolygon, Polygon
+
+from .editable_path_item_2 import (
+    EditablePathItem,
+    HandleItem,
+    SegmentItem,
+    make_pen_from_edge_value,
+)
+from .load_frame import FactorDialog
 from ui.custom_file_dialog import CustomFileSelector as QFileDialog
 
-#Import Intersecciones
-from shapely.geometry import LineString, Polygon, MultiPolygon, GeometryCollection
-from shapely.ops import unary_union, polygonize
-
-#Import Modelo y gestor de factores
-from core.factor_registry import FactorRegistry
 from core.factor_model import FactorModel
-
+from core.factor_registry import FactorRegistry
 from core.intersection_registry import IntersectionRegistry
 from core.intersection_service import IntersectionService
 
 
 class DrawingView(QGraphicsView):
-    
+
     cursorMoved = pyqtSignal(float, float)
     zoomChanged = pyqtSignal(float)
-    selectedShapeChanged = pyqtSignal(object) 
-    shapeSelected = pyqtSignal(dict) 
-    
+    selectedShapeChanged = pyqtSignal(object)
+    shapeSelected = pyqtSignal(dict)
+
     def __init__(self, parent=None, enable_drawing: bool = True, current_factors=None, categories_map=None):
         super().__init__(parent)
-        
+
         # Guardamos la lista de factores del archivo de reglas
         self.current_factors = current_factors
         self.categories_map = categories_map
-        
-        self._next_shape_id = 1  # <-- NUEVO ID
-        self._intersections_data = []  # <-- NUEVO (opcional, para consultar luego)
+
+        self._next_shape_id = 1
         self._intersection_visuals = []
         self._intersection_timer = QTimer()
         self._intersection_timer.setSingleShot(True)
@@ -44,7 +46,7 @@ class DrawingView(QGraphicsView):
 
         self.scene = QGraphicsScene()
         self.setScene(self.scene)
-        
+
         self.setBackgroundBrush(QBrush(Qt.white))
 
         self.factor_registry = FactorRegistry() #Esta clase se encarga de almacenar los factores (solo props)
@@ -52,16 +54,18 @@ class DrawingView(QGraphicsView):
         self.intersection_service = IntersectionService( max_order=9, min_area=1.0, min_component_area=1.0,)
         self.shapes = []
         self.file_path = None
-        
-        # Configuración View
+        self._background_item = None
+        self._pending_background_fit = False
+
+        # Configuración general de la vista
         self.setMouseTracking(True)
         self.setRenderHint(QPainter.Antialiasing)
         self.setRenderHint(QPainter.SmoothPixmapTransform)
         self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
         self.setResizeAnchor(QGraphicsView.AnchorUnderMouse)
         self.setFocusPolicy(Qt.StrongFocus)
-        
-        # Configuracion del viewport
+
+        # Configuración del viewport
         self.viewport().setMouseTracking(True)
 
         self.enable_drawing = bool(enable_drawing)
@@ -101,67 +105,16 @@ class DrawingView(QGraphicsView):
         self.freehand_chaikin_default = 0.0
 
         self._last_mouse_viewport_pos = None
-        
-        if self.enable_drawing: self.load_background_image()
+
+        # No cargar la imagen acá.
+        # La vista todavía no tiene su tamaño real y fitInView puede calcular mal la escala.
+        # La carga inicial se dispara desde Drawing_Frame con QTimer.
+        # if self.enable_drawing:
+        #     self.load_background_image()
 
     # =================================================================
-    # INTERSECCIONES MEJORADAS
+    # Intersecciones
     # =================================================================
-    def _editable_item_to_shapely(self, item: EditablePathItem):
-        """
-        Convierte un EditablePathItem a región Shapely robusta.
-        Política: UNION de polygonize + filtro por área mínima de componentes.
-        """
-        try:
-            path = item.path()
-            path_scene = item.mapToScene(path)
-            poly_qt = path_scene.toFillPolygon()
-            if poly_qt.size() < 3:
-                return None
-
-            coords = [(p.x(), p.y()) for p in poly_qt]
-            if coords[0] != coords[-1]:
-                coords.append(coords[0])
-
-            # 1) Interpretar el dibujo como contorno (línea)
-            line = LineString(coords)
-            if line.is_empty:
-                return None
-
-            # 2) Nodear intersecciones internas
-            noded = unary_union(line)
-
-            # 3) Reconstruir todas las caras cerradas
-            faces = [
-                p for p in polygonize(noded)
-                if p is not None and not p.is_empty and p.area > 0
-            ]
-
-            if not faces:
-                return None
-
-            # 4) Filtro de componentes por área mínima
-            #    (ajustable según escala de tu escena)
-            MIN_COMPONENT_AREA = 6.0
-
-            big_faces = [p for p in faces if p.area >= MIN_COMPONENT_AREA]
-
-            # Si todas son pequeñas, al menos quedarnos con la mayor
-            if not big_faces:
-                biggest = max(faces, key=lambda p: p.area)
-                big_faces = [biggest]
-
-            # 5) Unión final
-            geom = unary_union(big_faces)
-
-            if geom.is_empty:
-                return None
-
-            return geom
-
-        except Exception as e:
-            print(f"Error _editable_item_to_shapely: {e}")
-            return None
 
 
     def _shapely_polygon_to_qpath(self, poly: Polygon) -> QPainterPath:
@@ -220,7 +173,7 @@ class DrawingView(QGraphicsView):
         """
         self._intersection_timer.stop()
         self._intersection_timer.start(100)  # 100ms de retraso
-            
+
 
     def _intersection_brush_for_order(self, k: int) -> QBrush:
         """
@@ -233,14 +186,14 @@ class DrawingView(QGraphicsView):
             3: 140,
             4: 180,
             5: 220,
-            6: 260,
+            6: 255,
         }
         a = alpha_map.get(int(k), 210)
 
         # Rojo consistente con tu proyecto
         return QBrush(QColor(255, 0, 0, a), Qt.SolidPattern)
 
-    
+
     def _delayed_show_intersections(self):
         """
         Recalcula intersecciones usando IntersectionService
@@ -401,13 +354,13 @@ class DrawingView(QGraphicsView):
 
 
     # =================================================================
-    # RESTO DEL CÓDIGO (con llamadas a show_intersections agregadas)
+    # Navegación y configuración de la vista
     # =================================================================
-    
+
 
     def get_zoom_percent(self) -> float:
         return round(self.transform().m11() * 100.0, 1)
-    
+
     def zoom_to_percent(self, percent: float):
         if percent < 10:
             percent = 10
@@ -426,7 +379,7 @@ class DrawingView(QGraphicsView):
         self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
         self.scale(1 / 1.15, 1 / 1.15)
         self.zoomChanged.emit(self.get_zoom_percent())
-        
+
     def zoom_to_percent_at(self, percent: float):
         percent = max(10.0, min(400.0, float(percent)))
         current_zoom = self.transform().m11()
@@ -442,28 +395,104 @@ class DrawingView(QGraphicsView):
         self.setCursor(Qt.OpenHandCursor if enabled else Qt.ArrowCursor)
 
     def load_background_image_from_path(self, path: str):
+        """
+        Carga la imagen de fondo y programa el ajuste al tamaño real del lienzo.
+
+        Importante:
+        no se llama fitInView() directamente de forma definitiva, porque si la vista
+        todavía no terminó de mostrarse, Qt puede calcular una escala incorrecta.
+        """
         if not path:
             return
+
         pixmap = QPixmap(path)
+
         if pixmap.isNull():
             return
-        for it in self.scene.items():
-            if hasattr(it, "zValue") and it.zValue() == -1:
-                self.scene.removeItem(it)
+
+        # Eliminar fondo anterior si existe.
+        try:
+            if self._background_item is not None and self._background_item.scene() == self.scene:
+                self.scene.removeItem(self._background_item)
+        except Exception:
+            pass
+
+        # Compatibilidad: eliminar fondos viejos con z = -1.
+        try:
+            for it in list(self.scene.items()):
+                if hasattr(it, "zValue") and it.zValue() == -1:
+                    self.scene.removeItem(it)
+        except Exception:
+            pass
+
         item = QGraphicsPixmapItem(pixmap)
         item.setZValue(-1)
+
         self.scene.addItem(item)
+
+        self._background_item = item
         self.file_path = path
-        self.setSceneRect(item.boundingRect())
-        self.fitInView(item, Qt.KeepAspectRatio)
-        self.zoomChanged.emit(self.get_zoom_percent())
-        
+
+        # La escena debe tener el tamaño real de la imagen.
+        self.scene.setSceneRect(item.boundingRect())
+
+        # Programar ajuste diferido.
+        self._pending_background_fit = True
+        QTimer.singleShot(0, self.fit_background_to_view)
+        QTimer.singleShot(100, self.fit_background_to_view)
+
     def load_background_image(self):
         path, _ = QFileDialog.getOpenFileName(
             self, "Seleccionar plano base", "", "Imágenes (*.png *.jpg *.jpeg *.bmp *.gif)"
         )
         if path:
             self.load_background_image_from_path(path)
+
+    def fit_background_to_view(self, force: bool = False):
+        """
+        Ajusta la imagen de fondo al tamaño visible del lienzo.
+
+        Se usa de forma diferida para evitar que fitInView() se ejecute cuando
+        el viewport todavía tiene un tamaño incorrecto.
+        """
+        if not force and not getattr(self, "_pending_background_fit", False):
+            return
+
+        item = getattr(self, "_background_item", None)
+
+        if item is None:
+            return
+
+        try:
+            if item.scene() != self.scene:
+                return
+        except Exception:
+            return
+
+        # Si el viewport todavía es demasiado chico, reintentamos.
+        vw = self.viewport().width()
+        vh = self.viewport().height()
+
+        if vw <= 50 or vh <= 50:
+            QTimer.singleShot(100, self.fit_background_to_view)
+            return
+
+        try:
+            self.resetTransform()
+            self.scene.setSceneRect(item.boundingRect())
+            self.fitInView(item, Qt.KeepAspectRatio)
+            self.zoomChanged.emit(self.get_zoom_percent())
+            self._pending_background_fit = False
+        except Exception:
+            pass
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+
+        # Si la imagen se cargó antes de que el viewport tenga tamaño real,
+        # la ajustamos apenas la vista reciba su tamaño definitivo.
+        if getattr(self, "_pending_background_fit", False):
+            QTimer.singleShot(0, self.fit_background_to_view)
 
     def set_pen_width(self, width: float):
         try:
@@ -476,24 +505,55 @@ class DrawingView(QGraphicsView):
 
         except Exception:
             pass
-    
+
     def set_draw_mode(self, mode):
-        # Si hay una figura en progreso que NO fue confirmada (no está en self.shapes),
-        # y el usuario cambia de herramienta, la descartamos para que no quede “fantasma”.
-        if self.editable_item is not None and self.editable_item not in self.shapes:
+        """
+        Cambia el modo de trabajo de la vista.
+
+        Reglas:
+        - Si hay una figura nueva en proceso y se cambia de herramienta, se descarta.
+        - Si hay una figura existente seleccionada y se pasa a dibujar, se limpia la selección.
+        - Las figuras ya guardadas nunca deben quedar como editable_item al entrar a Polilínea o Freehand.
+        """
+
+        # ------------------------------------------------------------
+        # 1. Si había una figura nueva en proceso, descartarla.
+        # ------------------------------------------------------------
+        if self._is_draft_item(self.editable_item):
             try:
-                # Si estabas en freehand dibujando, apagar flag
                 self._freehand_drawing_active = False
 
-                # Remover de la escena
                 if self.editable_item.scene() == self.scene:
                     self.scene.removeItem(self.editable_item)
+
             except Exception:
                 pass
+
             finally:
                 self.editable_item = None
 
-        # (opcional pero recomendado) al pasar a Select, desactivar edición previa
+        # ------------------------------------------------------------
+        # 2. Si entramos a una herramienta de dibujo, limpiar selección previa.
+        # ------------------------------------------------------------
+        if mode in ("Polyline", "Freehand"):
+            if self._selected_shape is not None:
+                try:
+                    self._selected_shape.setEditable(False)
+                except Exception:
+                    pass
+
+            self._selected_shape = None
+            self.editable_item = None
+
+            try:
+                self.selectedShapeChanged.emit(None)
+            except Exception:
+                pass
+
+        # ------------------------------------------------------------
+        # 3. Si pasamos a selección, no borrar la figura seleccionada,
+        #    pero tampoco debe guardarse con Enter.
+        # ------------------------------------------------------------
         if mode == "Select":
             if self._selected_shape is not None:
                 try:
@@ -502,7 +562,11 @@ class DrawingView(QGraphicsView):
                     pass
 
         self.draw_mode = mode
-        self.show_intersections()
+
+        try:
+            self.show_intersections()
+        except Exception:
+            pass
 
     def set_draw_color(self, color):
         """
@@ -572,7 +636,7 @@ class DrawingView(QGraphicsView):
         ):
             if self._paint_segment_at_scene_pos(scene_pos):
                 event.accept()
-                return    
+                return
 
         self._last_mouse_viewport_pos = event.pos()
         try:
@@ -737,7 +801,7 @@ class DrawingView(QGraphicsView):
                     try:
                         factor_id = clicked_shape.get_id() if hasattr(clicked_shape, "get_id") else None
                         data_out["id"] = factor_id
-                        
+
                         model = self.factor_registry.get(int(factor_id)) if (factor_id is not None and hasattr(self, "factor_registry")) else None
 
                         if model is not None:
@@ -843,7 +907,7 @@ class DrawingView(QGraphicsView):
             self.selectedShapeChanged.emit(None)
 
             return super().mousePressEvent(event)
-        
+
         # =========================================================
         # MODO POLYLINE
         # =========================================================
@@ -857,14 +921,14 @@ class DrawingView(QGraphicsView):
             else:
                 self.editable_item.add_point(scene_pos, self.pen, edge_value_to_next=getattr(self, "edge_value", 0.0))
             return
-        
+
         # =========================================================
         # MODO FREEHAND
         # =========================================================
         elif event.button() == Qt.LeftButton and self.draw_mode == "Freehand" and self.editable_item is None:
             # Freehand (cuando editable_item es None)
             new_id = self._allocate_shape_id()
-            
+
             current_edge = getattr(self, "edge_value", 0.0)
 
             self.editable_item = EditablePathItem(self.pen, scene_pos, "Freehand", shape_id=new_id, edge_value_to_next=current_edge)
@@ -889,7 +953,7 @@ class DrawingView(QGraphicsView):
         if getattr(self, "segment_paint_mode", False):
             self._painted_segments_in_drag = set()
 
-        # --- NUEVO: limpiar drag de handle siempre ---
+        # Limpiar estado de arrastre de handle siempre
         was_dragging_handle = (getattr(self, "_dragging_handle", None) is not None)
         self._dragging_handle = None
 
@@ -951,13 +1015,13 @@ class DrawingView(QGraphicsView):
                         trends[0] = 1
                     elif (coef_crec < 1):
                         trends[0] = -1
-                    
+
                     trends = [0] * 5
                     if(coef_mant > 1) :
                         trends[0] = 1
                     elif (coef_mant < 1):
                         trends[0] = -1
-            
+
                     init_trends = propiedades.get("init_trends", trends)  # dict prop->(-1/0/1) o None
 
                     # Crear y registrar el modelo
@@ -991,7 +1055,7 @@ class DrawingView(QGraphicsView):
 
 
                 # 3. ABRIR EL DIÁLOGO CON EL CALLBACK
-                dlg = FactorDialog(on_save_callback=save_callback, 
+                dlg = FactorDialog(on_save_callback=save_callback,
                     parent=self.window(),
                     allowed_factors=self.current_factors,
                     categories_map=self.categories_map
@@ -1032,7 +1096,7 @@ class DrawingView(QGraphicsView):
                     return
 
                 self._remove_factor_item(self._selected_shape)
-                
+
                 self._selected_shape = None
                 self.editable_item = None
                 self.show_intersections()  # ← CLAVE
@@ -1040,6 +1104,14 @@ class DrawingView(QGraphicsView):
 
         if self.editable_item is not None:
             if event.key() in (Qt.Key_Return, Qt.Key_Enter):
+                
+                # Enter solo debe confirmar figuras nuevas en proceso.
+                # Si editable_item ya está en self.shapes, significa que es una figura existente
+                # seleccionada/editada, por lo tanto NO debe volver a guardarse.
+                if not self._is_draft_item(self.editable_item):
+                    event.accept()
+                    return
+
                 if self.draw_mode == "Polyline":
                     self.editable_item.close(self.pen)
 
@@ -1060,7 +1132,7 @@ class DrawingView(QGraphicsView):
                         "entropia": float(propiedades.get("entropia", 0.0)),
                         "diversidad": float(propiedades.get("diversidad", 0.0)),
                     }
-                    
+
                     # props = copia + aplicar coeficientes (pre-reglas)
                     tipo_factor = propiedades.get("tipo_factor", "Fisicos")
                     componente = propiedades.get("componente", "")
@@ -1079,7 +1151,7 @@ class DrawingView(QGraphicsView):
                         trends[0] = 1
                     elif (coef_crec < 1):
                         trends[0] = -1
-                    
+
                     trends = [0] * 5
                     if(coef_mant > 1) :
                         trends[0] = 1
@@ -1115,17 +1187,19 @@ class DrawingView(QGraphicsView):
                         current_shape.set_properties(propiedades)
 
                 # ✅ Pasar callback igual que en Freehand
-                dlg = FactorDialog(on_save_callback=save_callback, 
+                dlg = FactorDialog(on_save_callback=save_callback,
                     parent=self.window(),
                     allowed_factors=self.current_factors,
                     categories_map=self.categories_map
                 )
 
                 if dlg.exec_():
-                    self.shapes.append(self.editable_item)
+                    if self.editable_item not in self.shapes:
+                        self.shapes.append(self.editable_item)
 
                     self.editable_item = None
-                    
+                    self._selected_shape = None
+
                     self.show_intersections()
                 else:
                     # (recomendado) si “cancelan”, borrá la figura para no dejar basura
@@ -1162,13 +1236,20 @@ class DrawingView(QGraphicsView):
                 return h
         return None
     
+    def _is_draft_item(self, item) -> bool:
+        """
+        Devuelve True si el item es una figura nueva en proceso de dibujo,
+        es decir, todavía no fue confirmada ni agregada a self.shapes.
+        """
+        return item is not None and item not in self.shapes
+
     def _editable_from_clicked_item(self, item):
         it = item
         while it is not None and not isinstance(it, EditablePathItem):
             it = it.parentItem()
         return it if isinstance(it, EditablePathItem) else None
-    
-    def apply_edge_value_to_selected_shape(self, value=None) -> bool:
+
+    def apply_edge_value_to_selected_shape(self, value=None, width=None) -> bool:
         """
         Aplica el valor de borde indicado a todos los segmentos de la figura seleccionada.
 
@@ -1191,7 +1272,7 @@ class DrawingView(QGraphicsView):
             value = 0.0
 
         if hasattr(item, "apply_edge_value_to_all_segments"):
-            item.apply_edge_value_to_all_segments(value)
+            item.apply_edge_value_to_all_segments(value, width=width)
 
             try:
                 self.scene.update()
@@ -1201,7 +1282,7 @@ class DrawingView(QGraphicsView):
             return True
 
         return False
-    
+
     def set_segment_paint_mode(self, enabled: bool):
         """
         Activa/desactiva el modo pincel de segmentos.
@@ -1259,7 +1340,12 @@ class DrawingView(QGraphicsView):
         value = getattr(self, "edge_value", 0.0)
 
         try:
-            seg.apply_edge_value(value)
+            width = self.pen.widthF()
+        except Exception:
+            width = 2.0
+
+        try:
+            seg.apply_edge_value(value, width=width)
         except Exception:
             return False
 
@@ -1298,13 +1384,13 @@ class DrawingView(QGraphicsView):
 
         return True
 
-    def set_freehand_min_step(self, val): 
+    def set_freehand_min_step(self, val):
         self.freehand_min_step_default = float(val)
 
-    def set_freehand_rdp(self, val): 
+    def set_freehand_rdp(self, val):
         self.freehand_rdp_eps_default = float(val)
 
-    def set_freehand_chaikin(self, val): 
+    def set_freehand_chaikin(self, val):
         self.freehand_chaikin_default = int(val)
 
     def _allocate_shape_id(self) -> int:
@@ -1348,7 +1434,6 @@ class DrawingView(QGraphicsView):
             pass
 
 
-        
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #/////////////////////////////////////////////////   GUARDADO Y CARGA DE FIGURAS   ///////////////////////////////////////////////////////////////////
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1395,7 +1480,7 @@ class DrawingView(QGraphicsView):
                             "coef_mantenimiento": float(m.coef_mantenimiento),
                         }
 
-                        # --- NUEVO: init (opcional) ---
+                        # init opcional
                         d["init_mode"] = getattr(m, "init_mode", "auto")
                         d["init_trends"] = getattr(m, "init_trends", None)
                         d["trends"] = getattr(m, "trends", None)
@@ -1452,7 +1537,7 @@ class DrawingView(QGraphicsView):
         self.shapes.clear()
         self._intersection_visuals.clear()
         self.factor_registry = FactorRegistry()
-        
+
 
         # 1.1 Restaurar imagen de fondo (si viene en el JSON)
         bg_path = project_data.get("background_image")
@@ -1584,7 +1669,7 @@ class DrawingView(QGraphicsView):
                 # props actuales = copia + coeficientes (pre-reglas)
                 coef_crec = float(props.get("coef_crecimiento", 1.0))
                 coef_mant = float(props.get("coef_mantenimiento", 1.0))
-                
+
                 cur_props = dict(prev_props)
 
                 model = FactorModel(
@@ -1608,7 +1693,7 @@ class DrawingView(QGraphicsView):
                     trends=list(init_trends.values()) if(tendency is None) else list(tendency.values()),
                     alive=True,
                 )
-                
+
                 model.compute_intelligence()
                 self.factor_registry.add(model)
 
@@ -1723,7 +1808,7 @@ class DrawingView(QGraphicsView):
             item.setVisible(item_component == target)
 
         self.show_intersections()
-       
+
     def filter_by_multiple_indices(self, indices):
         """
         Muestra solo las figuras cuyo componente (ej: '12 - ESPACIO PÚBLICO')
@@ -1786,10 +1871,10 @@ class DrawingView(QGraphicsView):
             item.setVisible(comp_idx in idx_set)
 
         self.show_intersections()
-        
+
     def filter_by_nia_levels(self, niveles_activos: set):
         """
-        Muestra solo las figuras cuyo Nivel de Inteligencia Ambiental (NIA) 
+        Muestra solo las figuras cuyo Nivel de Inteligencia Ambiental (NIA)
         redondeado coincida con alguno de los números en `niveles_activos`.
         Si la lista está vacía, muestra todas las figuras.
         """
@@ -1828,8 +1913,8 @@ class DrawingView(QGraphicsView):
                 if hasattr(item, "get_properties"):
                     try:
                         p = item.get_properties() or {}
-                        nia = (float(p.get("masa_critica", 0)) + float(p.get("diversidad", 0)) + 
-                               float(p.get("orden", 0)) + float(p.get("calidad", 0)) + 
+                        nia = (float(p.get("masa_critica", 0)) + float(p.get("diversidad", 0)) +
+                               float(p.get("orden", 0)) + float(p.get("calidad", 0)) +
                                float(p.get("entropia", 0))) / 5.0
                     except Exception:
                         pass
@@ -1843,4 +1928,4 @@ class DrawingView(QGraphicsView):
 
         # Siempre hay que recalcular las intersecciones visuales al ocultar/mostrar cosas
         self.show_intersections()
-    
+

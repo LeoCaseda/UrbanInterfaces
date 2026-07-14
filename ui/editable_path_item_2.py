@@ -49,19 +49,28 @@ def infer_edge_value_from_pen(pen: QPen) -> float:
     return 0.0
 
 
-# ========================= HandleItem (nodo editable) =========================
+# ============================================================================
+# HandleItem: nodo editable de una figura
+# ============================================================================
 class HandleItem(QGraphicsObject):
-    
+
     positionChanged = pyqtSignal(QPointF)
     penToNextChanged  = pyqtSignal(QPen)
     edgeValueToNextChanged = pyqtSignal(float)
-    
-    def __init__(self, center: QPointF, radius: float = 4.0, pen_to_next: QPen = None, parent=None, edge_value_to_next=None):
+
+    def __init__(
+        self,
+        center: QPointF,
+        radius: float = 4.0,
+        pen_to_next: QPen = None,
+        parent=None,
+        edge_value_to_next=None,
+    ):
         super().__init__(parent)
         self._r = float(radius)
         self._brush = QBrush(QColor("#4aa3ff"))
         self._pen = QPen(QColor("#1f6fb2"), 1.0)
-        
+
         # Valor semántico del borde que sale desde este handle hacia el siguiente.
         # El color siempre se deriva de este valor.
         if edge_value_to_next is None:
@@ -131,25 +140,37 @@ class HandleItem(QGraphicsObject):
         self.edgeValueToNextChanged.emit(self._edge_value_to_next)
         self.penToNextChanged.emit(self._pen_to_next)
 
-    def setEdgeValueToNext(self, value: float):
+    def setEdgeValueToNext(self, value: float, width: float | None = None):
         """
         Cambia el valor de borde del segmento que sale desde este handle.
 
-        El color se actualiza automáticamente según la regla:
-        > 0 rojo, <= 0 negro.
+        El color se deriva automáticamente:
+        - valor > 0  -> rojo
+        - valor <= 0 -> negro
+
+        Si se pasa width, también actualiza el grosor del tramo.
+        Si no se pasa, conserva el grosor actual.
         """
         try:
             v = float(value)
         except Exception:
             v = 0.0
 
-        try:
-            width = self._pen_to_next.widthF()
-        except Exception:
-            width = 2.0
+        if width is None:
+            try:
+                w = self._pen_to_next.widthF()
+            except Exception:
+                w = 2.0
+        else:
+            try:
+                w = float(width)
+                if w <= 0:
+                    w = 1.0
+            except Exception:
+                w = 2.0
 
         self._edge_value_to_next = v
-        self._pen_to_next = make_pen_from_edge_value(v, width)
+        self._pen_to_next = make_pen_from_edge_value(v, w)
 
         self.edgeValueToNextChanged.emit(v)
         self.penToNextChanged.emit(self._pen_to_next)
@@ -160,7 +181,7 @@ class HandleItem(QGraphicsObject):
 
     def penToNext(self) -> QPen:
         return QPen(self._pen_to_next)
-    
+
     def mousePressEvent(self, event):
         if event.button() == Qt.LeftButton:
             self.setSelected(True)
@@ -194,7 +215,9 @@ class HandleItem(QGraphicsObject):
         super().mouseReleaseEvent(event)
 
 
-# ========================= SegmentItem (tramo independiente) ==================
+# ============================================================================
+# SegmentItem: tramo editable entre dos handles
+# ============================================================================
 class SegmentItem(QGraphicsPathItem):
     def __init__(self, h1: HandleItem, h2: HandleItem, parent=None):
         super().__init__(parent)
@@ -234,14 +257,14 @@ class SegmentItem(QGraphicsPathItem):
         pen.setJoinStyle(Qt.RoundJoin)
         self.setPen(pen)
 
-    def apply_edge_value(self, value: float):
+    def apply_edge_value(self, value: float, width: float | None = None):
         """
-        Aplica un valor de borde a este segmento.
+        Aplica valor de borde y, opcionalmente, grosor a este segmento.
 
         El valor se guarda en el handle inicial del tramo:
             h1 -> h2
 
-        El color se actualiza automáticamente mediante setEdgeValueToNext().
+        El color se actualiza automáticamente según el valor.
         """
         try:
             v = float(value)
@@ -249,7 +272,7 @@ class SegmentItem(QGraphicsPathItem):
             v = 0.0
 
         try:
-            self._h1.setEdgeValueToNext(v)
+            self._h1.setEdgeValueToNext(v, width=width)
         except Exception:
             return
 
@@ -341,28 +364,37 @@ class SegmentItem(QGraphicsPathItem):
             event.accept()
             return
         super().mouseDoubleClickEvent(event)
-    
+
     @property
     def handles(self):
         return self._h1, self._h2
 
 
-# ========================= EditablePathItem (contenedor) ======================
+# ============================================================================
+# EditablePathItem: contenedor gráfico de una figura
+# ============================================================================
 class EditablePathItem(QGraphicsObject):
-    
+
     segmentAdded = pyqtSignal(QGraphicsPathItem)
 
-    def __init__(self, pen: QPen, first_point: QPointF, shape_type: str, parent=None, shape_id: int | None = None, edge_value_to_next=None):
+    def __init__(
+        self,
+        pen: QPen,
+        first_point: QPointF,
+        shape_type: str,
+        parent=None,
+        shape_id: int | None = None,
+        edge_value_to_next=None,
+    ):
         super().__init__(parent)
-        self._id = int(shape_id) if shape_id is not None else None  # <-- NUEVO ID
-        self._properties = {}
+        self._id = int(shape_id) if shape_id is not None else None
         self._shape_type = str(shape_type)
         self._handles = []
         self._segments = []
         self._closed = False
         self._editing = False
         self._base_z = self.zValue()
-        
+
         self._default_pen = QPen(pen)
 
         try:
@@ -408,15 +440,22 @@ class EditablePathItem(QGraphicsObject):
         # Segmentos visuales usados para dibujar la curva suavizada con colores por tramo.
         # Cada item representa un pequeño tramo de la curva Chaikin.
         self._visual_segment_items = []
-                
-        h0 = HandleItem(first_point, radius=4.0, parent=self, pen_to_next=self._default_pen, edge_value_to_next=self._initial_edge_value)
+
+        h0 = HandleItem(
+            first_point,
+            radius=4.0,
+            parent=self,
+            pen_to_next=self._default_pen,
+            edge_value_to_next=self._initial_edge_value,
+        )
+        self._connect_handle(h0)
         self._handles.append(h0)
 
         self.setFlag(self.GraphicsItemFlag.ItemHasNoContents, True)
 
-    # ========================================================================
-    # MÉTODO CRÍTICO: path() - Construye el QPainterPath para intersecciones
-    # ========================================================================
+    # ------------------------------------------------------------------------
+    # Geometría usada por dibujo e intersecciones
+    # ------------------------------------------------------------------------
     def path(self) -> QPainterPath:
         """
         Devuelve la geometría real de la figura.
@@ -441,63 +480,63 @@ class EditablePathItem(QGraphicsObject):
 
         return path
 
-    # ========================================================================
-    # Método alternativo: shape() - Define el área de colisión/selección
-    # ========================================================================
+    # ------------------------------------------------------------------------
+    # Área de colisión/selección
+    # ------------------------------------------------------------------------
     def shape(self) -> QPainterPath:
         """
         Define la forma para detección de colisiones y selección.
         Útil si quieres que el área clickeable sea más grande que el path visual.
         """
         path = self.path()
-        
+
         # Opcional: hacer el área de selección más ancha
         stroker = QPainterPath()
         pen_width = self._default_pen.widthF() if self._default_pen else 2.0
         stroker.addPath(path)
-        
+
         return stroker
 
-    # ========================================================================
-    # QGraphicsObject requeridos
-    # ========================================================================
+    # ------------------------------------------------------------------------
+    # Métodos requeridos por QGraphicsObject
+    # ------------------------------------------------------------------------
     def boundingRect(self) -> QRectF:
         if not self._handles and not self._segments:
             return QRectF(0, 0, 0, 0)
-        
-        # MÉTODO 1: Unión de bounding rects de hijos
+
+        # Unión de bounding rects de hijos
         rect = None
         for it in [*self._handles, *self._segments]:
             r = it.mapToParent(it.boundingRect()).boundingRect()
             rect = r if rect is None else rect.united(r)
-        
+
         if rect is not None:
             return rect
-        
-        # MÉTODO 2 (fallback): Calcular desde los handles directamente
+
+        # Fallback: calcular desde los handles directamente
         if self._handles:
             xs = [h.pos().x() for h in self._handles]
             ys = [h.pos().y() for h in self._handles]
             x_min, x_max = min(xs), max(xs)
             y_min, y_max = min(ys), max(ys)
-            
+
             # Agregar margen para el grosor del pen
             margin = self._default_pen.widthF() if self._default_pen else 5.0
             return QRectF(
-                x_min - margin, 
-                y_min - margin, 
-                (x_max - x_min) + 2*margin, 
+                x_min - margin,
+                y_min - margin,
+                (x_max - x_min) + 2*margin,
                 (y_max - y_min) + 2*margin
             )
-        
+
         return QRectF(0, 0, 0, 0)
 
     def paint(self, painter, option, widget=None):
         pass  # Sin contenido propio (los hijos SegmentItem se dibujan solos)
 
-    # ========================================================================
-    # API pública
-    # ========================================================================
+    # ------------------------------------------------------------------------
+    # API pública de edición
+    # ------------------------------------------------------------------------
     def setEditable(self, editable: bool):
         self._editing = editable
 
@@ -562,7 +601,7 @@ class EditablePathItem(QGraphicsObject):
             return None
         h_first = self._handles[0]
         h_last  = self._handles[-1]
-        
+
         seg = SegmentItem(h_last, h_first, parent=self)
         self._segments.append(seg)
         self._closed = True
@@ -570,12 +609,12 @@ class EditablePathItem(QGraphicsObject):
         self.prepareGeometryChange()
         self.setEditable(False)
         self._sync_visual_path()
-        
+
         return seg
 
 
     def rebuild_from_points(self, points: list, pen: QPen, update_raw: bool = True, source_indices: list | None = None):
-        
+
         if not points or len(points) < 2:
             return
 
@@ -587,7 +626,7 @@ class EditablePathItem(QGraphicsObject):
         try:
             self.prepareGeometryChange()
 
-            # CLAVE: eliminar realmente handles y segmentos anteriores
+                # Eliminar realmente handles y segmentos anteriores
             self._clear_handles_and_segments()
 
             self._closed = False
@@ -633,7 +672,7 @@ class EditablePathItem(QGraphicsObject):
         finally:
             self._updating_from_internal_operation = False
 
-    def apply_edge_value_to_all_segments(self, value: float):
+    def apply_edge_value_to_all_segments(self, value: float, width: float | None = None):
         """
         Aplica un mismo valor de borde a todos los segmentos de la figura.
 
@@ -668,7 +707,7 @@ class EditablePathItem(QGraphicsObject):
             h = self._handles[i]
 
             try:
-                h.setEdgeValueToNext(v)
+                h.setEdgeValueToNext(v, width=width)
             except Exception:
                 pass
 
@@ -760,7 +799,7 @@ class EditablePathItem(QGraphicsObject):
 
         return smooth_chaikin(base, iters=ch, closed=bool(self._closed))
 
-    
+
     def _clear_visual_segment_items(self):
         """
         Elimina los pequeños segmentos visuales usados para pintar Chaikin por tramos.
@@ -1034,14 +1073,89 @@ class EditablePathItem(QGraphicsObject):
         self.update()
 
     def remove_handle(self, handle: 'HandleItem'):
+        """
+        Elimina un handle de la figura y reconstruye sus segmentos.
+
+        Importante:
+        no alcanza con quitar el handle de self._handles ni con hacer
+        setParentItem(None), porque en ese caso el handle puede quedar
+        como item huérfano visible en la escena.
+
+        Por eso se usa _discard_graphics_item(), que lo oculta, lo remueve
+        de la escena, lo desparenta y, si corresponde, lo agenda para borrado.
+        """
         if handle not in self._handles:
             return
+
+        # Evitar que una figura cerrada quede con menos de 3 puntos.
+        # Para el modelo de factores/interfases necesitamos al menos un polígono válido.
         if len(self._handles) <= 3:
             return
 
+        try:
+            self.prepareGeometryChange()
+        except Exception:
+            pass
+
+        idx = self._handles.index(handle)
+        old_count = len(self._handles)
+
+        # Desconectar señales para que no siga notificando cambios después de eliminado.
+        try:
+            handle.positionChanged.disconnect()
+        except Exception:
+            pass
+
+        try:
+            handle.penToNextChanged.disconnect()
+        except Exception:
+            pass
+
+        try:
+            handle.edgeValueToNextChanged.disconnect()
+        except Exception:
+            pass
+
+        # Sacarlo de la lista lógica.
         self._handles.remove(handle)
-        handle.setParentItem(None)
+
+        # Si es una freehand simplificada, mantener consistente la correspondencia
+        # entre handles base y puntos crudos.
+        try:
+            if (
+                hasattr(self, "_base_source_indices")
+                and isinstance(self._base_source_indices, list)
+                and len(self._base_source_indices) == old_count
+                and 0 <= idx < len(self._base_source_indices)
+            ):
+                del self._base_source_indices[idx]
+        except Exception:
+            pass
+
+        # Eliminarlo realmente de la escena.
+        self._discard_graphics_item(handle)
+
+        # Marcar que la geometría fue modificada manualmente.
+        try:
+            self._manual_edit_applied = True
+        except Exception:
+            pass
+
+        # Reconstruir segmentos base y curva visual.
         self._rebuild_segments()
+
+        try:
+            self.update()
+        except Exception:
+            pass
+
+        try:
+            sc = self.scene()
+            if sc is not None:
+                sc.clearSelection()
+                sc.update()
+        except Exception:
+            pass
 
     def _rebuild_segments(self):
         for seg in list(self._segments):
@@ -1068,7 +1182,7 @@ class EditablePathItem(QGraphicsObject):
             h.setZValue(2000 if editable else 10)
 
         self._after_geometry_changed()
-        
+
 
     def _on_handle_position_changed(self, handle=None, pos=None):
         """
@@ -1127,7 +1241,7 @@ class EditablePathItem(QGraphicsObject):
             )
         except Exception:
             pass
-    
+
     def _after_geometry_changed(self):
         """
         Se llama cuando cambia la geometría base:
@@ -1312,7 +1426,7 @@ class EditablePathItem(QGraphicsObject):
             return
 
         h1, h2 = segment.handles
-        
+
 
         if self._shape_type == "Freehand" and int(getattr(self, "chaikin", 0)) > 0:
             # En figuras suavizadas, respetamos más el punto visual donde el usuario hizo doble click.
@@ -1333,7 +1447,7 @@ class EditablePathItem(QGraphicsObject):
             insert_at = i1 + 1
         else:
             insert_at = min(i1, i2) + 1
-        
+
         self._handles.insert(insert_at, h_new)
         self._rebuild_segments()
         self._after_geometry_changed()
@@ -1382,7 +1496,7 @@ class EditablePathItem(QGraphicsObject):
 
     def isClosed(self) -> bool:
         return self._closed
-    
+
     def get_id(self) -> int | None:
         return getattr(self, "_id", None)
 
@@ -1394,7 +1508,7 @@ class EditablePathItem(QGraphicsObject):
 
     def segments(self):
         return list(self._segments)
-    
+
     def current_points(self):
         return [h.pos() for h in self._handles]
 
@@ -1509,7 +1623,7 @@ def simplify_rdp(points, epsilon=2.0):
         return left[:-1] + right
     else:
         return [a, b]
-    
+
 def filter_min_step_with_indices(points, min_step=1.5):
     if not points:
         return [], []
@@ -1602,7 +1716,7 @@ def map_samples_to_base_segments(samples, base_pts, closed):
     if N < 2: return [0]*len(samples)
     seg_count = N if closed else (N-1)
     out = []
-    
+
     def pt_seg_dist(p, a, b):
         return _perp_dist(p, a, b)
 

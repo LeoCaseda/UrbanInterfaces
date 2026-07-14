@@ -1,101 +1,93 @@
-import sys
-import shutil 
-import os
 import json
+import os
+import shutil
 
-from PyQt5.QtWidgets import (
-    QMainWindow, QAction, QDockWidget, QWidget, QVBoxLayout, QLineEdit, 
-    QToolBar, QActionGroup, QFormLayout, QLabel, QSlider, QComboBox, 
-    QDoubleSpinBox, QSpinBox, QCheckBox, QPushButton, QFileDialog, 
-    QMessageBox, QStyleFactory, QApplication, QGraphicsView, QUndoStack, QInputDialog
-)
-from PyQt5.QtCore import Qt, QSettings, pyqtSignal
+from PyQt5.QtCore import QSettings, Qt, pyqtSignal, QTimer
 from PyQt5.QtGui import QIcon
+from PyQt5.QtWidgets import (
+    QAction,
+    QActionGroup,
+    QCheckBox,
+    QComboBox,
+    QDockWidget,
+    QDoubleSpinBox,
+    QInputDialog,
+    QLabel,
+    QLineEdit,
+    QMainWindow,
+    QMessageBox,
+    QPushButton,
+    QSlider,
+    QSpinBox,
+    QStyleFactory,
+    QToolBar,
+    QUndoStack,
+    QVBoxLayout,
+    QWidget,
+)
 
 from ui.custom_file_dialog import CustomFileSelector as QFileDialog
-
-# --- Importaciones Reales del Proyecto ---
-try:
-    from .drawing_view import DrawingView
-except ImportError:
-    print("Advertencia: No se pudieron importar los módulos 'core'. Usando simuladores (stubs).")
-    # --- Stubs Mínimos para que el editor no marque error ---
-    if 'DrawingView' not in locals(): 
-        DrawingView = QGraphicsView 
-        DrawingView.load_background_image = lambda self: print("Sim: Cargar imagen de fondo")
-        DrawingView.set_edge_value = lambda self, v: print(f"Sim: set_edge_value {v}")
-        DrawingView.get_zoom_percent = lambda self: 100.0
-        DrawingView.zoom_in_at_cursor = lambda self: print("Sim: Zoom In")
-        DrawingView.zoom_out_at_cursor = lambda self: print("Sim: Zoom Out")
-        DrawingView.zoom_to_percent_at = lambda self, v: print(f"Sim: Zoom a {v}%")
-        DrawingView.set_pan_mode = lambda self, v: print(f"Sim: Pan Mode {v}")
-        DrawingView.set_draw_mode = lambda self, v: print(f"Sim: Draw Mode {v}")
-        DrawingView.set_pen_width = lambda self, v: print(f"Sim: Pen Width {v}")
-        DrawingView.set_draw_color = lambda self, v: print(f"Sim: Draw Color {v}")
-        DrawingView.load_background_image_from_path = lambda self, p: print(f"Sim: Cargar desde {p}")
-        DrawingView.cursorMoved = pyqtSignal(float, float)
-        # Señal simulada si no existe en la clase real importada
-        if not hasattr(DrawingView, 'zoomChanged'):
-            DrawingView.zoomChanged = pyqtSignal(float)
-
-import os
+from .drawing_view import DrawingView
 
 class Drawing_Frame(QMainWindow):
-    
+
     closed = pyqtSignal()
-    
-    def __init__(self, rules=None, parent = None):
+
+    def __init__(self, rules=None, parent=None):
         super().__init__(parent)
-        
+
         self.setAttribute(Qt.WA_DeleteOnClose, True)
         self.setStyle(QStyleFactory.create("Fusion"))
         self.setObjectName("DrawingFrame")
-         
+
         self.rules = rules or {}
-        
-        # Extraemos la lista de factores del diccionario de reglas cargado
-        # Si no hay, pasamos una lista vacía o None
+
+        # Factores disponibles según el archivo de reglas cargado.
         lista_factores = self.rules.get("factores", [])
-        
-        # Convertir claves de json (str) a int para el mapa
+
+        # Mapa de categorías con claves enteras.
         meta_raw = self.rules.get("metadata_categorias", {})
-        mapa_categorias = {int(k): v for k,v in meta_raw.items()}
-        
+        mapa_categorias = {int(k): v for k, v in meta_raw.items()}
+
         self.view = DrawingView(
-            parent=self, 
-            enable_drawing=True, 
+            parent=self,
+            enable_drawing=True,
             current_factors=lista_factores,
             categories_map=mapa_categorias
         )
         self.view.selectedShapeChanged.connect(self._on_selected_shape_changed)
         self.setCentralWidget(self.view)
-        
+
         self.undo_stack = QUndoStack(self)
-        # 2. Pasarle la pila a la vista para que pueda guardar acciones
-        if hasattr(self.view, 'set_undo_stack'):
+        # Pila preparada para futuras acciones de deshacer/rehacer.
+        if hasattr(self.view, "set_undo_stack"):
             self.view.set_undo_stack(self.undo_stack)
 
-        # --- State ---
+        # Estado persistente de ventana.
         self.settings = QSettings("ProyectoSimulacion", "DrawingApp")
         icon_path = os.path.join(os.path.dirname(__file__), "..", "logo_interfases.ico")
         icon_path = os.path.abspath(icon_path)
         if os.path.exists(icon_path):
             self.setWindowIcon(QIcon(icon_path))
 
-        # --- UI: Menus, Toolbars, Docks, Status ---
+        # Interfaz principal.
         self.create_options_menu()
         self.create_toolbars()
-        self.create_docks() # Ahora crea los paneles dinámicos
+        self.create_docks()
         self.create_statusbar()
         self.create_input_box()
-        
-        # Iniciar herramienta por defecto
+
+        # Herramienta inicial.
         self._apply_tool("Selección", source="init")
-        
+
         self.setWindowTitle("Editor de Proyecto")
         self.resize(1200, 900)
         self._restore_window_state()
-        
+
+        # Cargar la imagen inicial cuando la ventana ya fue construida.
+        # Esto evita que fitInView() calcule la escala con un viewport demasiado chico.
+        QTimer.singleShot(100, self.view.load_background_image)
+
 
     def create_options_menu(self):
         menubar = self.menuBar()
@@ -118,14 +110,15 @@ class Drawing_Frame(QMainWindow):
         act_open.triggered.connect(self._open_project_dialog)
 
     def create_input_box(self):
+        """Crea el panel lateral para definir y aplicar valores de borde."""
         self.text_dock = QDockWidget("Valor numérico borde", self)
-        self.text_dock.setFeatures(QDockWidget.NoDockWidgetFeatures) 
-        self.text_dock.setObjectName("InputDock") 
+        self.text_dock.setFeatures(QDockWidget.NoDockWidgetFeatures)
         self.text_dock.setObjectName("DockValorBorde")
 
         container = QWidget()
-        container.setObjectName("DockContainer") 
-        layout = QVBoxLayout()
+        container.setObjectName("DockContainer")
+
+        layout = QVBoxLayout(container)
         layout.setContentsMargins(10, 10, 10, 10)
         layout.setSpacing(5)
 
@@ -138,26 +131,16 @@ class Drawing_Frame(QMainWindow):
         self.lbl_edge_preview.setWordWrap(True)
 
         self.lbl_edge_hint = QLabel(
-            "El valor ingresado se aplicará al próximo tramo dibujado."
+            "El valor ingresado se aplicará al próximo tramo dibujado o al pincel de borde."
         )
         self.lbl_edge_hint.setWordWrap(True)
         self.lbl_edge_hint.setObjectName("Subtitle")
-
-        # Ahora sí seteamos el valor inicial
-        self.input_value.setText("0")
 
         self.btn_apply_edge_to_shape = QPushButton("Aplicar a figura seleccionada")
         self.btn_apply_edge_to_shape.setObjectName("Ghost")
         self.btn_apply_edge_to_shape.clicked.connect(
             self._apply_edge_value_to_selected_shape
         )
-
-        self.chk_segment_paint_mode = QCheckBox("Modo pincel de segmentos")
-        self.chk_segment_paint_mode.setToolTip(
-            "Con este modo activo, hacé clic o arrastrá sobre segmentos base "
-            "para aplicar el valor de borde actual."
-        )
-        self.chk_segment_paint_mode.toggled.connect(self._toggle_segment_paint_mode)
 
         self.lbl_segment_paint_hint = QLabel(
             "Pincel: clic o arrastre sobre segmentos base para aplicar el valor actual."
@@ -166,19 +149,18 @@ class Drawing_Frame(QMainWindow):
         self.lbl_segment_paint_hint.setObjectName("Subtitle")
         self.lbl_segment_paint_hint.setVisible(False)
 
-        layout.addWidget(self.chk_segment_paint_mode)
-        layout.addWidget(self.lbl_segment_paint_hint)
-
         layout.addWidget(self.input_value, alignment=Qt.AlignTop)
         layout.addWidget(self.lbl_edge_preview)
         layout.addWidget(self.lbl_edge_hint)
         layout.addWidget(self.btn_apply_edge_to_shape)
+        layout.addWidget(self.lbl_segment_paint_hint)
         layout.addStretch()
-
-        container.setLayout(layout)
 
         self.text_dock.setWidget(container)
         self.addDockWidget(Qt.RightDockWidgetArea, self.text_dock)
+
+        # Valor inicial coherente con el color por defecto: negro -> borde 0.
+        self.input_value.setText("0")
 
     def save_value(self):
         text = self.input_value.text().strip()
@@ -198,14 +180,16 @@ class Drawing_Frame(QMainWindow):
                 self.cmb_color.setCurrentText("Rojo" if valor_numerico > 0 else "Negro")
                 self.cmb_color.blockSignals(False)
 
-            if hasattr(self, "chk_segment_paint_mode") and self.chk_segment_paint_mode.isChecked():
+            if hasattr(self, "act_brush") and self.act_brush.isChecked():
                 self.view.set_edge_value(valor_numerico)
 
         except ValueError:
             if hasattr(self, "lbl_edge_preview"):
                 self.lbl_edge_preview.setText("Valor inválido")
 
-    # ---------------------------- Toolbars ----------------------------
+    # ------------------------------------------------------------------
+    # Toolbars y navegación
+    # ------------------------------------------------------------------
     def create_toolbars(self):
         # Tools toolbar
         tb_tools = QToolBar("Herramientas", self)
@@ -219,18 +203,26 @@ class Drawing_Frame(QMainWindow):
         self.act_select = QAction(QIcon(), "Selección (V)", self, checkable=True)
         self.act_poly   = QAction(QIcon(), "Polilínea (P)", self, checkable=True)
         self.act_free   = QAction(QIcon(), "Forma libre (F)", self, checkable=True)
+        self.act_brush  = QAction(QIcon(), "Pincel borde (B)", self, checkable=True)
         self.act_hand   = QAction(QIcon(), "Mano/Pan (H)", self, checkable=True)
 
-        for a in (self.act_select, self.act_poly, self.act_free, self.act_hand):
+        for a in (
+            self.act_select,
+            self.act_poly,
+            self.act_free,
+            self.act_brush,
+            self.act_hand,
+        ):
             self.tools_group.addAction(a)
             tb_tools.addAction(a)
 
         self.act_select.setChecked(True)
-        
+
         for action, name in (
             (self.act_select, "Selección"),
             (self.act_poly,   "Polilínea"),
             (self.act_free,   "Forma libre"),
+            (self.act_brush,  "Pincel borde"),
             (self.act_hand,   "Mano/Pan"),
         ):
             action.triggered.connect(
@@ -266,6 +258,7 @@ class Drawing_Frame(QMainWindow):
         self.act_select.setShortcut("V")
         self.act_poly.setShortcut("P")
         self.act_free.setShortcut("F")
+        self.act_brush.setShortcut("B")
         self.act_hand.setShortcut("H")
         self.act_zoom_in.setShortcut("Ctrl++")
         self.act_zoom_out.setShortcut("Ctrl+-")
@@ -278,7 +271,9 @@ class Drawing_Frame(QMainWindow):
             if hasattr(self.view, "get_zoom_percent"):
                 self._update_zoom_label(self.view.get_zoom_percent())
 
-    # ---------------------------- DOCKS DINÁMICOS ----------------------------
+    # ------------------------------------------------------------------
+    # Panel de propiedades
+    # ------------------------------------------------------------------
     def create_docks(self):
         self.props_dock = QDockWidget("Propiedades", self)
         self.props_dock.setObjectName("DockPropiedades")
@@ -294,9 +289,9 @@ class Drawing_Frame(QMainWindow):
         # 1. Grupo Herramienta (Siempre Visible)
         lbl_tool = QLabel("Herramienta:")
         self.cmb_tool = QComboBox()
-        self.cmb_tool.addItems(["Selección", "Polilínea", "Forma libre", "Mano/Pan"])
+        self.cmb_tool.addItems(["Selección", "Polilínea", "Forma libre", "Pincel borde", "Mano/Pan"])
         self.cmb_tool.currentIndexChanged.connect(lambda: self._apply_tool(self.cmb_tool.currentText(), "combo"))
-        
+
         self.dock_layout.addWidget(lbl_tool)
         self.dock_layout.addWidget(self.cmb_tool)
 
@@ -305,11 +300,11 @@ class Drawing_Frame(QMainWindow):
         lay_app = QVBoxLayout(self.group_appearance)
         lay_app.setContentsMargins(0, 0, 0, 0)
         lay_app.setSpacing(8)
-        
+
         self.cmb_color = QComboBox()
         self.cmb_color.addItems(["Negro", "Rojo"])
         self.cmb_color.currentIndexChanged.connect(self._on_color_changed)
-        
+
         self.sp_width = QDoubleSpinBox()
         self.sp_width.setRange(0.5, 20.0)
         self.sp_width.setSingleStep(0.5)
@@ -326,7 +321,7 @@ class Drawing_Frame(QMainWindow):
         lay_app.addWidget(lbl_color_hint)
         lay_app.addWidget(QLabel("Grosor:"))
         lay_app.addWidget(self.sp_width)
-        
+
         self.dock_layout.addWidget(self.group_appearance)
 
         # 3. Grupo Opciones Freehand (Controles avanzados)
@@ -344,6 +339,29 @@ class Drawing_Frame(QMainWindow):
         layout = QVBoxLayout(container)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(8)
+
+        # ------------------------------------------------------------
+        # Encabezado explicativo del panel Freehand
+        # ------------------------------------------------------------
+        self.lbl_freehand_panel_title = QLabel("Parámetros de forma libre")
+        self.lbl_freehand_panel_title.setObjectName("Title")
+        layout.addWidget(self.lbl_freehand_panel_title)
+
+        self.lbl_freehand_edge_warning = QLabel(
+            "Nota: se recomienda ajustar primero la forma del contorno "
+            "y después editar los valores de borde. "
+            "Si modifica el detalle del contorno, la distancia mínima o RDP "
+            "luego de pintar segmentos, algunos valores de borde pueden reiniciarse."
+        )
+        self.lbl_freehand_edge_warning.setWordWrap(True)
+        self.lbl_freehand_edge_warning.setObjectName("Subtitle")
+        self.lbl_freehand_edge_warning.setStyleSheet(
+            "color: #fbbf24; font-size: 12px; padding: 6px;"
+            "border: 1px solid #92400e; border-radius: 6px;"
+            "background-color: rgba(120, 53, 15, 80);"
+        )
+
+        layout.addWidget(self.lbl_freehand_edge_warning)
 
         # ------------------------------------------------------------
         # 1) Control simple para usuarios no técnicos
@@ -366,22 +384,6 @@ class Drawing_Frame(QMainWindow):
 
         layout.addWidget(lbl_preset)
         layout.addWidget(self.cmb_freehand_preset)
-
-        self.lbl_freehand_edge_warning = QLabel(
-            "Nota: se recomienda ajustar primero la forma del contorno "
-            "y después editar los valores de borde. "
-            "Si modifica el detalle del contorno, la distancia mínima o RDP "
-            "luego de pintar segmentos, algunos valores de borde pueden reiniciarse."
-        )
-        self.lbl_freehand_edge_warning.setWordWrap(True)
-        self.lbl_freehand_edge_warning.setObjectName("Subtitle")
-        self.lbl_freehand_edge_warning.setStyleSheet(
-            "color: #fbbf24; font-size: 12px; padding: 6px;"
-            "border: 1px solid #92400e; border-radius: 6px;"
-            "background-color: rgba(120, 53, 15, 80);"
-        )
-
-        layout.addWidget(self.lbl_freehand_edge_warning)
 
         # ------------------------------------------------------------
         # 2) Suavizado, suficientemente simple para dejarlo visible
@@ -450,7 +452,7 @@ class Drawing_Frame(QMainWindow):
         self._set_freehand_advanced_visible(False)
 
         return container
-    
+
 
     def _freehand_presets(self):
         """
@@ -560,7 +562,7 @@ class Drawing_Frame(QMainWindow):
             self.cmb_freehand_preset.setCurrentText(selected)
         finally:
             self.cmb_freehand_preset.blockSignals(False)
-    
+
 
     def _on_selected_shape_changed(self, item):
         """
@@ -606,6 +608,25 @@ class Drawing_Frame(QMainWindow):
 
         self._sync_preset_combo_from_values()
 
+        # Al seleccionar o deseleccionar una figura, actualizar qué controles se muestran.
+        # Esto permite que en modo Selección aparezcan los parámetros Freehand
+        # cuando la figura seleccionada sea una forma libre.
+        try:
+            self._update_dock_visibility(self.cmb_tool.currentText())
+        except Exception:
+            pass
+
+
+    def _selected_shape_is_freehand(self) -> bool:
+        """
+        Devuelve True si la figura actualmente seleccionada es de tipo Freehand.
+        """
+        item = getattr(self.view, "_selected_shape", None)
+
+        if item is None:
+            return False
+
+        return getattr(item, "_shape_type", "") == "Freehand"
 
     def _set_freehand_attr(self, attr_name, value):
         v = self.view
@@ -619,7 +640,7 @@ class Drawing_Frame(QMainWindow):
 
         # Si hay figura, modificamos esa figura
         if item is not None:
-            
+
              # Aviso PREVENTIVO:
             # RDP y distancia mínima reconstruyen handles base.
             # Si la figura ya tiene bordes personalizados, pedimos confirmación antes.
@@ -627,7 +648,7 @@ class Drawing_Frame(QMainWindow):
                 if not self._confirm_freehand_simplification_change(item):
                     self._restore_freehand_controls_from_item(item)
                     return
-            
+
             if attr_name == "min_step":
                 if hasattr(item, "set_min_step"):
                     item.set_min_step(float(value))
@@ -665,11 +686,10 @@ class Drawing_Frame(QMainWindow):
         self._sync_preset_combo_from_values()
 
 
-
     def _on_editable_toggled(self, checked):
         """Actualiza texto del botón y llama a la lógica."""
         self.btn_editable.setText(f"Modo editable: {'ON' if checked else 'OFF'}")
-        
+
         # Intentamos llamar a setEditableMode en el view o set_editable en el tool
         if hasattr(self.view, 'setEditableMode'):
             self.view.setEditableMode(checked)
@@ -682,7 +702,7 @@ class Drawing_Frame(QMainWindow):
         tool = None
         if hasattr(self.view, 'freehand'): tool = self.view.freehand
         elif hasattr(self.view, 'freehand_tool'): tool = self.view.freehand_tool
-        
+
         if tool and hasattr(tool, method_name):
             getattr(tool, method_name)(*args)
 
@@ -698,12 +718,12 @@ class Drawing_Frame(QMainWindow):
         self.slider_zoom.setValue(100)
         self.slider_zoom.setFixedWidth(160)
         self.slider_zoom.valueChanged.connect(lambda v: (self.view.zoom_to_percent_at(v), self._update_zoom_label(v)))
-        
+
         sb.addPermanentWidget(self.lbl_coords)
         sb.addPermanentWidget(self.lbl_zoom)
         sb.addPermanentWidget(self.slider_zoom)
         self._update_zoom_label(self.view.get_zoom_percent())
-        
+
         # Conectar señales con chequeo seguro
         if hasattr(self.view, 'cursorMoved'):
             self.view.cursorMoved.connect(self._update_coords)
@@ -722,51 +742,149 @@ class Drawing_Frame(QMainWindow):
             self.slider_zoom.blockSignals(False)
 
     def _apply_tool(self, tool_name: str, source: str = "combo"):
-        # 1. Sincronizar UI (Combo y Toolbar)
+        """
+        Aplica la herramienta seleccionada y sincroniza:
+        - combo de herramientas;
+        - acciones de toolbar;
+        - modo de dibujo de DrawingView;
+        - modo pincel de segmentos.
+        """
+        # ------------------------------------------------------------
+        # 1. Validación previa para Pincel borde
+        # ------------------------------------------------------------
+        is_brush = tool_name == "Pincel borde"
+
+        if is_brush:
+            value = self._get_current_edge_value_from_input()
+
+            if value is None:
+                QMessageBox.warning(
+                    self,
+                    "Valor de borde inválido",
+                    "Ingrese un valor numérico de borde antes de activar el pincel."
+                )
+
+                # Volver a Selección si no hay valor válido.
+                self._apply_tool("Selección", source="internal")
+                return
+
+            try:
+                self.view.set_edge_value(value)
+            except Exception:
+                pass
+
+        # ------------------------------------------------------------
+        # 2. Sincronizar combo
+        # ------------------------------------------------------------
         if source != "combo":
             idx = self.cmb_tool.findText(tool_name)
             if idx >= 0:
                 self.cmb_tool.blockSignals(True)
                 self.cmb_tool.setCurrentIndex(idx)
                 self.cmb_tool.blockSignals(False)
-        
-        actions = {"Selección": self.act_select, "Polilínea": self.act_poly, 
-                   "Forma libre": self.act_free, "Mano/Pan": self.act_hand}
-        if tool_name in actions: 
+
+        # ------------------------------------------------------------
+        # 3. Sincronizar toolbar
+        # ------------------------------------------------------------
+        actions = {
+            "Selección": self.act_select,
+            "Polilínea": self.act_poly,
+            "Forma libre": self.act_free,
+            "Pincel borde": self.act_brush,
+            "Mano/Pan": self.act_hand,
+        }
+
+        if tool_name in actions:
             actions[tool_name].setChecked(True)
 
-        # 2. Configurar la Vista
-        is_pan = (tool_name == "Mano/Pan")
+        # ------------------------------------------------------------
+        # 4. Configurar vista
+        # ------------------------------------------------------------
+        is_pan = tool_name == "Mano/Pan"
+
         self.view.set_pan_mode(is_pan)
-        
-        # Asumiendo que DrawingView tiene setFreehandMode o set_draw_mode
-        if hasattr(self.view, 'setFreehandMode'):
+
+        # El pincel no dibuja una figura nueva.
+        # Usa su propio flag segment_paint_mode y conserva la figura editable.
+        try:
+            self.view.set_segment_paint_mode(is_brush)
+        except Exception:
+            pass
+
+        if hasattr(self, "lbl_segment_paint_hint"):
+            self.lbl_segment_paint_hint.setVisible(is_brush)
+
+        if hasattr(self.view, "setFreehandMode"):
             self.view.setFreehandMode(tool_name == "Forma libre")
-        
-        mode_map = {"Selección": "Select", "Polilínea": "Polyline", 
-                    "Forma libre": "Freehand", "Mano/Pan": "Pan"}
+
+        mode_map = {
+            "Selección": "Select",
+            "Polilínea": "Polyline",
+            "Forma libre": "Freehand",
+            # El pincel no crea figuras nuevas.
+            # Usa Select como modo base y se activa mediante segment_paint_mode.
+            "Pincel borde": "Select",
+            "Mano/Pan": "Pan",
+        }
+
         target_mode = mode_map.get(tool_name, "Select")
         self.view.set_draw_mode(target_mode)
 
-        # 3. ACTUALIZAR VISIBILIDAD DEL DOCK
+        # ------------------------------------------------------------
+        # 5. Actualizar visibilidad del panel derecho
+        # ------------------------------------------------------------
         self._update_dock_visibility(tool_name)
 
+        # ------------------------------------------------------------
+        # 6. Mensaje de estado
+        # ------------------------------------------------------------
+        try:
+            if is_brush:
+                self.statusBar().showMessage(
+                    "Pincel borde activo: clic o arrastre sobre segmentos base para aplicar el valor de borde.",
+                    4000
+                )
+            else:
+                self.statusBar().clearMessage()
+        except Exception:
+            pass
+
     def _update_dock_visibility(self, tool_name):
-        """Muestra u oculta widgets del dock según la herramienta."""
-        
-        # Ocultar todo por defecto
+        """
+        Muestra u oculta controles del panel de propiedades según:
+        - la herramienta activa;
+        - si hay una figura seleccionada;
+        - si la figura seleccionada es Freehand.
+        """
+
         self.group_appearance.hide()
         self.group_freehand.hide()
 
-        # Lógica de visibilidad
-        if tool_name == "Polilínea":
+        selected_item = getattr(self.view, "_selected_shape", None)
+        selected_freehand = self._selected_shape_is_freehand()
+
+        # ------------------------------------------------------------
+        # Apariencia / valor visual
+        # ------------------------------------------------------------
+        # Se muestra cuando se está dibujando o pintando bordes.
+        if tool_name in ("Polilínea", "Forma libre", "Pincel borde"):
             self.group_appearance.show()
-            
-        elif tool_name == "Forma libre":
+
+        # También se puede mostrar en Selección si hay una figura seleccionada,
+        # porque los valores pueden aplicarse a la figura o a sus segmentos.
+        elif tool_name == "Selección" and selected_item is not None:
             self.group_appearance.show()
+
+        # ------------------------------------------------------------
+        # Parámetros de Freehand
+        # ------------------------------------------------------------
+        # Caso 1: estoy creando una figura Freehand nueva.
+        if tool_name == "Forma libre":
             self.group_freehand.show()
-            
-        # Selección y Mano no muestran grupos extra (solo la herramienta arriba)
+
+        # Caso 2: estoy en Selección y seleccioné una figura Freehand existente.
+        elif tool_name == "Selección" and selected_freehand:
+            self.group_freehand.show()
 
     def _on_tool_changed(self, idx: int):
         txt = self.cmb_tool.currentText()
@@ -807,7 +925,7 @@ class Drawing_Frame(QMainWindow):
         state = self.settings.value("state")
         if geom is not None: self.restoreGeometry(geom)
         if state is not None: self.restoreState(state)
-            
+
     def _show_properties_dock(self):
         self.props_dock.show()
         self.props_dock.raise_()
@@ -832,12 +950,12 @@ class Drawing_Frame(QMainWindow):
             dialog.setWindowTitle("Guardar Proyecto")
             dialog.setLabelText("Nombre del proyecto (se guardará en /projects):")
             dialog.setInputMode(QInputDialog.TextInput)
-            
-            
+
+
             # Ejecutar diálogo
             ok = dialog.exec_()
             nombre = dialog.textValue()
-            
+
             if not ok or not nombre.strip():
                 return # Cancelado o vacío
 
@@ -846,14 +964,14 @@ class Drawing_Frame(QMainWindow):
             # Asegurar extensión .json
             if not nombre.lower().endswith(".json"):
                 nombre += ".json"
-            
+
             # Ruta completa forzada
             final_path = os.path.join(projects_dir, nombre)
 
             # 3. Verificar si ya existe para pedir confirmación de sobrescritura
             if os.path.exists(final_path):
                 reply = self._show_styled_question(
-                    "Sobrescribir", 
+                    "Sobrescribir",
                     f"El proyecto '{nombre}' ya existe.\n¿Desea sobrescribirlo?"
                 )
                 if reply != QMessageBox.Yes:
@@ -862,20 +980,20 @@ class Drawing_Frame(QMainWindow):
             # ---------------------------------------------------------
             # LOGICA DE GUARDADO (Igual que antes, gestionando imágenes)
             # ---------------------------------------------------------
-            
+
             # A. Obtener datos
             project_data = self.view.get_scene_data()
-            
+
             # B. Gestionar Imagen (Centralizar en /imagenes)
             bg_path_origen = getattr(self.view, "file_path", None)
-            
+
             if bg_path_origen and os.path.exists(bg_path_origen):
                 imagenes_central_dir = os.path.join(project_root, "imagenes")
                 os.makedirs(imagenes_central_dir, exist_ok=True)
-                
+
                 nombre_img = os.path.basename(bg_path_origen)
                 destino_img = os.path.join(imagenes_central_dir, nombre_img)
-                
+
                 # Copiar imagen si es necesario
                 if os.path.abspath(bg_path_origen) != os.path.abspath(destino_img):
                     try:
@@ -888,14 +1006,14 @@ class Drawing_Frame(QMainWindow):
                 ruta_limpia = os.path.join("imagenes", nombre_img)
                 # Normalizamos slashes para JSON (opcional pero recomendable)
                 project_data["background_image"] = ruta_limpia.replace("\\", "/")
-                
+
                 # Actualizar vista
                 self.view.file_path = destino_img
 
             # 4. Escribir JSON en la ruta forzada
             with open(final_path, 'w', encoding='utf-8') as f:
                 json.dump(project_data, f, indent=4)
-                
+
             self._show_styled_message_box("Éxito", f"Proyecto guardado en:\n{nombre}")
 
         except Exception as e:
@@ -903,26 +1021,26 @@ class Drawing_Frame(QMainWindow):
             import traceback
             traceback.print_exc()
             self._show_styled_message_box("Error", f"No se pudo guardar:\n{e}", QMessageBox.Critical)
-            
-                   
+
+
     def _open_project_dialog(self):
         """Manejador del botón Abrir: Reconstruye la ruta absoluta de la imagen."""
         path, _ = QFileDialog.getOpenFileName(self, "Abrir proyecto", "", "Proyecto (*.json)")
-        if not path: 
+        if not path:
             return
-            
+
         try:
             # 1. Leer disco
             with open(path, 'r', encoding='utf-8') as f:
                 project_data = json.load(f)
-            
+
             # 2. Restaurar imagen de fondo
             rel_bg_path = project_data.get("background_image")
-            
+
             if rel_bg_path:
                 project_dir = os.path.dirname(path)
                 abs_bg_path = os.path.abspath(os.path.join(project_dir, rel_bg_path))
-                
+
                 # Verificamos si existe la reconstruida
                 if os.path.exists(abs_bg_path):
                     self.view.load_background_image_from_path(abs_bg_path)
@@ -931,12 +1049,12 @@ class Drawing_Frame(QMainWindow):
                     self.view.load_background_image_from_path(rel_bg_path)
                 else:
                     print(f"Aviso: No se encontró la imagen en {abs_bg_path}")
-            
+
             # 3. Restaurar figuras
             self.view.load_scene_from_data(project_data)
-            
+
             self._show_styled_message_box("Proyecto", "Proyecto cargado correctamente.")
-            
+
         except Exception as e:
             print(f"Error abriendo: {e}")
             import traceback
@@ -965,22 +1083,22 @@ class Drawing_Frame(QMainWindow):
         msg.setIcon(QMessageBox.Question)
         msg.setWindowTitle(title)
         msg.setText(text)
-        
+
         # 1. Estilo Fusion necesario para QSS
         msg.setStyle(QStyleFactory.create("Fusion"))
 
         # 3. Botones
         yes_btn = msg.addButton(QMessageBox.Yes)
         # --- AQUÍ TAMBIÉN LE AGREGAMOS EL COLOR ROJO ---
-        yes_btn.setObjectName("Danger") 
-        
+        yes_btn.setObjectName("Danger")
+
         no_btn = msg.addButton(QMessageBox.No)
-              
+
         msg.setDefaultButton(no_btn)
         msg.exec_()
-        
+
         return QMessageBox.Yes if msg.clickedButton() == yes_btn else QMessageBox.No
-    
+
     def closeEvent(self, event):
         self.settings.setValue("geometry", self.saveGeometry())
         self.settings.setValue("state", self.saveState())
@@ -1033,7 +1151,12 @@ class Drawing_Frame(QMainWindow):
             )
             return
 
-        ok = self.view.apply_edge_value_to_selected_shape(value)
+        try:
+            width = float(self.sp_width.value())
+        except Exception:
+            width = 2.0
+
+        ok = self.view.apply_edge_value_to_selected_shape(value, width=width)
 
         if not ok:
             QMessageBox.information(
@@ -1065,39 +1188,6 @@ class Drawing_Frame(QMainWindow):
 
         return item
 
-
-    def _warn_if_freehand_edges_may_reset(self, item, attr_name: str):
-        """
-        Advierte si el usuario está por cambiar parámetros que reconstruyen
-        los segmentos base de una Freehand con valores de borde personalizados.
-
-        No bloquea la acción. Solo informa.
-        """
-        if item is None:
-            return
-
-        if getattr(item, "_shape_type", None) != "Freehand":
-            return
-
-        if attr_name not in ("min_step", "rdp_eps"):
-            return
-
-        try:
-            has_custom_edges = item.has_custom_edge_values()
-        except Exception:
-            has_custom_edges = False
-
-        if not has_custom_edges:
-            return
-
-        try:
-            self.statusBar().showMessage(
-                "Aviso: al modificar la simplificación de una Freehand con bordes editados, "
-                "algunos valores de borde pueden reiniciarse. Ajuste primero la forma y luego los bordes.",
-                6000
-            )
-        except Exception:
-            pass
 
     def _confirm_freehand_simplification_change(self, item) -> bool:
         """
@@ -1136,7 +1226,7 @@ class Drawing_Frame(QMainWindow):
         )
 
         return resp == QMessageBox.Yes
-    
+
     def _restore_freehand_controls_from_item(self, item):
         """
         Restaura los controles del panel Freehand con los valores reales
@@ -1222,59 +1312,3 @@ class Drawing_Frame(QMainWindow):
         except Exception:
             pass
 
-    def _toggle_segment_paint_mode(self, checked: bool):
-        """
-        Activa/desactiva el modo pincel de segmentos.
-
-        Antes de activarlo, valida que exista un valor numérico de borde.
-        """
-        if checked:
-            value = self._get_current_edge_value_from_input()
-
-            if value is None:
-                QMessageBox.warning(
-                    self,
-                    "Valor de borde inválido",
-                    "Ingrese un valor numérico de borde antes de activar el modo pincel."
-                )
-
-                self.chk_segment_paint_mode.blockSignals(True)
-                self.chk_segment_paint_mode.setChecked(False)
-                self.chk_segment_paint_mode.blockSignals(False)
-
-                try:
-                    self.view.set_segment_paint_mode(False)
-                except Exception:
-                    pass
-
-                if hasattr(self, "lbl_segment_paint_hint"):
-                    self.lbl_segment_paint_hint.setVisible(False)
-
-                return
-
-            try:
-                self.view.set_edge_value(value)
-            except Exception:
-                pass
-
-        try:
-            self.view.set_segment_paint_mode(bool(checked))
-        except Exception:
-            pass
-
-        if hasattr(self, "lbl_segment_paint_hint"):
-            self.lbl_segment_paint_hint.setVisible(bool(checked))
-
-        try:
-            if checked:
-                self.statusBar().showMessage(
-                    "Modo pincel activo: clic o arrastre sobre segmentos base para aplicar el valor de borde.",
-                    4000
-                )
-            else:
-                self.statusBar().showMessage(
-                    "Modo pincel desactivado.",
-                    2500
-                )
-        except Exception:
-            pass
