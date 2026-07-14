@@ -76,11 +76,12 @@ class ClickableSlider(QSlider):
         
         
 class FactorDialog(QDialog):
-    def __init__(self, on_save_callback=None, parent=None, allowed_factors=None, categories_map=None):
+    def __init__(self, on_save_callback=None, parent=None, allowed_factors=None, categories_map=None, initial_data=None, edit_mode=False):
         super().__init__(parent)
         self.on_save_callback = on_save_callback
         self._saved = False  # bandera de guardado
-        
+        self.initial_data = dict(initial_data or {})
+        self.edit_mode = bool(edit_mode)
 
         self.allowed_factors_strings = allowed_factors if allowed_factors else []
         self.categories_map = categories_map if categories_map else {}
@@ -90,7 +91,7 @@ class FactorDialog(QDialog):
             self.allowed_factors_strings = get_default_factors_strings()
             self.categories_map = get_default_factors_dict()
         # --- Ventana ---
-        self.setWindowTitle("Ingreso de datos de interface")
+        self.setWindowTitle("Editar datos del factor" if self.edit_mode else "Ingreso de datos de interface")
         self.setWindowFlag(Qt.WindowCloseButtonHint, True)  # mostramos la X, pero la bloqueamos en closeEvent
         self.resize(500, 700) 
         self.setMinimumWidth(450)
@@ -106,9 +107,13 @@ class FactorDialog(QDialog):
 
         # --- Header ---
         header = QVBoxLayout()
-        title = QLabel("Ingreso de datos de interface")
+        title = QLabel("Editar datos del factor" if self.edit_mode else "Ingreso de datos de interface")
         title.setObjectName("Title")
-        subtitle = QLabel("Completá el formulario y guardá el factor (Ctrl+S). No se puede cerrar sin guardar.")
+        subtitle = QLabel(
+            "Modificá los datos del factor seleccionado y guardá los cambios."
+            if self.edit_mode
+            else "Completá el formulario y guardá el factor (Ctrl+S). No se puede cerrar sin guardar."
+        )
         subtitle.setObjectName("Subtitle")
         subtitle.setWordWrap(True)
         header.addWidget(title)
@@ -297,7 +302,7 @@ class FactorDialog(QDialog):
         self.btn_cancel.setToolTip("No se permite cerrar sin guardar (igual te aviso).")
         self.btn_cancel.clicked.connect(self._on_cancel_clicked)
 
-        self.btn_save = QPushButton("Guardar Factor")
+        self.btn_save = QPushButton("Guardar cambios" if self.edit_mode else "Guardar Factor")
         self.btn_save.setObjectName("Primary")
         self.btn_save.clicked.connect(self.guardar_factor)
         self.btn_save.setAutoDefault(True)
@@ -317,6 +322,9 @@ class FactorDialog(QDialog):
         # Atajo: Ctrl+S
         self.shortcut_save = self.btn_save.shortcut()
         self.btn_save.setShortcut("Ctrl+S")
+
+        if self.initial_data:
+            QTimer.singleShot(0, lambda: self.load_data(self.initial_data))
 
 
     def _update_trend_label(self, val, label):
@@ -463,6 +471,148 @@ class FactorDialog(QDialog):
                 slider_calidad.setValue(-1)
             else:
                 slider_calidad.setValue(0)
+
+    def _set_combo_text_loose(self, combo, value):
+        """
+        Selecciona un valor en un QComboBox comparando de forma flexible.
+        Sirve especialmente para 'componente', porque puede tener espacios al inicio.
+        """
+        target = str(value or "").strip()
+
+        if not target:
+            return
+
+        for i in range(combo.count()):
+            current = combo.itemText(i).strip()
+
+            if current == target:
+                combo.setCurrentIndex(i)
+                return
+
+        # Intento directo por si coincide exactamente
+        idx = combo.findText(str(value))
+        if idx >= 0:
+            combo.setCurrentIndex(idx)
+
+
+    def _set_spin_value(self, spin, value, default=0.0):
+        try:
+            spin.setValue(float(value))
+        except Exception:
+            spin.setValue(float(default))
+
+
+    def _normalize_trends_for_dialog(self, data: dict) -> dict:
+        """
+        Devuelve tendencias en formato:
+        {
+            "masa_critica": -1/0/1,
+            "diversidad": -1/0/1,
+            ...
+        }
+
+        Acepta tanto dict como lista.
+        """
+        keys = ["masa_critica", "diversidad", "orden", "entropia", "calidad"]
+
+        raw = data.get("init_trends", None)
+
+        if raw is None:
+            raw = data.get("trends", None)
+
+        if isinstance(raw, dict):
+            return {
+                k: int(raw.get(k, data.get(f"tendencia_{k}", 0)))
+                for k in keys
+            }
+
+        if isinstance(raw, list):
+            out = {}
+            for i, k in enumerate(keys):
+                try:
+                    out[k] = int(raw[i])
+                except Exception:
+                    out[k] = 0
+            return out
+
+        return {
+            k: int(data.get(f"tendencia_{k}", 0))
+            for k in keys
+        }
+
+
+    def load_data(self, data: dict):
+        """
+        Carga datos existentes en el formulario.
+        Se usa cuando el diálogo se abre en modo edición.
+        """
+        if not isinstance(data, dict):
+            return
+
+        # ------------------------------------------------------------
+        # Metadata
+        # ------------------------------------------------------------
+        tipo = data.get("tipo_factor", "Fisicos")
+        self.tipo_factor.setCurrentText(str(tipo))
+
+        # Al cambiar tipo_factor se reconstruye el combo de componente.
+        try:
+            self._actualizar_componentes(self.tipo_factor.currentText())
+        except Exception:
+            pass
+
+        self._set_combo_text_loose(
+            self.componente,
+            data.get("componente", "")
+        )
+
+        self.nombre_factor.setText(str(data.get("nombre_factor", "")))
+
+        # ------------------------------------------------------------
+        # Propiedades numéricas
+        # ------------------------------------------------------------
+        self._set_spin_value(self.masa_critica, data.get("masa_critica", 0.0))
+        self._set_spin_value(self.diversidad, data.get("diversidad", 0.0))
+        self._set_spin_value(self.orden, data.get("orden", 0.0))
+        self._set_spin_value(self.entropia, data.get("entropia", 0.0))
+        self._set_spin_value(self.calidad, data.get("calidad", 0.0))
+        self._set_spin_value(self.coef_crecimiento, data.get("coef_crecimiento", 1.0), 1.0)
+        self._set_spin_value(self.coef_mantenimiento, data.get("coef_mantenimiento", 1.0), 1.0)
+
+        # ------------------------------------------------------------
+        # Combos
+        # ------------------------------------------------------------
+        self._set_combo_text_loose(
+            self.tipo_rol,
+            data.get("tipo_rol", "Gestor")
+        )
+
+        self._set_combo_text_loose(
+            self.tipo_permeabilidad,
+            data.get("tipo_permeabilidad", data.get("permeabilidad", "Cerrado"))
+        )
+
+        self._set_combo_text_loose(
+            self.valoracion_social,
+            data.get("valoracion_social", "Media")
+        )
+
+        # ------------------------------------------------------------
+        # Tendencias
+        # ------------------------------------------------------------
+        manual = bool(data.get("tendencia_manual", data.get("init_mode", "auto") == "manual"))
+        self.chk_tendencia_manual.setChecked(manual)
+
+        trends = self._normalize_trends_for_dialog(data)
+
+        for key, value in trends.items():
+            slider = self.sliders_tendencia.get(key)
+
+            if slider is not None:
+                try:
+                    slider.setValue(int(value))
+                except Exception:
+                    slider.setValue(0)
                 
     def _collect_data(self):
         # recolectar datos en los mismos nombres que usás

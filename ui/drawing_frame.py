@@ -24,10 +24,84 @@ from PyQt5.QtWidgets import (
     QUndoStack,
     QVBoxLayout,
     QWidget,
+    QScrollArea,
+    QFrame,
+    QToolButton,
+    QHBoxLayout,
 )
 
 from ui.custom_file_dialog import CustomFileSelector as QFileDialog
+from .load_frame import FactorDialog
 from .drawing_view import DrawingView
+
+
+class CollapsibleSection(QWidget):
+    """
+    Sección plegable compacta para organizar el panel lateral.
+    """
+    def __init__(
+        self,
+        title: str,
+        content: QWidget,
+        expanded: bool = True,
+        info_title: str | None = None,
+        info_text: str | None = None,
+        parent=None
+    ):
+        super().__init__(parent)
+
+        self.content = content
+
+        self.toggle_button = QToolButton()
+        self.toggle_button.setText(title)
+        self.toggle_button.setCheckable(True)
+        self.toggle_button.setChecked(expanded)
+        self.toggle_button.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+        self.toggle_button.setArrowType(Qt.DownArrow if expanded else Qt.RightArrow)
+        self.toggle_button.setObjectName("SectionToggle")
+        self.toggle_button.clicked.connect(self._on_toggled)
+
+        header = QHBoxLayout()
+        header.setContentsMargins(0, 0, 0, 0)
+        header.setSpacing(6)
+        header.addWidget(self.toggle_button, 1)
+
+        if info_text:
+            self.info_button = QToolButton()
+            self.info_button.setText("ⓘ")
+            self.info_button.setAutoRaise(True)
+            self.info_button.setCursor(Qt.PointingHandCursor)
+            self.info_button.setToolTip(info_text)
+            self.info_button.setObjectName("InfoButton")
+            self.info_button.clicked.connect(
+                lambda: QMessageBox.information(
+                    self,
+                    info_title or title,
+                    info_text
+                )
+            )
+            header.addWidget(self.info_button)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(6)
+        layout.addLayout(header)
+        layout.addWidget(self.content)
+
+        self.content.setVisible(expanded)
+
+    def _on_toggled(self, checked: bool):
+        self.content.setVisible(bool(checked))
+        self.toggle_button.setArrowType(
+            Qt.DownArrow if checked else Qt.RightArrow
+        )
+
+    def setExpanded(self, expanded: bool):
+        self.toggle_button.setChecked(bool(expanded))
+        self._on_toggled(bool(expanded))
+
+    def isExpanded(self) -> bool:
+        return self.toggle_button.isChecked()
 
 class Drawing_Frame(QMainWindow):
 
@@ -55,6 +129,11 @@ class Drawing_Frame(QMainWindow):
             current_factors=lista_factores,
             categories_map=mapa_categorias
         )
+
+        # Referencia UI a la figura seleccionada.
+        # Se usa para mostrar resumen y editar datos del factor.
+        self._current_selected_shape = None
+
         self.view.selectedShapeChanged.connect(self._on_selected_shape_changed)
         self.setCentralWidget(self.view)
 
@@ -117,7 +196,7 @@ class Drawing_Frame(QMainWindow):
 
         container = QWidget()
         container.setObjectName("DockContainer")
-
+        
         layout = QVBoxLayout(container)
         layout.setContentsMargins(10, 10, 10, 10)
         layout.setSpacing(5)
@@ -129,12 +208,6 @@ class Drawing_Frame(QMainWindow):
 
         self.lbl_edge_preview = QLabel("Próximo tramo: negro | valor: 0")
         self.lbl_edge_preview.setWordWrap(True)
-
-        self.lbl_edge_hint = QLabel(
-            "El valor ingresado se aplicará al próximo tramo dibujado o al pincel de borde."
-        )
-        self.lbl_edge_hint.setWordWrap(True)
-        self.lbl_edge_hint.setObjectName("Subtitle")
 
         self.btn_apply_edge_to_shape = QPushButton("Aplicar a figura seleccionada")
         self.btn_apply_edge_to_shape.setObjectName("Ghost")
@@ -151,13 +224,20 @@ class Drawing_Frame(QMainWindow):
 
         layout.addWidget(self.input_value, alignment=Qt.AlignTop)
         layout.addWidget(self.lbl_edge_preview)
-        layout.addWidget(self.lbl_edge_hint)
         layout.addWidget(self.btn_apply_edge_to_shape)
         layout.addWidget(self.lbl_segment_paint_hint)
-        layout.addStretch()
 
         self.text_dock.setWidget(container)
         self.addDockWidget(Qt.RightDockWidgetArea, self.text_dock)
+
+        container.setMaximumHeight(155)
+        self.text_dock.setMinimumHeight(135)
+        self.text_dock.setMaximumHeight(175)
+
+        try:
+            self.resizeDocks([self.text_dock], [155], Qt.Vertical)
+        except Exception:
+            pass
 
         # Valor inicial coherente con el color por defecto: negro -> borde 0.
         self.input_value.setText("0")
@@ -311,26 +391,58 @@ class Drawing_Frame(QMainWindow):
         self.sp_width.setValue(2.0)
         self.sp_width.valueChanged.connect(self.view.set_pen_width)
 
-        lay_app.addWidget(QLabel("Color del próximo tramo:"))
-        lay_app.addWidget(self.cmb_color)
-        lbl_color_hint = QLabel(
-            "El color se deriva del valor de borde: rojo si es positivo, negro si es 0 o negativo."
+        COLOR_INFO = (
+            "El color se deriva automáticamente del valor de borde:\n\n"
+            "• Valor de borde > 0: rojo.\n"
+            "• Valor de borde <= 0: negro.\n\n"
+            "Por eso el color no se edita como un dato independiente."
         )
-        lbl_color_hint.setWordWrap(True)
-        lbl_color_hint.setObjectName("Subtitle")
-        lay_app.addWidget(lbl_color_hint)
+
+        lay_app.addLayout(
+            self._label_with_info(
+                "Color del próximo tramo:",
+                "Color del tramo",
+                COLOR_INFO
+            )
+        )
+
+        FREEHAND_INFO = (
+            "Se recomienda ajustar primero la forma del contorno y después editar "
+            "los valores de borde.\n\n"
+            "Si modifica el detalle del contorno, la distancia mínima o RDP luego "
+            "de pintar segmentos, algunos valores de borde pueden reiniciarse."
+        )
+
+        lay_app.addWidget(self.cmb_color)
+
         lay_app.addWidget(QLabel("Grosor:"))
         lay_app.addWidget(self.sp_width)
 
         self.dock_layout.addWidget(self.group_appearance)
 
         # 3. Grupo Opciones Freehand (Controles avanzados)
-        self.group_freehand = self._create_freehand_controls()
+        freehand_content = self._create_freehand_controls()
+        self.group_freehand = CollapsibleSection(
+            "Parámetros de forma libre",
+            freehand_content,
+            expanded=False,
+            info_title="Parámetros de forma libre",
+            info_text=FREEHAND_INFO
+        )
         self.dock_layout.addWidget(self.group_freehand)
+
+        self.group_factor_summary = self._create_factor_summary_panel()
+        self.dock_layout.addWidget(self.group_factor_summary)
 
         self.dock_layout.addStretch() # Empuja todo hacia arriba
 
-        self.props_dock.setWidget(container)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setWidget(container)
+
+        self.props_dock.setWidget(scroll)
         self.addDockWidget(Qt.RightDockWidgetArea, self.props_dock)
 
     def _create_freehand_controls(self):
@@ -341,32 +453,23 @@ class Drawing_Frame(QMainWindow):
         layout.setSpacing(8)
 
         # ------------------------------------------------------------
-        # Encabezado explicativo del panel Freehand
-        # ------------------------------------------------------------
-        self.lbl_freehand_panel_title = QLabel("Parámetros de forma libre")
-        self.lbl_freehand_panel_title.setObjectName("Title")
-        layout.addWidget(self.lbl_freehand_panel_title)
-
-        self.lbl_freehand_edge_warning = QLabel(
-            "Nota: se recomienda ajustar primero la forma del contorno "
-            "y después editar los valores de borde. "
-            "Si modifica el detalle del contorno, la distancia mínima o RDP "
-            "luego de pintar segmentos, algunos valores de borde pueden reiniciarse."
-        )
-        self.lbl_freehand_edge_warning.setWordWrap(True)
-        self.lbl_freehand_edge_warning.setObjectName("Subtitle")
-        self.lbl_freehand_edge_warning.setStyleSheet(
-            "color: #fbbf24; font-size: 12px; padding: 6px;"
-            "border: 1px solid #92400e; border-radius: 6px;"
-            "background-color: rgba(120, 53, 15, 80);"
-        )
-
-        layout.addWidget(self.lbl_freehand_edge_warning)
-
-        # ------------------------------------------------------------
         # 1) Control simple para usuarios no técnicos
         # ------------------------------------------------------------
-        lbl_preset = QLabel("Detalle del contorno:")
+        DETAIL_INFO = (
+            "Define cuántos puntos conserva la figura Freehand.\n\n"
+            "Muy fiel: mantiene más detalle.\n"
+            "Equilibrado: reduce puntos sin deformar demasiado.\n"
+            "Simplificado: genera un contorno más limpio y simple."
+        )
+
+        layout.addLayout(
+            self._label_with_info(
+                "Detalle del contorno:",
+                "Detalle del contorno",
+                DETAIL_INFO
+            )
+        )
+        
         self.cmb_freehand_preset = QComboBox()
         self.cmb_freehand_preset.addItems([
             "Muy fiel",
@@ -382,7 +485,6 @@ class Drawing_Frame(QMainWindow):
             self._on_freehand_preset_changed
         )
 
-        layout.addWidget(lbl_preset)
         layout.addWidget(self.cmb_freehand_preset)
 
         # ------------------------------------------------------------
@@ -398,7 +500,20 @@ class Drawing_Frame(QMainWindow):
             lambda v: self._set_freehand_attr("chaikin", v)
         )
 
-        layout.addWidget(QLabel("Suavizado de borde:"))
+        CHAIKIN_INFO = (
+            "El suavizado de borde aplica una curva visual sobre la figura Freehand.\n\n"
+            "No agrega handles editables nuevos: los puntos editables siguen siendo "
+            "los puntos base de la figura."
+        )
+
+        layout.addLayout(
+            self._label_with_info(
+                "Suavizado de borde:",
+                "Suavizado de borde",
+                CHAIKIN_INFO
+            )
+        )
+        
         layout.addWidget(self.spin_chaikin)
 
         # ------------------------------------------------------------
@@ -566,55 +681,54 @@ class Drawing_Frame(QMainWindow):
 
     def _on_selected_shape_changed(self, item):
         """
-        Cuando el usuario selecciona una figura, setea los controles con los params
-        de esa figura. Cuando no hay figura seleccionada, muestra los defaults,
-        pero SIN disparar valueChanged.
+        Se ejecuta cuando DrawingView selecciona o deselecciona una figura.
+        Actualiza controles Freehand, resumen del factor y visibilidad del dock.
         """
 
-        self.spin_min.blockSignals(True)
-        self.spin_rdp.blockSignals(True)
-        self.spin_chaikin.blockSignals(True)
+        # Guardar selección actual para la interfaz.
+        self._current_selected_shape = item
 
-        if hasattr(self, "cmb_freehand_preset"):
-            self.cmb_freehand_preset.blockSignals(True)
+        # ------------------------------------------------------------
+        # Si no hay figura seleccionada
+        # ------------------------------------------------------------
+        if item is None:
+            try:
+                self._refresh_factor_summary(None)
+            except Exception:
+                pass
 
+            try:
+                self._update_dock_visibility(self.cmb_tool.currentText())
+            except Exception:
+                pass
+
+            return
+
+        # ------------------------------------------------------------
+        # Cargar parámetros Freehand si corresponde
+        # ------------------------------------------------------------
         try:
-            if item is None:
-                self.spin_min.setValue(
-                    float(getattr(self.view, "freehand_min_step_default", 2.0))
-                )
-                self.spin_rdp.setValue(
-                    float(getattr(self.view, "freehand_rdp_eps_default", 3.0))
-                )
-                self.spin_chaikin.setValue(
-                    int(getattr(self.view, "freehand_chaikin_default", 0))
-                )
-            else:
-                min_step = float(getattr(item, "min_step", 2.0))
-                rdp_eps = float(getattr(item, "rdp_eps", 3.0))
-                chaikin = int(getattr(item, "chaikin", 0))
-
-                self.spin_min.setValue(min_step)
-                self.spin_rdp.setValue(rdp_eps)
-                self.spin_chaikin.setValue(chaikin)
-
-        finally:
-            self.spin_min.blockSignals(False)
-            self.spin_rdp.blockSignals(False)
-            self.spin_chaikin.blockSignals(False)
-
-            if hasattr(self, "cmb_freehand_preset"):
-                self.cmb_freehand_preset.blockSignals(False)
-
-        self._sync_preset_combo_from_values()
-
-        # Al seleccionar o deseleccionar una figura, actualizar qué controles se muestran.
-        # Esto permite que en modo Selección aparezcan los parámetros Freehand
-        # cuando la figura seleccionada sea una forma libre.
-        try:
-            self._update_dock_visibility(self.cmb_tool.currentText())
+            if getattr(item, "_shape_type", "") == "Freehand":
+                self._restore_freehand_controls_from_item(item)
+                self._sync_preset_combo_from_values()
         except Exception:
             pass
+
+        # ------------------------------------------------------------
+        # Actualizar resumen de factor
+        # ------------------------------------------------------------
+        try:
+            self._refresh_factor_summary(item)
+        except Exception as e:
+            print(f"[DrawingFrame] Error actualizando resumen del factor: {e}")
+
+        # ------------------------------------------------------------
+        # Actualizar visibilidad del panel
+        # ------------------------------------------------------------
+        try:
+            self._update_dock_visibility(self.cmb_tool.currentText())
+        except Exception as e:
+            print(f"[DrawingFrame] Error actualizando visibilidad del dock: {e}")
 
 
     def _selected_shape_is_freehand(self) -> bool:
@@ -852,39 +966,55 @@ class Drawing_Frame(QMainWindow):
     def _update_dock_visibility(self, tool_name):
         """
         Muestra u oculta controles del panel de propiedades según:
-        - la herramienta activa;
-        - si hay una figura seleccionada;
-        - si la figura seleccionada es Freehand.
+        - herramienta activa;
+        - figura seleccionada;
+        - tipo de figura seleccionada.
         """
-
         self.group_appearance.hide()
         self.group_freehand.hide()
 
-        selected_item = getattr(self.view, "_selected_shape", None)
-        selected_freehand = self._selected_shape_is_freehand()
+        if hasattr(self, "group_factor_summary"):
+            self.group_factor_summary.hide()
 
-        # ------------------------------------------------------------
-        # Apariencia / valor visual
-        # ------------------------------------------------------------
-        # Se muestra cuando se está dibujando o pintando bordes.
+        selected_item = getattr(self.view, "_selected_shape", None)
+        selected_freehand = (
+            selected_item is not None
+            and getattr(selected_item, "_shape_type", "") == "Freehand"
+        )
+
+        # Apariencia / bordes
         if tool_name in ("Polilínea", "Forma libre", "Pincel borde"):
             self.group_appearance.show()
 
-        # También se puede mostrar en Selección si hay una figura seleccionada,
-        # porque los valores pueden aplicarse a la figura o a sus segmentos.
         elif tool_name == "Selección" and selected_item is not None:
             self.group_appearance.show()
 
-        # ------------------------------------------------------------
-        # Parámetros de Freehand
-        # ------------------------------------------------------------
-        # Caso 1: estoy creando una figura Freehand nueva.
+        # Parámetros Freehand
         if tool_name == "Forma libre":
             self.group_freehand.show()
 
-        # Caso 2: estoy en Selección y seleccioné una figura Freehand existente.
+            # Cuando estoy creando una figura Freehand nueva, conviene mostrar controles.
+            if hasattr(self.group_freehand, "setExpanded"):
+                self.group_freehand.setExpanded(True)
+
+
         elif tool_name == "Selección" and selected_freehand:
             self.group_freehand.show()
+
+            # Cuando selecciono una Freehand existente, el resumen del factor es más importante.
+            # Por eso los parámetros aparecen disponibles, pero plegados.
+            if hasattr(self.group_freehand, "setExpanded"):
+                self.group_freehand.setExpanded(False)
+
+        # Resumen del factor
+        if tool_name == "Selección" and selected_item is not None:
+            if hasattr(self, "group_factor_summary"):
+                self.group_factor_summary.show()
+
+        try:
+            self._update_freehand_help_text()
+        except Exception:
+            pass
 
     def _on_tool_changed(self, idx: int):
         txt = self.cmb_tool.currentText()
@@ -918,6 +1048,191 @@ class Drawing_Frame(QMainWindow):
             self._update_edge_preview(value)
         except Exception:
             pass
+
+    def _create_factor_summary_panel(self):
+        """
+        Panel de lectura rápida del FactorModel asociado a la figura seleccionada.
+        No guarda datos propios: solo muestra lo que vive en FactorRegistry.
+        """
+        container = QWidget()
+        layout = QVBoxLayout(container)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(6)
+
+        title = QLabel("Factor seleccionado")
+        title.setObjectName("Title")
+
+        self.lbl_factor_id_tipo = QLabel("ID: — · Tipo: —")
+        self.lbl_factor_nombre = QLabel("Nombre: —")
+        self.lbl_factor_componente = QLabel("Componente: —")
+
+        self.lbl_factor_props_1 = QLabel("MC: — · DI: — · OR: —")
+        self.lbl_factor_props_2 = QLabel("EN: — · CA: —")
+
+        self.btn_edit_factor_data = QPushButton("Editar datos del factor")
+        self.btn_edit_factor_data.setObjectName("Ghost")
+        self.btn_edit_factor_data.clicked.connect(self._edit_selected_factor_data)
+
+        layout.addWidget(title)
+        layout.addWidget(self.lbl_factor_id_tipo)
+        layout.addWidget(self.lbl_factor_nombre)
+        layout.addWidget(self.lbl_factor_componente)
+        layout.addWidget(self.lbl_factor_props_1)
+        layout.addWidget(self.lbl_factor_props_2)
+        layout.addWidget(self.btn_edit_factor_data)
+
+        container.hide()
+        return container
+    
+    def _refresh_factor_summary(self, item):
+        """
+        Actualiza el panel resumen a partir del FactorRegistry.
+        """
+        if not hasattr(self, "group_factor_summary"):
+            return
+
+        if item is None:
+            self.lbl_factor_id_tipo.setText("ID: — · Tipo: —")
+            self.lbl_factor_nombre.setText("Nombre: —")
+            self.lbl_factor_componente.setText("Componente: —")
+            self.lbl_factor_props_1.setText("MC: — · DI: — · OR: —")
+            self.lbl_factor_props_2.setText("EN: — · CA: —")
+            return
+
+        try:
+            model = self.view.get_factor_model_for_item(item)
+        except Exception:
+            model = None
+
+        if model is None:
+            self.lbl_factor_id_tipo.setText("ID: — · Tipo: —")
+            self.lbl_factor_nombre.setText("Nombre: —")
+            self.lbl_factor_componente.setText("Componente: —")
+            self.lbl_factor_props_1.setText("MC: — · DI: — · OR: —")
+            self.lbl_factor_props_2.setText("EN: — · CA: —")
+            return
+
+        props = getattr(model, "prev_props", None) or getattr(model, "props", {}) or {}
+
+        self.lbl_factor_id_tipo.setText(
+            f"ID: {model.factor_id} · Tipo: {model.tipo_factor}"
+        )
+
+        self.lbl_factor_nombre.setText(
+            f"Nombre: {model.nombre}"
+        )
+
+        self.lbl_factor_componente.setText(
+            f"Componente: {model.componente}"
+        )
+
+        self.lbl_factor_props_1.setText(
+            "MC: {mc:.2f} · DI: {di:.2f} · OR: {or_:.2f}".format(
+                mc=float(props.get("masa_critica", 0.0)),
+                di=float(props.get("diversidad", 0.0)),
+                or_=float(props.get("orden", 0.0)),
+            )
+        )
+
+        self.lbl_factor_props_2.setText(
+            "EN: {en:.2f} · CA: {ca:.2f}".format(
+                en=float(props.get("entropia", 0.0)),
+                ca=float(props.get("calidad", 0.0)),
+            )
+        )
+
+    def _edit_selected_factor_data(self):
+        """
+        Abre FactorDialog en modo edición para la figura seleccionada.
+        """
+        item = getattr(self.view, "_selected_shape", None)
+
+        if item is None:
+            QMessageBox.information(
+                self,
+                "Sin figura seleccionada",
+                "Seleccione una figura antes de editar sus datos."
+            )
+            return
+
+        model = self.view.get_factor_model_for_item(item)
+
+        if model is None:
+            QMessageBox.warning(
+                self,
+                "Factor no encontrado",
+                "La figura seleccionada no tiene datos de factor asociados."
+            )
+            return
+
+        initial_data = self.view.factor_model_to_dialog_data(model)
+
+        def save_callback(new_data):
+            updated_model = self.view.upsert_factor_for_item(item, new_data)
+
+            if updated_model is not None:
+                self._refresh_factor_summary(item)
+
+            try:
+                self.view.show_intersections()
+            except Exception:
+                pass
+
+        allowed_factors = self.rules.get("factores", [])
+
+        meta_raw = self.rules.get("metadata_categorias", {})
+        categories_map = {}
+
+        try:
+            categories_map = {int(k): v for k, v in meta_raw.items()}
+        except Exception:
+            categories_map = meta_raw
+
+        dlg = FactorDialog(
+            on_save_callback=save_callback,
+            parent=self,
+            allowed_factors=allowed_factors,
+            categories_map=categories_map,
+            initial_data=initial_data,
+            edit_mode=True
+        )
+
+        dlg.exec_()
+
+    def _make_info_button(self, title: str, message: str) -> QToolButton:
+        """
+        Crea un botón de información compacto.
+        Muestra el mensaje como tooltip y también al hacer clic.
+        """
+        btn = QToolButton()
+        btn.setText("ⓘ")
+        btn.setCursor(Qt.PointingHandCursor)
+        btn.setAutoRaise(True)
+        btn.setToolTip(message)
+        btn.setObjectName("InfoButton")
+
+        btn.clicked.connect(
+            lambda: QMessageBox.information(self, title, message)
+        )
+
+        return btn
+
+
+    def _label_with_info(self, label_text: str, info_title: str, info_message: str):
+        """
+        Crea una fila compacta:
+            Texto del parámetro      ⓘ
+        """
+        row = QHBoxLayout()
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(6)
+
+        lbl = QLabel(label_text)
+        row.addWidget(lbl)
+        row.addStretch()
+        row.addWidget(self._make_info_button(info_title, info_message))
+
+        return row
 
     # ---------------------------- Settings save/restore ----------------------------
     def _restore_window_state(self):

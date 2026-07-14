@@ -981,77 +981,7 @@ class DrawingView(QGraphicsView):
                 current_shape = self.editable_item
 
                 def save_callback(propiedades):
-                    # ID puente item -> modelo
-                    factor_id = current_shape.get_id() if hasattr(current_shape, "get_id") else None
-                    if factor_id is None:
-                        # fallback (no debería pasar)
-                        factor_id = id(current_shape)
-
-                    # prev_props = lo ingresado por el usuario
-                    prev_props = {
-                        "masa_critica": float(propiedades.get("masa_critica", 0.0)),
-                        "orden": float(propiedades.get("orden", 0.0)),
-                        "calidad": float(propiedades.get("calidad", 0.0)),
-                        "entropia": float(propiedades.get("entropia", 0.0)),
-                        "diversidad": float(propiedades.get("diversidad", 0.0)),
-                    }
-
-                    # props = copia + aplicar coeficientes (pre-reglas)
-                    tipo_factor = propiedades.get("tipo_factor", "Fisicos")
-                    componente = propiedades.get("componente", "")
-                    nombre = propiedades.get("nombre_factor", "")  # o la key real que uses
-                    tipo_rol = propiedades.get("tipo_rol", "Gestor")
-                    permeabilidad = propiedades.get("tipo_permeabilidad", "Cerrado")
-                    val_social = propiedades.get("valoracion_social", "Media")
-                    props = dict(prev_props)
-                    coef_crec = float(propiedades.get("coef_crecimiento", 1.0))
-                    coef_mant = float(propiedades.get("coef_mantenimiento", 1.0))
-
-                    # init (por ahora si no existe, queda auto)
-                    init_mode = propiedades.get("init_mode", "auto")
-
-                    trends = [0] * 5
-                    if(coef_crec > 1) :
-                        trends[0] = 1
-                    elif (coef_crec < 1):
-                        trends[0] = -1
-
-                    trends = [0] * 5
-                    if(coef_mant > 1) :
-                        trends[0] = 1
-                    elif (coef_mant < 1):
-                        trends[0] = -1
-
-                    init_trends = propiedades.get("init_trends", trends)  # dict prop->(-1/0/1) o None
-
-                    # Crear y registrar el modelo
-                    model = FactorModel(
-                        factor_id=int(factor_id),
-
-                        tipo_factor=tipo_factor,
-                        componente=componente,
-                        nombre=nombre,
-                        tipo_rol=tipo_rol,
-                        permeabilidad=permeabilidad,
-                        valoracion_social=val_social,
-
-                        prev_props=prev_props,
-                        props=props,
-                        coef_crecimiento=coef_crec,
-                        coef_mantenimiento=coef_mant,
-                        init_mode=init_mode,
-                        init_trends=init_trends,
-                        trends=init_trends,
-                        alive=True,
-                    )
-
-                    model.compute_intelligence()
-                    self.factor_registry.add(model)
-
-                    # Compatibilidad temporal: mantené esto mientras el resto del proyecto
-                    # siga leyendo item.get_properties() en algunos lugares.
-                    #if hasattr(current_shape, 'set_properties'):
-                    #    current_shape.set_properties(propiedades)
+                    self.upsert_factor_for_item(current_shape, propiedades)
 
 
                 # 3. ABRIR EL DIÁLOGO CON EL CALLBACK
@@ -1119,72 +1049,7 @@ class DrawingView(QGraphicsView):
                 current_shape = self.editable_item
 
                 def save_callback(propiedades):
-                    # --- Crear/registrar FactorModel en el registry ---
-                    factor_id = current_shape.get_id() if hasattr(current_shape, "get_id") else None
-                    if factor_id is None:
-                        factor_id = id(current_shape)  # fallback
-
-                    # prev_props = lo ingresado por el usuario
-                    prev_props = {
-                        "masa_critica": float(propiedades.get("masa_critica", 0.0)),
-                        "orden": float(propiedades.get("orden", 0.0)),
-                        "calidad": float(propiedades.get("calidad", 0.0)),
-                        "entropia": float(propiedades.get("entropia", 0.0)),
-                        "diversidad": float(propiedades.get("diversidad", 0.0)),
-                    }
-
-                    # props = copia + aplicar coeficientes (pre-reglas)
-                    tipo_factor = propiedades.get("tipo_factor", "Fisicos")
-                    componente = propiedades.get("componente", "")
-                    nombre = propiedades.get("nombre_factor", "")  # o la key real que uses
-                    tipo_rol = propiedades.get("tipo_rol", "Gestor")
-                    permeabilidad = propiedades.get("tipo_permeabilidad", "Cerrado")
-                    val_social = propiedades.get("valoracion_social", "Media")
-                    props = dict(prev_props)
-                    coef_crec = float(propiedades.get("coef_crecimiento", 1.0))
-                    coef_mant = float(propiedades.get("coef_mantenimiento", 1.0))
-
-                    # init (si todavía no existe en el dialog, queda auto)
-                    init_mode = propiedades.get("init_mode", "auto")
-                    trends = [0] * 5
-                    if(coef_crec > 1) :
-                        trends[0] = 1
-                    elif (coef_crec < 1):
-                        trends[0] = -1
-
-                    trends = [0] * 5
-                    if(coef_mant > 1) :
-                        trends[0] = 1
-                    elif (coef_mant < 1):
-                        trends[0] = -1
-
-                    init_trends = propiedades.get("init_trends", trends)  # dict prop->(-1/0/1) o None
-
-                    model = FactorModel(
-                        factor_id=int(factor_id),
-
-                        tipo_factor=tipo_factor,
-                        componente=componente,
-                        nombre=nombre,
-                        tipo_rol=tipo_rol,
-                        permeabilidad=permeabilidad,
-                        valoracion_social=val_social,
-
-                        prev_props=prev_props,
-                        props=props,
-                        coef_crecimiento=coef_crec,
-                        coef_mantenimiento=coef_mant,
-                        init_mode=init_mode,
-                        init_trends=init_trends,
-                        alive=True,
-                    )
-
-                    model.compute_intelligence()
-                    self.factor_registry.add(model)
-
-                    # ✅ Compatibilidad temporal: mantené las props en el item mientras migra el proyecto
-                    if hasattr(current_shape, "set_properties"):
-                        current_shape.set_properties(propiedades)
+                    self.upsert_factor_for_item(current_shape, propiedades)
 
                 # ✅ Pasar callback igual que en Freehand
                 dlg = FactorDialog(on_save_callback=save_callback,
@@ -1432,6 +1297,209 @@ class DrawingView(QGraphicsView):
             self.scene.removeItem(item)
         except Exception:
             pass
+
+    def get_factor_model_for_item(self, item):
+        """
+        Obtiene el FactorModel asociado a una figura.
+
+        La figura solo conoce su ID.
+        Los datos reales viven en factor_registry.
+        """
+        if item is None:
+            return None
+
+        try:
+            fid = item.get_id()
+        except Exception:
+            fid = None
+
+        if fid is None:
+            return None
+
+        try:
+            return self.factor_registry.get(int(fid))
+        except Exception:
+            return None
+
+
+    def factor_model_to_dialog_data(self, model) -> dict:
+        """
+        Convierte un FactorModel a un dict compatible con FactorDialog.
+        """
+        if model is None:
+            return {}
+
+        trend_keys = ["masa_critica", "diversidad", "orden", "entropia", "calidad"]
+
+        raw_trends = getattr(model, "init_trends", None)
+
+        if raw_trends is None:
+            raw_trends = getattr(model, "trends", None)
+
+        if isinstance(raw_trends, dict):
+            trend_dict = {
+                k: int(raw_trends.get(k, 0))
+                for k in trend_keys
+            }
+        elif isinstance(raw_trends, list):
+            trend_dict = {}
+
+            for i, k in enumerate(trend_keys):
+                try:
+                    trend_dict[k] = int(raw_trends[i])
+                except Exception:
+                    trend_dict[k] = 0
+        else:
+            trend_dict = {k: 0 for k in trend_keys}
+
+        prev_props = getattr(model, "prev_props", None) or getattr(model, "props", {}) or {}
+
+        return {
+            "factor_id": int(model.factor_id),
+
+            "tipo_factor": getattr(model, "tipo_factor", "Fisicos"),
+            "componente": getattr(model, "componente", ""),
+            "nombre_factor": getattr(model, "nombre", ""),
+            "tipo_rol": getattr(model, "tipo_rol", "Gestor"),
+            "tipo_permeabilidad": getattr(model, "permeabilidad", "Cerrado"),
+            "valoracion_social": getattr(model, "valoracion_social", "Media"),
+
+            "masa_critica": float(prev_props.get("masa_critica", 0.0)),
+            "diversidad": float(prev_props.get("diversidad", 0.0)),
+            "orden": float(prev_props.get("orden", 0.0)),
+            "entropia": float(prev_props.get("entropia", 0.0)),
+            "calidad": float(prev_props.get("calidad", 0.0)),
+
+            "coef_crecimiento": float(getattr(model, "coef_crecimiento", 1.0)),
+            "coef_mantenimiento": float(getattr(model, "coef_mantenimiento", 1.0)),
+
+            "init_mode": getattr(model, "init_mode", "auto"),
+            "init_trends": trend_dict,
+            "tendencia_manual": getattr(model, "init_mode", "auto") == "manual",
+        }
+
+
+    def _trend_list_from_dialog_data(self, data: dict) -> list[int]:
+        """
+        Convierte las tendencias del formulario a lista ordenada.
+        Orden:
+        masa_critica, diversidad, orden, entropia, calidad
+        """
+        keys = ["masa_critica", "diversidad", "orden", "entropia", "calidad"]
+
+        raw = data.get("init_trends", None)
+
+        if isinstance(raw, dict):
+            return [int(raw.get(k, 0)) for k in keys]
+
+        if isinstance(raw, list):
+            out = []
+
+            for i in range(len(keys)):
+                try:
+                    out.append(int(raw[i]))
+                except Exception:
+                    out.append(0)
+
+            return out
+
+        return [
+            int(data.get(f"tendencia_{k}", 0))
+            for k in keys
+        ]
+
+
+    def build_factor_model_from_dialog_data(self, factor_id: int, data: dict) -> FactorModel:
+        """
+        Crea un FactorModel a partir de los datos del formulario.
+
+        Esta es la única conversión oficial entre UI y modelo.
+        """
+        prev_props = {
+            "masa_critica": float(data.get("masa_critica", 0.0)),
+            "orden": float(data.get("orden", 0.0)),
+            "calidad": float(data.get("calidad", 0.0)),
+            "entropia": float(data.get("entropia", 0.0)),
+            "diversidad": float(data.get("diversidad", 0.0)),
+        }
+
+        current_props = dict(prev_props)
+
+        trend_list = self._trend_list_from_dialog_data(data)
+
+        manual_flag = bool(data.get("tendencia_manual", False))
+        raw_init_mode = str(data.get("init_mode", "")).strip().lower()
+
+        init_mode = "manual" if manual_flag or raw_init_mode == "manual" else "auto"
+
+        model = FactorModel(
+            factor_id=int(factor_id),
+
+            tipo_factor=str(data.get("tipo_factor", "Fisicos")),
+            componente=str(data.get("componente", "")),
+            nombre=str(data.get("nombre_factor", "")),
+            tipo_rol=str(data.get("tipo_rol", "Gestor")),
+            permeabilidad=str(data.get("tipo_permeabilidad", data.get("permeabilidad", "Cerrado"))),
+            valoracion_social=str(data.get("valoracion_social", "Media")),
+
+            prev_props=prev_props,
+            props=current_props,
+            coef_crecimiento=float(data.get("coef_crecimiento", 1.0)),
+            coef_mantenimiento=float(data.get("coef_mantenimiento", 1.0)),
+            init_mode=init_mode,
+            init_trends=list(trend_list),
+            trends=list(trend_list),
+            alive=True,
+        )
+
+        try:
+            model.compute_intelligence()
+        except Exception:
+            pass
+
+        return model
+
+
+    def upsert_factor_for_item(self, item, data: dict):
+        """
+        Actualiza o crea el FactorModel asociado a una figura.
+        La figura conserva solo el ID.
+        """
+        if item is None:
+            return None
+
+        try:
+            fid = item.get_id()
+        except Exception:
+            fid = None
+
+        if fid is None:
+            fid = int(getattr(self, "_next_shape_id", 1))
+            self._next_shape_id = fid + 1
+
+            if hasattr(item, "set_id"):
+                item.set_id(fid)
+
+        model = self.build_factor_model_from_dialog_data(int(fid), data)
+
+        self.factor_registry.add(model)
+
+        try:
+            item.setToolTip(f"{model.nombre} ({model.componente})")
+        except Exception:
+            pass
+
+        try:
+            self.show_intersections()
+        except Exception:
+            pass
+
+        try:
+            self.selectedShapeChanged.emit(item)
+        except Exception:
+            pass
+
+        return model
 
 
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
