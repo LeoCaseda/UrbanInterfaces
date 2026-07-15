@@ -1377,10 +1377,10 @@ class Drawing_Frame(QMainWindow):
                     except Exception as e:
                         print(f"Error copiando imagen: {e}")
 
-                # C. Guardar ruta limpia "imagenes/foto.jpg"
-                ruta_limpia = os.path.join("imagenes", nombre_img)
-                # Normalizamos slashes para JSON (opcional pero recomendable)
-                project_data["background_image"] = ruta_limpia.replace("\\", "/")
+                # C. Guardar ruta relativa desde la ubicación del JSON hacia la imagen.
+                # Esto evita depender del directorio actual desde donde se ejecuta el programa.
+                ruta_relativa = os.path.relpath(destino_img, start=os.path.dirname(final_path))
+                project_data["background_image"] = ruta_relativa.replace("\\", "/")
 
                 # Actualizar vista
                 self.view.file_path = destino_img
@@ -1399,43 +1399,44 @@ class Drawing_Frame(QMainWindow):
 
 
     def _open_project_dialog(self):
-        """Manejador del botón Abrir: Reconstruye la ruta absoluta de la imagen."""
+        """
+        Manejador del botón Abrir.
+
+        Carga el JSON del proyecto y delega en DrawingView:
+        - imagen de fondo;
+        - figuras;
+        - factores;
+        - valores de borde;
+        - intersecciones.
+        """
         path, _ = QFileDialog.getOpenFileName(self, "Abrir proyecto", "", "Proyecto (*.json)")
+
         if not path:
             return
 
         try:
-            # 1. Leer disco
-            with open(path, 'r', encoding='utf-8') as f:
+            # 1. Leer archivo JSON
+            with open(path, "r", encoding="utf-8") as f:
                 project_data = json.load(f)
 
-            # 2. Restaurar imagen de fondo
-            rel_bg_path = project_data.get("background_image")
+            # 2. Carpeta base del proyecto.
+            # Se usa para resolver rutas relativas, como background_image.
+            project_dir = os.path.dirname(path)
 
-            if rel_bg_path:
-                project_dir = os.path.dirname(path)
-                abs_bg_path = os.path.abspath(os.path.join(project_dir, rel_bg_path))
-
-                # Verificamos si existe la reconstruida
-                if os.path.exists(abs_bg_path):
-                    self.view.load_background_image_from_path(abs_bg_path)
-                # Fallback: por si es un proyecto viejo con ruta absoluta que aún sirve
-                elif os.path.exists(rel_bg_path):
-                    self.view.load_background_image_from_path(rel_bg_path)
-                else:
-                    print(f"Aviso: No se encontró la imagen en {abs_bg_path}")
-
-            # 3. Restaurar figuras
-            self.view.load_scene_from_data(project_data)
+            # 3. Restaurar proyecto completo.
+            # Importante: NO cargar la imagen antes, porque load_scene_from_data()
+            # limpia la escena al inicio.
+            self.view.load_scene_from_data(project_data, project_base_dir=project_dir)
 
             self._show_styled_message_box("Proyecto", "Proyecto cargado correctamente.")
 
         except Exception as e:
             print(f"Error abriendo: {e}")
+
             import traceback
             traceback.print_exc()
-            self._show_styled_message_box("Error", f"No se pudo abrir:\n{e}", QMessageBox.Critical)
 
+            self._show_styled_message_box("Error", f"No se pudo abrir:\n{e}", QMessageBox.Critical)
 
     def _show_styled_message_box(self, title, text, icon=QMessageBox.Information):
         """

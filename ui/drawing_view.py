@@ -1264,13 +1264,22 @@ class DrawingView(QGraphicsView):
         return v
 
     def _sync_next_shape_id_from_shapes(self):
+        """
+        Sincroniza _next_shape_id a partir de las figuras cargadas.
+        Evita reutilizar IDs después de abrir un proyecto.
+        """
         max_id = 0
-        for s in self.shapes:
+
+        for item in getattr(self, "shapes", []):
             try:
-                if hasattr(s, "get_id") and s.get_id() is not None:
-                    max_id = max(max_id, int(s.get_id()))
+                fid = item.get_id() if hasattr(item, "get_id") else None
+
+                if fid is not None:
+                    max_id = max(max_id, int(fid))
+
             except Exception:
                 pass
+
         self._next_shape_id = max_id + 1
 
     def _remove_factor_item(self, item):
@@ -1501,61 +1510,229 @@ class DrawingView(QGraphicsView):
 
         return model
 
+    def _safe_props_dict(self, raw=None) -> dict:
+        """
+        Normaliza un diccionario de propiedades del modelo.
+
+        Garantiza que siempre existan las 5 propiedades principales.
+        """
+        raw = raw if isinstance(raw, dict) else {}
+
+        return {
+            "masa_critica": float(raw.get("masa_critica", 0.0)),
+            "orden": float(raw.get("orden", 0.0)),
+            "calidad": float(raw.get("calidad", 0.0)),
+            "entropia": float(raw.get("entropia", 0.0)),
+            "diversidad": float(raw.get("diversidad", 0.0)),
+        }
+
+
+    def _normalize_trend_list(self, raw=None) -> list[int]:
+        """
+        Normaliza tendencias a lista de 5 valores.
+
+        Orden:
+        masa_critica, diversidad, orden, entropia, calidad
+        """
+        keys = ["masa_critica", "diversidad", "orden", "entropia", "calidad"]
+
+        if isinstance(raw, dict):
+            return [int(raw.get(k, 0)) for k in keys]
+
+        if isinstance(raw, list):
+            out = [0, 0, 0, 0, 0]
+
+            for i in range(min(5, len(raw))):
+                try:
+                    out[i] = int(raw[i])
+                except Exception:
+                    out[i] = 0
+
+            return out
+
+        return [0, 0, 0, 0, 0]
+
+
+    def factor_model_to_project_dict(self, model: FactorModel) -> dict:
+        """
+        Convierte un FactorModel a un diccionario serializable para el JSON del proyecto.
+
+        Este bloque pertenece a la sección 'factors', no a 'items'.
+        """
+        if model is None:
+            return {}
+
+        return {
+            "factor_id": int(model.factor_id),
+
+            "tipo_factor": str(getattr(model, "tipo_factor", "Fisicos")),
+            "componente": str(getattr(model, "componente", "")),
+            "nombre": str(getattr(model, "nombre", "")),
+            "tipo_rol": str(getattr(model, "tipo_rol", "Gestor")),
+            "permeabilidad": str(getattr(model, "permeabilidad", "Cerrado")),
+            "valoracion_social": str(getattr(model, "valoracion_social", "Media")),
+
+            "prev_props": self._safe_props_dict(getattr(model, "prev_props", {})),
+            "props": self._safe_props_dict(getattr(model, "props", {})),
+
+            "coef_crecimiento": float(getattr(model, "coef_crecimiento", 1.0)),
+            "coef_mantenimiento": float(getattr(model, "coef_mantenimiento", 1.0)),
+
+            "init_mode": str(getattr(model, "init_mode", "auto")),
+            "init_trends": self._normalize_trend_list(getattr(model, "init_trends", None)),
+            "trends": self._normalize_trend_list(getattr(model, "trends", None)),
+
+            "alive": bool(getattr(model, "alive", True)),
+            "death_iter": getattr(model, "death_iter", None),
+        }
+
+
+    def factor_model_from_project_dict(self, data: dict) -> FactorModel | None:
+        """
+        Reconstruye un FactorModel desde la sección 'factors' del JSON.
+        """
+        if not isinstance(data, dict):
+            return None
+
+        try:
+            factor_id = int(data.get("factor_id", data.get("id")))
+        except Exception:
+            return None
+
+        prev_props = self._safe_props_dict(data.get("prev_props", None))
+        props = self._safe_props_dict(data.get("props", prev_props))
+
+        init_trends = self._normalize_trend_list(data.get("init_trends", None))
+        trends = self._normalize_trend_list(data.get("trends", init_trends))
+
+        model = FactorModel(
+            factor_id=factor_id,
+
+            tipo_factor=str(data.get("tipo_factor", "Fisicos")),
+            componente=str(data.get("componente", "")),
+            nombre=str(data.get("nombre", data.get("nombre_factor", ""))),
+            tipo_rol=str(data.get("tipo_rol", "Gestor")),
+            permeabilidad=str(data.get("permeabilidad", data.get("tipo_permeabilidad", "Cerrado"))),
+            valoracion_social=str(data.get("valoracion_social", "Media")),
+
+            prev_props=prev_props,
+            props=props,
+            coef_crecimiento=float(data.get("coef_crecimiento", 1.0)),
+            coef_mantenimiento=float(data.get("coef_mantenimiento", 1.0)),
+            init_mode=str(data.get("init_mode", "auto")),
+            init_trends=init_trends,
+            trends=trends,
+            alive=bool(data.get("alive", True)),
+        )
+
+        try:
+            model.death_iter = data.get("death_iter", None)
+        except Exception:
+            pass
+
+        try:
+            model.compute_intelligence()
+        except Exception:
+            pass
+
+        return model
+
+
+    def legacy_factor_data_from_item_dict(self, item_dict: dict) -> dict:
+        """
+        Lee datos de factor desde el formato viejo:
+        item['properties'] + item['init_mode'] + item['init_trends'].
+
+        Esto permite abrir proyectos versión 1.3 sin perder compatibilidad.
+        """
+        factor_data = {}
+
+        saved_props = item_dict.get("properties", None)
+
+        if isinstance(saved_props, dict):
+            factor_data.update(saved_props)
+
+        saved_factor = item_dict.get("factor", None)
+
+        if isinstance(saved_factor, dict):
+            factor_data.update(saved_factor)
+
+        init_mode = item_dict.get(
+            "init_mode",
+            factor_data.get("init_mode", "auto")
+        )
+
+        init_trends = item_dict.get(
+            "init_trends",
+            factor_data.get("init_trends", None)
+        )
+
+        trends = item_dict.get(
+            "trends",
+            factor_data.get("trends", None)
+        )
+
+        if init_trends is None:
+            init_trends = trends
+
+        if init_trends is None:
+            init_trends = [0, 0, 0, 0, 0]
+
+        factor_data["init_mode"] = init_mode
+        factor_data["init_trends"] = init_trends
+        factor_data["tendencia_manual"] = str(init_mode).strip().lower() == "manual"
+
+        return factor_data
+
 
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #/////////////////////////////////////////////////   GUARDADO Y CARGA DE FIGURAS   ///////////////////////////////////////////////////////////////////
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     def get_scene_data(self):
         """
-        Devuelve un diccionario con TODOS los datos del proyecto actual.
-        No guarda en disco, solo retorna la estructura de datos.
+        Devuelve la estructura completa del proyecto.
 
-        Mantiene el formato 'properties' tal cual (compatibilidad),
-        y agrega opcionalmente 'init_mode' e 'init_trends' por item.
-        También guarda el QPen por-handle (penToNext).
+        Formato nuevo:
+        - items: geometría y datos visuales.
+        - factors: datos conceptuales del FactorModel.
+
+        EditablePathItem no guarda propiedades urbanas.
+        Solo conserva su ID y su geometría.
         """
         items_data = []
+        shape_ids = set()
 
+        # ------------------------------------------------------------
+        # 1. Guardar figuras / geometría
+        # ------------------------------------------------------------
         for item in self.shapes:
             if not hasattr(item, "to_dict"):
                 continue
 
             d = item.to_dict()
 
-            # --- Guardar properties desde FactorModel (source of truth) ---
             try:
-                if hasattr(self, "factor_registry") and hasattr(item, "get_id"):
-                    m = self.factor_registry.get(int(item.get_id()))
-                    if m is not None:
-                        d["properties"] = {
-                            # metadata
-                            "tipo_factor": m.tipo_factor,
-                            "componente": m.componente,
-                            "nombre_factor": m.nombre,
-                            "tipo_rol": m.tipo_rol,
-                            "tipo_permeabilidad": m.permeabilidad,
-                            "valoracion_social": m.valoracion_social,
+                fid = item.get_id() if hasattr(item, "get_id") else None
+                if fid is not None:
+                    shape_ids.add(int(fid))
+            except Exception:
+                pass
 
-                            # props numéricas (estado actual)
-                            "diversidad": float(m.prev_props.get("diversidad", 0.0)),
-                            "masa_critica": float(m.prev_props.get("masa_critica", 0.0)),
-                            "orden": float(m.prev_props.get("orden", 0.0)),
-                            "entropia": float(m.prev_props.get("entropia", 0.0)),
-                            "calidad": float(m.prev_props.get("calidad", 0.0)),
+            # --------------------------------------------------------
+            # IMPORTANTE:
+            # No guardar properties acá.
+            # Los datos del factor van en la sección 'factors'.
+            # --------------------------------------------------------
+            d.pop("properties", None)
+            d.pop("factor", None)
+            d.pop("init_mode", None)
+            d.pop("init_trends", None)
+            d.pop("trends", None)
 
-                            # coeficientes
-                            "coef_crecimiento": float(m.coef_crecimiento),
-                            "coef_mantenimiento": float(m.coef_mantenimiento),
-                        }
-
-                        # init opcional
-                        d["init_mode"] = getattr(m, "init_mode", "auto")
-                        d["init_trends"] = getattr(m, "init_trends", None)
-                        d["trends"] = getattr(m, "trends", None)
-            except Exception as e:
-                print(f"[save] No se pudo volcar FactorModel->properties/init: {e}")
-
-            # --- Guardar valores de borde y pen por handle ---
+            # --------------------------------------------------------
+            # Guardar valores de borde y pen por handle
+            # Esto sí pertenece a la figura porque describe segmentos.
+            # --------------------------------------------------------
             try:
                 if hasattr(item, "handles"):
                     handle_pens = []
@@ -1585,61 +1762,229 @@ class DrawingView(QGraphicsView):
 
             items_data.append(d)
 
+        # ------------------------------------------------------------
+        # 2. Guardar factores desde FactorRegistry
+        # ------------------------------------------------------------
+        factors_data = []
+
+        try:
+            for fid in sorted(shape_ids):
+                model = self.factor_registry.get(int(fid))
+
+                if model is not None:
+                    factors_data.append(
+                        self.factor_model_to_project_dict(model)
+                    )
+
+        except Exception as e:
+            print(f"[save] No se pudo serializar FactorRegistry: {e}")
+
         return {
-            "version": "1.3",  # subí versión por init_mode/init_trends (opcional)
+            "version": "2.0",
             "canvas_width": self.scene.width(),
             "canvas_height": self.scene.height(),
-            "items": items_data
+            "items": items_data,
+            "factors": factors_data,
         }
 
-    def load_scene_from_data(self, project_data):
+    def load_scene_from_data(self, project_data, project_base_dir=None):
         """
-        Recibe un diccionario y reconstruye la escena.
-        Restaura geometría, handle_pens y reconstruye FactorRegistry.
-        Restaura propiedades en EditablePathItem (incluyendo init_trends) para la UI.
-        Usa properties + init_mode/init_trends para construir FactorModel.
+        Reconstruye la escena completa desde un diccionario de proyecto.
+
+        Soporta dos formatos:
+
+        1) Formato nuevo:
+        {
+            "items":   [geometría y datos visuales],
+            "factors": [datos conceptuales del FactorModel]
+        }
+
+        2) Formato anterior:
+        {
+            "items": [
+                {
+                    "properties": {...},
+                    "init_mode": "...",
+                    "init_trends": [...]
+                }
+            ]
+        }
+
+        La figura conserva solamente:
+        - geometría;
+        - ID;
+        - tipo de figura;
+        - edición Freehand;
+        - valores de borde por segmento.
+
+        Los datos urbanos del factor se reconstruyen en FactorRegistry.
         """
 
-        # 1. Limpiar todo
-        self.scene.clear()
-        self.shapes.clear()
-        self._intersection_visuals.clear()
-        self.factor_registry = FactorRegistry()
+        # ------------------------------------------------------------
+        # 0. Validación básica
+        # ------------------------------------------------------------
+        if not isinstance(project_data, dict):
+            print("[load] project_data no es un diccionario válido.")
+            return
 
+        # ------------------------------------------------------------
+        # 1. Limpiar escena y registros
+        # ------------------------------------------------------------
+        try:
+            self.scene.clear()
+        except Exception:
+            pass
 
-        # 1.1 Restaurar imagen de fondo (si viene en el JSON)
+        try:
+            self.shapes.clear()
+        except Exception:
+            self.shapes = []
+
+        try:
+            self._intersection_visuals.clear()
+        except Exception:
+            self._intersection_visuals = []
+
+        try:
+            self.factor_registry = FactorRegistry()
+        except Exception:
+            pass
+
+        try:
+            self.intersection_registry.clear()
+        except Exception:
+            pass
+
+        self.editable_item = None
+        self._selected_shape = None
+        self._freehand_drawing_active = False
+        self._dragging_handle = None
+
+        try:
+            self._background_item = None
+            self._selection_overlay = None
+            self._intersection_overlay = None
+        except Exception:
+            pass
+
+        # ------------------------------------------------------------
+        # 1.1 Preparar factores guardados en formato nuevo
+        # ------------------------------------------------------------
+        factors_by_id = {}
+
+        raw_factors = project_data.get("factors", [])
+
+        if isinstance(raw_factors, list):
+            for fdata in raw_factors:
+                if not isinstance(fdata, dict):
+                    continue
+
+                try:
+                    fid = int(fdata.get("factor_id", fdata.get("id")))
+                    factors_by_id[fid] = fdata
+                except Exception:
+                    pass
+
+        # ------------------------------------------------------------
+        # 1.2 Restaurar imagen de fondo
+        # ------------------------------------------------------------
         bg_path = project_data.get("background_image")
+
         try:
             import os
-            if bg_path and os.path.exists(bg_path):
-                self.load_background_image_from_path(bg_path)
-        except Exception as e:
-            print(f"No se pudo cargar la imagen de fondo: {e}")
 
+            resolved_bg_path = None
+
+            if bg_path:
+                # Caso A: ruta absoluta
+                if os.path.isabs(bg_path) and os.path.exists(bg_path):
+                    resolved_bg_path = bg_path
+
+                # Caso B: ruta relativa al proyecto abierto
+                elif project_base_dir:
+                    candidate = os.path.abspath(os.path.join(project_base_dir, bg_path))
+
+                    if os.path.exists(candidate):
+                        resolved_bg_path = candidate
+
+                # Caso C: fallback, por si la ruta relativa existe desde cwd
+                elif os.path.exists(bg_path):
+                    resolved_bg_path = bg_path
+
+            if resolved_bg_path:
+                self.load_background_image_from_path(resolved_bg_path)
+            else:
+                print(f"[load] No se encontró la imagen de fondo: {bg_path}")
+
+        except Exception as e:
+            print(f"[load] No se pudo cargar la imagen de fondo: {e}")
+
+        # ------------------------------------------------------------
+        # 2. Restaurar figuras
+        # ------------------------------------------------------------
         items_list = project_data.get("items", [])
 
+        if not isinstance(items_list, list):
+            print("[load] El campo 'items' no es una lista válida.")
+            return
+
         for item_dict in items_list:
+            if not isinstance(item_dict, dict):
+                continue
+
             points = item_dict.get("points", [])
+
             if not points:
                 continue
 
-            # A. Preparar datos básicos
-            first_pt = QPointF(points[0][0], points[0][1])
-            base_color = QColor(item_dict.get("pen_color", "#000000"))
-            base_width = float(item_dict.get("pen_width", 2.0))
-            base_pen = QPen(base_color, base_width)
-            shape_type = item_dict.get("shape_type", "Freehand")
+            try:
+                first_pt = QPointF(float(points[0][0]), float(points[0][1]))
+            except Exception:
+                print("[load] Item omitido: primer punto inválido.")
+                continue
 
-            # B. Instanciar
+            # --------------------------------------------------------
+            # A. Datos básicos de la figura
+            # --------------------------------------------------------
+            try:
+                base_color = QColor(item_dict.get("pen_color", "#000000"))
+            except Exception:
+                base_color = QColor("#000000")
+
+            try:
+                base_width = float(item_dict.get("pen_width", 2.0))
+            except Exception:
+                base_width = 2.0
+
+            base_pen = QPen(base_color, base_width)
+
+            shape_type = str(item_dict.get("shape_type", "Freehand"))
+
             loaded_id = item_dict.get("id", None)
-            new_item = EditablePathItem(base_pen, first_pt, shape_type, shape_id=loaded_id)
+
+            # --------------------------------------------------------
+            # B. Crear item gráfico
+            # --------------------------------------------------------
+            try:
+                new_item = EditablePathItem(
+                    base_pen,
+                    first_pt,
+                    shape_type,
+                    shape_id=loaded_id
+                )
+            except Exception as e:
+                print(f"[load] No se pudo crear EditablePathItem: {e}")
+                continue
 
             if loaded_id is not None and hasattr(new_item, "set_id"):
-                new_item.set_id(int(loaded_id))
+                try:
+                    new_item.set_id(int(loaded_id))
+                except Exception:
+                    pass
 
-            # ------------------------------------------------------------
+            # --------------------------------------------------------
             # B.1 Restaurar configuración Freehand antes de reconstruir
-            # ------------------------------------------------------------
+            # --------------------------------------------------------
             freehand_data = item_dict.get("freehand", {}) or {}
 
             if shape_type == "Freehand":
@@ -1653,23 +1998,37 @@ class DrawingView(QGraphicsView):
                 except Exception as e:
                     print(f"[load] No se pudieron restaurar parámetros Freehand: {e}")
 
+            # --------------------------------------------------------
             # C. Reconstruir geometría base
-            qpoints = [QPointF(p[0], p[1]) for p in points]
+            # --------------------------------------------------------
+            try:
+                qpoints = [
+                    QPointF(float(p[0]), float(p[1]))
+                    for p in points
+                ]
+            except Exception as e:
+                print(f"[load] No se pudieron convertir puntos de item: {e}")
+                continue
 
             source_indices = None
+
             if shape_type == "Freehand":
                 source_indices = freehand_data.get("base_source_indices", None)
 
-            new_item.rebuild_from_points(
-                qpoints,
-                base_pen,
-                update_raw=False if shape_type == "Freehand" else True,
-                source_indices=source_indices
-            )
+            try:
+                new_item.rebuild_from_points(
+                    qpoints,
+                    base_pen,
+                    update_raw=False if shape_type == "Freehand" else True,
+                    source_indices=source_indices
+                )
+            except Exception as e:
+                print(f"[load] No se pudo reconstruir geometría base: {e}")
+                continue
 
-            # ------------------------------------------------------------
+            # --------------------------------------------------------
             # C.1 Restaurar raw_original_points y raw_working_points
-            # ------------------------------------------------------------
+            # --------------------------------------------------------
             if shape_type == "Freehand":
                 try:
                     raw_original_data = freehand_data.get("raw_original_points", [])
@@ -1685,7 +2044,7 @@ class DrawingView(QGraphicsView):
                         for p in raw_working_data
                     ]
 
-                    # Fallback para proyectos viejos o datos incompletos
+                    # Fallback para proyectos viejos o datos incompletos.
                     if not raw_original:
                         raw_original = [QPointF(p) for p in qpoints]
 
@@ -1700,21 +2059,95 @@ class DrawingView(QGraphicsView):
 
                 except Exception as e:
                     print(f"[load] No se pudieron restaurar puntos crudos Freehand: {e}")
+
                     new_item._raw_original_points = [QPointF(p) for p in qpoints]
                     new_item._raw_working_points = [QPointF(p) for p in qpoints]
                     new_item._base_source_indices = list(range(len(qpoints)))
 
-            # D. Cerrar (si corresponde)
-            if item_dict.get("closed", False):
-                new_item.close(base_pen)
-
-            # ------------------------------------------------------------
-            # E/F. RECONSTRUIR FactorModel desde los datos guardados
-            # ------------------------------------------------------------
+            # --------------------------------------------------------
+            # D. Cerrar figura si corresponde
+            # --------------------------------------------------------
             try:
-                # --------------------------------------------------------
-                # 1. ID puente item -> FactorModel
-                # --------------------------------------------------------
+                if item_dict.get("closed", False):
+                    new_item.close(base_pen)
+            except Exception as e:
+                print(f"[load] No se pudo cerrar figura: {e}")
+
+            # --------------------------------------------------------
+            # E. Restaurar valores de borde y grosor por segmento
+            # --------------------------------------------------------
+            handle_pens = item_dict.get("handle_pens", None)
+            edge_values = item_dict.get("edge_values", None)
+
+            if hasattr(new_item, "handles"):
+                try:
+                    hs = new_item.handles()
+
+                    # 1) Restaurar grosor desde handle_pens.
+                    #    Esto mantiene compatibilidad con proyectos anteriores.
+                    if handle_pens:
+                        n = min(len(hs), len(handle_pens))
+
+                        for i in range(n):
+                            hp = handle_pens[i] or {}
+
+                            try:
+                                c = QColor(hp.get("color", base_pen.color().name()))
+                            except Exception:
+                                c = QColor("#000000")
+
+                            try:
+                                w = float(hp.get("width", base_pen.widthF()))
+                            except Exception:
+                                w = float(base_pen.widthF())
+
+                            p = QPen(c, w)
+
+                            if hasattr(hs[i], "setPenToNext"):
+                                hs[i].setPenToNext(p)
+
+                    # 2) Restaurar valor real de borde.
+                    #    Esta es la fuente de verdad actual.
+                    if edge_values:
+                        n = min(len(hs), len(edge_values))
+
+                        for i in range(n):
+                            try:
+                                hs[i].setEdgeValueToNext(float(edge_values[i]))
+                            except Exception:
+                                pass
+
+                    # 3) Reconstruir visual luego de restaurar bordes.
+                    #    Importante para Freehand con Chaikin.
+                    try:
+                        new_item._after_geometry_changed()
+                    except Exception:
+                        pass
+
+                except Exception as e:
+                    print(f"[load] No se pudieron restaurar valores de borde por segmento: {e}")
+
+            # --------------------------------------------------------
+            # F. Agregar figura a la escena
+            # --------------------------------------------------------
+            try:
+                self.scene.addItem(new_item)
+                self.shapes.append(new_item)
+            except Exception as e:
+                print(f"[load] No se pudo agregar item a la escena: {e}")
+                continue
+
+            # Restaurar Z si existe.
+            if "z_value" in item_dict:
+                try:
+                    new_item.setZValue(float(item_dict["z_value"]))
+                except Exception:
+                    pass
+
+            # --------------------------------------------------------
+            # G. Reconstruir FactorModel asociado
+            # --------------------------------------------------------
+            try:
                 fid = new_item.get_id() if hasattr(new_item, "get_id") else loaded_id
 
                 if fid is None:
@@ -1726,129 +2159,65 @@ class DrawingView(QGraphicsView):
 
                 fid = int(fid)
 
-                # --------------------------------------------------------
-                # 2. Recuperar datos guardados
-                # --------------------------------------------------------
-                # Por ahora seguimos leyendo "properties" porque tu guardado actual
-                # todavía vuelca ahí los datos del FactorModel.
-                factor_data = {}
+                model = None
 
-                saved_props = item_dict.get("properties", None)
+                # ----------------------------------------------------
+                # Caso nuevo:
+                # datos separados en project_data["factors"]
+                # ----------------------------------------------------
+                if fid in factors_by_id:
+                    model = self.factor_model_from_project_dict(
+                        factors_by_id[fid]
+                    )
 
-                if isinstance(saved_props, dict):
-                    factor_data.update(saved_props)
+                # ----------------------------------------------------
+                # Caso anterior:
+                # datos del factor dentro del item
+                # ----------------------------------------------------
+                else:
+                    legacy_data = self.legacy_factor_data_from_item_dict(item_dict)
 
-                # Compatibilidad por si más adelante guardás el factor en otra clave.
-                saved_factor = item_dict.get("factor", None)
+                    if legacy_data:
+                        model = self.build_factor_model_from_dialog_data(
+                            fid,
+                            legacy_data
+                        )
 
-                if isinstance(saved_factor, dict):
-                    factor_data.update(saved_factor)
+                if model is not None:
+                    self.factor_registry.add(model)
 
-                # --------------------------------------------------------
-                # 3. Recuperar modo y tendencias
-                # --------------------------------------------------------
-                init_mode = item_dict.get(
-                    "init_mode",
-                    factor_data.get("init_mode", "auto")
-                )
-
-                init_trends = item_dict.get(
-                    "init_trends",
-                    factor_data.get("init_trends", None)
-                )
-
-                trends = item_dict.get(
-                    "trends",
-                    factor_data.get("trends", None)
-                )
-
-                # Si no hay init_trends pero sí trends, usamos trends como respaldo.
-                if init_trends is None:
-                    init_trends = trends
-
-                # Si no hay nada, queda neutro.
-                if init_trends is None:
-                    init_trends = [0, 0, 0, 0, 0]
-
-                factor_data["init_mode"] = init_mode
-                factor_data["init_trends"] = init_trends
-                factor_data["tendencia_manual"] = str(init_mode).strip().lower() == "manual"
-
-                # --------------------------------------------------------
-                # 4. Crear FactorModel usando la conversión oficial
-                # --------------------------------------------------------
-                model = self.build_factor_model_from_dialog_data(fid, factor_data)
-
-                self.factor_registry.add(model)
-
-                try:
-                    new_item.setToolTip(f"{model.nombre} ({model.componente})")
-                except Exception:
-                    pass
+                    try:
+                        new_item.setToolTip(f"{model.nombre} ({model.componente})")
+                    except Exception:
+                        pass
 
             except Exception as e:
                 print(f"[load] No se pudo reconstruir FactorModel: {e}")
 
-            # --- G. Restaurar valores de borde y pen por handle ---
-            handle_pens = item_dict.get("handle_pens", None)
-            edge_values = item_dict.get("edge_values", None)
+        # ------------------------------------------------------------
+        # 3. Sincronizar próximo ID
+        # ------------------------------------------------------------
+        try:
+            self._sync_next_shape_id_from_shapes()
+        except Exception:
+            pass
 
-            if hasattr(new_item, "handles"):
-                try:
-                    hs = new_item.handles()
+        # ------------------------------------------------------------
+        # 4. Recalcular intersecciones visuales
+        # ------------------------------------------------------------
+        try:
+            self._delayed_show_intersections()
+        except Exception as e:
+            print(f"[load] No se pudieron recalcular intersecciones: {e}")
 
-                    # 1) Restaurar grosor desde handle_pens si existe.
-                    #    Esto mantiene compatibilidad con proyectos anteriores.
-                    if handle_pens:
-                        n = min(len(hs), len(handle_pens))
-
-                        for i in range(n):
-                            hp = handle_pens[i] or {}
-                            c = QColor(hp.get("color", base_pen.color().name()))
-                            w = float(hp.get("width", base_pen.widthF()))
-                            p = QPen(c, w)
-
-                            if hasattr(hs[i], "setPenToNext"):
-                                hs[i].setPenToNext(p)
-
-                    # 2) Restaurar valor real de borde.
-                    #    Esto es la fuente de verdad actual.
-                    if edge_values:
-                        n = min(len(hs), len(edge_values))
-
-                        for i in range(n):
-                            try:
-                                hs[i].setEdgeValueToNext(float(edge_values[i]))
-                            except Exception:
-                                pass
-
-                    # 3) Si el proyecto es viejo y no tiene edge_values,
-                    #    queda como fallback la inferencia por color hecha con setPenToNext().
-                    #
-                    # 4) Muy importante:
-                    #    Después de restaurar valores/colores, reconstruimos la visualización.
-                    #    Esto evita que una Freehand con Chaikin aparezca negra hasta seleccionarla.
-                    try:
-                        new_item._after_geometry_changed()
-                    except Exception:
-                        pass
-
-                except Exception as e:
-                    print(f"[load] No se pudieron restaurar valores de borde por segmento: {e}")
-
-            # H. Agregar a escena
-            self.scene.addItem(new_item)
-            self.shapes.append(new_item)
-
-            # Restaurar Z si la guardaste
-            if "z_value" in item_dict:
-                try:
-                    new_item.setZValue(item_dict["z_value"])
-                except Exception:
-                    pass
-
-        # 2. Recalcular intersecciones visuales
-        self._delayed_show_intersections()
+        # ------------------------------------------------------------
+        # 5. Refrescar vista
+        # ------------------------------------------------------------
+        try:
+            self.scene.update()
+            self.viewport().update()
+        except Exception:
+            pass
 
     def filter_by_component(self, component_name):
         """

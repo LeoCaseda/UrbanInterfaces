@@ -681,33 +681,55 @@ class Main_Frame(QWidget):
         self.lbl_nia.setText(f"NIA: {nia:.2f}")
 
         
-
     def _on_load_project_clicked(self):
-        """Carga solo las figuras desde el JSON."""
+        """
+        Carga un proyecto desde JSON en la ventana de simulación.
+
+        Restaura:
+        - imagen de fondo;
+        - figuras;
+        - factores;
+        - intersecciones.
+        """
         path, _ = QFileDialog.getOpenFileName(self, "Cargar Proyecto", "", "Proyecto (*.json)")
+
         if not path:
             return
-            
+
         try:
-            with open(path, 'r', encoding='utf-8') as f:
+            with open(path, "r", encoding="utf-8") as f:
                 project_data = json.load(f)
-            
-            # ✅ Verificación de seguridad
-            if not hasattr(self, 'view') or self.view is None:
+
+            # Verificación de seguridad
+            if not hasattr(self, "view") or self.view is None:
                 QMessageBox.critical(self, "Error", "La vista no está inicializada.")
                 return
-            
-            # Mandamos los datos puros a la vista
-            self.view.load_scene_from_data(project_data)
-            
-            self.simulation_engine = SimulationEngine(self.canvas.factor_registry, self.canvas.intersection_registry, self.reglas_calculo)
-            
-            QMessageBox.information(self, "Éxito", "Figuras cargadas correctamente.")
-            
+
+            # Carpeta donde está el JSON.
+            # Sirve para reconstruir rutas relativas del proyecto.
+            project_dir = os.path.dirname(path)
+
+            # Mandamos los datos a la vista.
+            self.view.load_scene_from_data(
+                project_data,
+                project_base_dir=project_dir
+            )
+
+            # Reconstruir motor de simulación usando los registros ya cargados.
+            self.simulation_engine = SimulationEngine(
+                self.view.factor_registry,
+                self.view.intersection_registry,
+                self.reglas_calculo
+            )
+
+            QMessageBox.information(self, "Éxito", "Proyecto cargado correctamente.")
+
         except Exception as e:
             import traceback
+
             print(f"Error cargando: {e}")
             print(traceback.format_exc())
+
             QMessageBox.critical(self, "Error", f"No se pudo cargar el proyecto:\n{e}")
 
     def _on_change_image_clicked(self):
