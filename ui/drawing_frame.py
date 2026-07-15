@@ -26,6 +26,7 @@ from PyQt5.QtWidgets import (
     QWidget,
     QScrollArea,
     QFrame,
+    QSizePolicy,
     QToolButton,
     QHBoxLayout,
 )
@@ -37,7 +38,13 @@ from .drawing_view import DrawingView
 
 class CollapsibleSection(QWidget):
     """
-    Sección plegable compacta para organizar el panel lateral.
+    Sección plegable compacta y alineada al resto de controles del panel.
+
+    Encabezado:
+        [ flecha + título                           ⓘ ]
+
+    El header tiene altura fija para que el ícono de información quede
+    alineado verticalmente con los otros íconos del panel.
     """
     def __init__(
         self,
@@ -51,7 +58,24 @@ class CollapsibleSection(QWidget):
         super().__init__(parent)
 
         self.content = content
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
 
+        # ------------------------------------------------------------
+        # Header completo
+        # ------------------------------------------------------------
+        self.header = QWidget()
+        self.header.setObjectName("SectionHeader")
+        self.header.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.header.setFixedHeight(32)
+
+        header_layout = QHBoxLayout(self.header)
+        header_layout.setContentsMargins(8, 0, 0, 0)
+        header_layout.setSpacing(0)
+        header_layout.setAlignment(Qt.AlignVCenter)
+
+        # ------------------------------------------------------------
+        # Botón desplegable
+        # ------------------------------------------------------------
         self.toggle_button = QToolButton()
         self.toggle_button.setText(title)
         self.toggle_button.setCheckable(True)
@@ -59,12 +83,17 @@ class CollapsibleSection(QWidget):
         self.toggle_button.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         self.toggle_button.setArrowType(Qt.DownArrow if expanded else Qt.RightArrow)
         self.toggle_button.setObjectName("SectionToggle")
+        self.toggle_button.setAutoRaise(True)
+        self.toggle_button.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.toggle_button.setFixedHeight(28)
         self.toggle_button.clicked.connect(self._on_toggled)
 
-        header = QHBoxLayout()
-        header.setContentsMargins(0, 0, 0, 0)
-        header.setSpacing(6)
-        header.addWidget(self.toggle_button, 1)
+        header_layout.addWidget(self.toggle_button, 1, Qt.AlignVCenter)
+
+        # ------------------------------------------------------------
+        # Botón de información
+        # ------------------------------------------------------------
+        self.info_button = None
 
         if info_text:
             self.info_button = QToolButton()
@@ -73,6 +102,8 @@ class CollapsibleSection(QWidget):
             self.info_button.setCursor(Qt.PointingHandCursor)
             self.info_button.setToolTip(info_text)
             self.info_button.setObjectName("InfoButton")
+            self.info_button.setFixedSize(22, 30)
+
             self.info_button.clicked.connect(
                 lambda: QMessageBox.information(
                     self,
@@ -80,12 +111,16 @@ class CollapsibleSection(QWidget):
                     info_text
                 )
             )
-            header.addWidget(self.info_button)
 
+            header_layout.addWidget(self.info_button, 0, Qt.AlignRight | Qt.AlignVCenter)
+
+        # ------------------------------------------------------------
+        # Layout general
+        # ------------------------------------------------------------
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(6)
-        layout.addLayout(header)
+        layout.addWidget(self.header)
         layout.addWidget(self.content)
 
         self.content.setVisible(expanded)
@@ -102,6 +137,7 @@ class CollapsibleSection(QWidget):
 
     def isExpanded(self) -> bool:
         return self.toggle_button.isChecked()
+
 
 class Drawing_Frame(QMainWindow):
 
@@ -175,6 +211,9 @@ class Drawing_Frame(QMainWindow):
         act_show_props = menu.addAction("Mostrar Propiedades")
         act_show_props.triggered.connect(self._show_properties_dock)
 
+        act_show_edge_value = menu.addAction("Mostrar Valor numérico borde")
+        act_show_edge_value.triggered.connect(self._show_edge_value_dock)
+
         menu.addSeparator()
 
         act_open_bg = menu.addAction("Cargar imagen de fondo...")
@@ -191,7 +230,16 @@ class Drawing_Frame(QMainWindow):
     def create_input_box(self):
         """Crea el panel lateral para definir y aplicar valores de borde."""
         self.text_dock = QDockWidget("Valor numérico borde", self)
-        self.text_dock.setFeatures(QDockWidget.NoDockWidgetFeatures)
+        self.text_dock.setFeatures(
+            QDockWidget.DockWidgetMovable |
+            QDockWidget.DockWidgetFloatable |
+            QDockWidget.DockWidgetClosable
+        )
+        self.text_dock.setAllowedAreas(
+            Qt.LeftDockWidgetArea |
+            Qt.RightDockWidgetArea |
+            Qt.BottomDockWidgetArea
+        )
         self.text_dock.setObjectName("DockValorBorde")
 
         container = QWidget()
@@ -230,12 +278,12 @@ class Drawing_Frame(QMainWindow):
         self.text_dock.setWidget(container)
         self.addDockWidget(Qt.RightDockWidgetArea, self.text_dock)
 
-        container.setMaximumHeight(155)
-        self.text_dock.setMinimumHeight(135)
-        self.text_dock.setMaximumHeight(175)
+        container.setMaximumHeight(150)
+        self.text_dock.setMinimumHeight(120)
+        self.text_dock.setMaximumHeight(170)
 
         try:
-            self.resizeDocks([self.text_dock], [155], Qt.Vertical)
+            self.resizeDocks([self.text_dock], [145], Qt.Vertical)
         except Exception:
             pass
 
@@ -1202,7 +1250,6 @@ class Drawing_Frame(QMainWindow):
     def _make_info_button(self, title: str, message: str) -> QToolButton:
         """
         Crea un botón de información compacto.
-        Muestra el mensaje como tooltip y también al hacer clic.
         """
         btn = QToolButton()
         btn.setText("ⓘ")
@@ -1210,6 +1257,7 @@ class Drawing_Frame(QMainWindow):
         btn.setAutoRaise(True)
         btn.setToolTip(message)
         btn.setObjectName("InfoButton")
+        btn.setFixedSize(22, 22)
 
         btn.clicked.connect(
             lambda: QMessageBox.information(self, title, message)
@@ -1217,20 +1265,24 @@ class Drawing_Frame(QMainWindow):
 
         return btn
 
-
     def _label_with_info(self, label_text: str, info_title: str, info_message: str):
         """
         Crea una fila compacta:
-            Texto del parámetro      ⓘ
+            Texto del parámetro                         ⓘ
         """
         row = QHBoxLayout()
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(6)
+        row.setAlignment(Qt.AlignVCenter)
 
         lbl = QLabel(label_text)
-        row.addWidget(lbl)
-        row.addStretch()
-        row.addWidget(self._make_info_button(info_title, info_message))
+        lbl.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+
+        btn = self._make_info_button(info_title, info_message)
+        btn.setFixedSize(22, 22)
+
+        row.addWidget(lbl, 1, Qt.AlignVCenter)
+        row.addWidget(btn, 0, Qt.AlignVCenter)
 
         return row
 
@@ -1244,6 +1296,14 @@ class Drawing_Frame(QMainWindow):
     def _show_properties_dock(self):
         self.props_dock.show()
         self.props_dock.raise_()
+
+    def _show_edge_value_dock(self):
+        """
+        Muestra nuevamente el dock de valor numérico de borde si fue cerrado.
+        """
+        if hasattr(self, "text_dock") and self.text_dock is not None:
+            self.text_dock.show()
+            self.text_dock.raise_()
 
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #///////////////////////////////////////////////////////   PROYECTO: GUARDAR Y CARGAR (JSON)   ///////////////////////////////////////////////////////

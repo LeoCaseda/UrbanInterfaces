@@ -1708,62 +1708,83 @@ class DrawingView(QGraphicsView):
             if item_dict.get("closed", False):
                 new_item.close(base_pen)
 
-            # --- E. RESTAURAR PROPIEDADES (UI + Lógica) ---
-            # 1. Obtener el dict de propiedades base
-            props = item_dict.get("properties", {}).copy() if item_dict.get("properties") else {}
-
-            # 2. Recuperar init_trends/mode de la raíz del JSON
-            init_mode = item_dict.get("init_mode", "auto")
-            init_trends = item_dict.get("init_trends", None)
-            tendency = item_dict.get("trends", None)
-
-
-            # --- F. RECONSTRUIR FactorModel (Simulación) ---
+            # ------------------------------------------------------------
+            # E/F. RECONSTRUIR FactorModel desde los datos guardados
+            # ------------------------------------------------------------
             try:
-                # id puente
+                # --------------------------------------------------------
+                # 1. ID puente item -> FactorModel
+                # --------------------------------------------------------
                 fid = new_item.get_id() if hasattr(new_item, "get_id") else loaded_id
-                if fid is None: fid = id(new_item)
+
+                if fid is None:
+                    fid = int(getattr(self, "_next_shape_id", 1))
+                    self._next_shape_id = fid + 1
+
+                    if hasattr(new_item, "set_id"):
+                        new_item.set_id(fid)
+
                 fid = int(fid)
 
-                # prev_props = valores ingresados (base)
-                prev_props = {
-                    "masa_critica": float(props.get("masa_critica", 0.0)),
-                    "orden": float(props.get("orden", 0.0)),
-                    "calidad": float(props.get("calidad", 0.0)),
-                    "entropia": float(props.get("entropia", 0.0)),
-                    "diversidad": float(props.get("diversidad", 0.0)),
-                }
+                # --------------------------------------------------------
+                # 2. Recuperar datos guardados
+                # --------------------------------------------------------
+                # Por ahora seguimos leyendo "properties" porque tu guardado actual
+                # todavía vuelca ahí los datos del FactorModel.
+                factor_data = {}
 
-                # props actuales = copia + coeficientes (pre-reglas)
-                coef_crec = float(props.get("coef_crecimiento", 1.0))
-                coef_mant = float(props.get("coef_mantenimiento", 1.0))
+                saved_props = item_dict.get("properties", None)
 
-                cur_props = dict(prev_props)
+                if isinstance(saved_props, dict):
+                    factor_data.update(saved_props)
 
-                model = FactorModel(
-                    factor_id=fid,
+                # Compatibilidad por si más adelante guardás el factor en otra clave.
+                saved_factor = item_dict.get("factor", None)
 
-                    # metadata
-                    tipo_factor=str(props.get("tipo_factor", "Fisicos")),
-                    componente=str(props.get("componente", "")),
-                    nombre=str(props.get("nombre_factor", "")),
-                    tipo_rol=str(props.get("tipo_rol", "Gestor")),
-                    permeabilidad=str(props.get("tipo_permeabilidad", "Cerrado")),
-                    valoracion_social=str(props.get("valoracion_social", "Media")),
+                if isinstance(saved_factor, dict):
+                    factor_data.update(saved_factor)
 
-                    # dinámica
-                    prev_props=prev_props,
-                    props=cur_props,
-                    coef_crecimiento=coef_crec,
-                    coef_mantenimiento=coef_mant,
-                    init_mode=init_mode,
-                    init_trends=init_trends,
-                    trends=list(init_trends.values()) if(tendency is None) else list(tendency.values()),
-                    alive=True,
+                # --------------------------------------------------------
+                # 3. Recuperar modo y tendencias
+                # --------------------------------------------------------
+                init_mode = item_dict.get(
+                    "init_mode",
+                    factor_data.get("init_mode", "auto")
                 )
 
-                model.compute_intelligence()
+                init_trends = item_dict.get(
+                    "init_trends",
+                    factor_data.get("init_trends", None)
+                )
+
+                trends = item_dict.get(
+                    "trends",
+                    factor_data.get("trends", None)
+                )
+
+                # Si no hay init_trends pero sí trends, usamos trends como respaldo.
+                if init_trends is None:
+                    init_trends = trends
+
+                # Si no hay nada, queda neutro.
+                if init_trends is None:
+                    init_trends = [0, 0, 0, 0, 0]
+
+                factor_data["init_mode"] = init_mode
+                factor_data["init_trends"] = init_trends
+                factor_data["tendencia_manual"] = str(init_mode).strip().lower() == "manual"
+
+                # --------------------------------------------------------
+                # 4. Crear FactorModel usando la conversión oficial
+                # --------------------------------------------------------
+                model = self.build_factor_model_from_dialog_data(fid, factor_data)
+
                 self.factor_registry.add(model)
+
+                try:
+                    new_item.setToolTip(f"{model.nombre} ({model.componente})")
+                except Exception:
+                    pass
 
             except Exception as e:
                 print(f"[load] No se pudo reconstruir FactorModel: {e}")

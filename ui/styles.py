@@ -193,19 +193,28 @@ QHeaderView::section {
     border: 1px solid #334155;
     padding: 4px;
 }
-QToolButton#SectionToggle {
-    background: #1e293b;
-    color: #e2e8f0;
+QWidget#SectionHeader {
+    background: #111827;
     border: 1px solid #334155;
-    border-radius: 7px;
-    padding: 6px 8px;
+    border-radius: 8px;
+}
+
+QWidget#SectionHeader:hover {
+    border-color: #475569;
+    background: #1e293b;
+}
+
+QToolButton#SectionToggle {
+    background: transparent;
+    color: #e2e8f0;
+    border: none;
     font-weight: 600;
     text-align: left;
+    padding: 0px;
 }
 
 QToolButton#SectionToggle:hover {
-    background: #334155;
-    border-color: #475569;
+    background: transparent;
 }
 
 QToolButton#InfoButton {
@@ -214,7 +223,7 @@ QToolButton#InfoButton {
     border: none;
     font-size: 14px;
     font-weight: bold;
-    padding: 2px 4px;
+    padding: 0px;
 }
 
 QToolButton#InfoButton:hover {
