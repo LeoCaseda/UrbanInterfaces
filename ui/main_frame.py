@@ -410,8 +410,13 @@ class Main_Frame(QWidget):
         
         btn_ok_sup = QPushButton("OK")
         btn_ok_sup.setObjectName("Primary") 
+
         btn_cancel_sup = QPushButton("Cancel")
         btn_cancel_sup.setObjectName("Ghost") 
+
+        btn_ok_sup.clicked.connect(self._on_superposition_ok_clicked)
+        btn_cancel_sup.clicked.connect(self._on_superposition_cancel_clicked)
+
         row_sup.addWidget(btn_ok_sup)
         row_sup.addWidget(btn_cancel_sup)
         lyt_super.addLayout(row_sup)
@@ -639,28 +644,27 @@ class Main_Frame(QWidget):
         if not props:
             self.ed_id.clear()
             self.ed_nombre.clear()
-            
-            #self.Tipo.blockSignals(True)
-            #self.Tipo.setCurrentIndex(0) 
-            #self.Tipo.blockSignals(False)
-            #self.Tipo.blockSignals(True)
-            #self.Tipo.setCurrentIndex(0) 
-            #self.Tipo.blockSignals(False)
-            
-            """
-            """
-            self.ed_comp.blockSignals(True)
-            if self.ed_comp.model(): self.ed_comp.model().clear() 
-            self.ed_comp.blockSignals(False)
-            """
-            """
-            
-            self.ed_tipo.clear(); self.ed_comp.clear()
-            self.ed_tipo.clear(); self.ed_comp.clear()
-            self.ed_mc.clear(); self.ed_di.clear(); self.ed_or.clear()
-            self.ed_eam.clear(); self.ed_ca.clear(); self.ed_en.clear() 
-            self.ed_crecim.clear(); self.ed_manten.clear(); self.ed_borde.clear()
+            self.ed_tipo.clear()
+            self.ed_comp.clear()
+
+            self.ed_mc.clear()
+            self.ed_di.clear()
+            self.ed_or.clear()
+            self.ed_eam.clear()
+            self.ed_ca.clear()
+            self.ed_en.clear()
+
+            self.ed_crecim.clear()
+            self.ed_manten.clear()
+            self.ed_borde.clear()
             self.Permeabilidad.clear()
+
+            try:
+                self.chart.set_values([0, 0, 0, 0, 0])
+                self.lbl_nia.setText("NIA: 0.00")
+            except Exception:
+                pass
+
             return
 
         def get_str(key):
@@ -818,6 +822,8 @@ class Main_Frame(QWidget):
         """
         Llamado cuando el usuario cambia el valor del combo de factores.
         """
+        self._clear_active_selection(reason="factor_filter_changed")
+
         if hasattr(self, "view") and self.view:
             self.view.filter_by_component(text)
 
@@ -828,12 +834,14 @@ class Main_Frame(QWidget):
                 )
             except Exception:
                 pass
-            
+
     def _on_combo_buttons_changed(self):
         """
         Recorre los 32 botones, ve cuáles están presionados,
         crea una lista de IDs y se la manda a la vista.
         """
+        self._clear_active_selection(reason="combination_buttons_changed")
+
         selected_ids = []
         
         for i, btn in enumerate(self.combo_buttons):
@@ -856,6 +864,8 @@ class Main_Frame(QWidget):
         Agrega a un conjunto (set) los números de los que están hundidos (checked)
         y se los manda a la vista para que filtre las figuras.
         """
+        self._clear_active_selection(reason="nia_filter_changed")
+
         niveles_activos = set()
         
         # Como los botones están guardados en orden en la lista,
@@ -867,6 +877,65 @@ class Main_Frame(QWidget):
         # Le enviamos la lista a nuestra vista de dibujo
         if hasattr(self, 'view') and self.view:
             self.view.filter_by_nia_levels(niveles_activos)
+
+    def _on_superposition_ok_clicked(self):
+        """
+        Aplica el filtro por nivel de superposición.
+
+        Por ahora limpia la selección activa y deja preparado el lugar
+        para implementar la lógica real del filtro.
+        """
+        self._clear_active_selection(reason="superposition_ok")
+
+        nivel = self.spin_super.value()
+
+        # Pendiente: implementar lógica real de filtrado por superposición.
+        # Ejemplo futuro:
+        # if hasattr(self, "view") and self.view:
+        #     self.view.filter_by_superposition_level(nivel)
+
+        print(f"[superposición] Nivel seleccionado: {nivel}")
+
+
+    def _on_superposition_cancel_clicked(self):
+        """
+        Cancela o resetea el filtro por superposición.
+        """
+        self._clear_active_selection(reason="superposition_cancel")
+
+        self.spin_super.setValue(0)
+
+        # Pendiente: resetear filtro real de superposición cuando exista.
+        # Ejemplo futuro:
+        # if hasattr(self, "view") and self.view:
+        #     self.view.filter_by_superposition_level(0)
+
+        print("[superposición] Filtro cancelado")
+
+    def _clear_active_selection(self, reason: str = ""):
+        """
+        Limpia la selección activa cuando el usuario cambia el contexto visual:
+        filtros, combinación de factores, superposición, etc.
+
+        Esto evita que el panel lateral siga mostrando datos de un factor o
+        intersección que ya no debería considerarse seleccionado.
+        """
+        if not hasattr(self, "view") or self.view is None:
+            return
+
+        try:
+            if hasattr(self.view, "clear_selection_state"):
+                self.view.clear_selection_state(emit_empty=True)
+            else:
+                self.view.scene.clearSelection()
+        except Exception as e:
+            print(f"[main_frame] No se pudo limpiar selección ({reason}): {e}")
+
+        # Limpiar panel de modificación de valores.
+        try:
+            self._update_properties_panel({})
+        except Exception as e:
+            print(f"[main_frame] No se pudo limpiar panel ({reason}): {e}")
              
     def _compile_rules_for_simulation(self, raw_rules_data):
         """

@@ -1863,6 +1863,103 @@ class DrawingView(QGraphicsView):
 
         return factor_data
 
+    def clear_selection_state(self, emit_empty: bool = True):
+        """
+        Limpia completamente la selección visual actual.
+
+        Importante para Main_Frame:
+        en modo read_only_select se usa un overlay celeste separado
+        (_selection_overlay / _intersection_overlay). Ese overlay NO desaparece
+        con scene.clearSelection(), porque no es una selección real de Qt,
+        sino un QGraphicsPathItem agregado manualmente.
+        """
+        # ------------------------------------------------------------
+        # 1. Limpiar overlays visuales usados en Main_Frame
+        # ------------------------------------------------------------
+        try:
+            if hasattr(self, "_clear_selection_overlay"):
+                self._clear_selection_overlay()
+        except Exception:
+            pass
+
+        try:
+            if hasattr(self, "_clear_intersection_overlay"):
+                self._clear_intersection_overlay()
+        except Exception:
+            pass
+
+        try:
+            if hasattr(self, "_unhighlight_intersection"):
+                self._unhighlight_intersection()
+        except Exception:
+            pass
+
+        # ------------------------------------------------------------
+        # 2. Limpiar selección real de Qt
+        # ------------------------------------------------------------
+        try:
+            self.scene.clearSelection()
+        except Exception:
+            pass
+
+        # ------------------------------------------------------------
+        # 3. Limpiar referencias internas
+        # ------------------------------------------------------------
+        try:
+            if getattr(self, "_selected_shape", None) is not None:
+                try:
+                    self._selected_shape.setSelected(False)
+                except Exception:
+                    pass
+
+                try:
+                    if hasattr(self._selected_shape, "setEditable"):
+                        self._selected_shape.setEditable(False)
+                except Exception:
+                    pass
+        except Exception:
+            pass
+
+        self._selected_shape = None
+        self.editable_item = None
+
+        # ------------------------------------------------------------
+        # 4. Asegurar que ningún item auxiliar quede seleccionado
+        # ------------------------------------------------------------
+        for item in list(getattr(self, "shapes", [])):
+            try:
+                item.setSelected(False)
+            except Exception:
+                pass
+
+            try:
+                if hasattr(item, "setEditable"):
+                    item.setEditable(False)
+            except Exception:
+                pass
+
+        # ------------------------------------------------------------
+        # 5. Avisar a paneles conectados
+        # ------------------------------------------------------------
+        if emit_empty:
+            try:
+                self.shapeSelected.emit({})
+            except Exception:
+                pass
+
+            try:
+                self.selectedShapeChanged.emit(None)
+            except Exception:
+                pass
+
+        # ------------------------------------------------------------
+        # 6. Refrescar escena
+        # ------------------------------------------------------------
+        try:
+            self.scene.update()
+            self.viewport().update()
+        except Exception:
+            pass
 
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #/////////////////////////////////////////////////   GUARDADO Y CARGA DE FIGURAS   ///////////////////////////////////////////////////////////////////
