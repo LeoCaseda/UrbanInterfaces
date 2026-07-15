@@ -1191,51 +1191,111 @@ class Drawing_Frame(QMainWindow):
 
     def _edit_selected_factor_data(self):
         """
-        Abre FactorDialog en modo edición para la figura seleccionada.
+        Abre el formulario de edición del factor asociado a la figura seleccionada.
+
+        La figura no guarda propiedades urbanas.
+        Solo conserva su ID.
+
+        Los datos reales se leen y se actualizan desde FactorRegistry.
         """
-        item = getattr(self.view, "_selected_shape", None)
+        item = getattr(self, "_current_selected_shape", None)
 
         if item is None:
-            QMessageBox.information(
-                self,
-                "Sin figura seleccionada",
-                "Seleccione una figura antes de editar sus datos."
+            self._show_styled_message_box(
+                "Editar factor",
+                "No hay ninguna figura seleccionada.",
+                QMessageBox.Warning
             )
             return
 
+        # ------------------------------------------------------------
+        # 1. Buscar FactorModel asociado a la figura
+        # ------------------------------------------------------------
         model = self.view.get_factor_model_for_item(item)
 
         if model is None:
-            QMessageBox.warning(
-                self,
-                "Factor no encontrado",
-                "La figura seleccionada no tiene datos de factor asociados."
+            self._show_styled_message_box(
+                "Editar factor",
+                "La figura seleccionada no tiene datos de factor asociados.",
+                QMessageBox.Warning
             )
             return
 
+        # ------------------------------------------------------------
+        # 2. Convertir FactorModel a datos compatibles con FactorDialog
+        # ------------------------------------------------------------
         initial_data = self.view.factor_model_to_dialog_data(model)
 
+        factor_id = getattr(model, "factor_id", "")
+        nombre_actual = getattr(model, "nombre", "")
+
+        # ------------------------------------------------------------
+        # 3. Datos auxiliares para combos del formulario
+        # ------------------------------------------------------------
+        allowed_factors = getattr(self.view, "current_factors", None)
+
+        if not allowed_factors:
+            allowed_factors = []
+
+        categories_map = getattr(self.view, "categories_map", None)
+
+        if not categories_map:
+            categories_map = {}
+
+        # ------------------------------------------------------------
+        # 4. Callback de guardado
+        # ------------------------------------------------------------
         def save_callback(new_data):
+            """
+            Guarda los cambios del formulario en FactorRegistry.
+
+            No guarda datos urbanos en el item.
+            El item solo conserva su ID.
+            """
             updated_model = self.view.upsert_factor_for_item(item, new_data)
 
-            if updated_model is not None:
-                self._refresh_factor_summary(item)
+            if updated_model is None:
+                self._show_styled_message_box(
+                    "Editar factor",
+                    "No se pudieron guardar los cambios del factor.",
+                    QMessageBox.Warning
+                )
+                return
 
+            # Mantener referencia a la figura seleccionada.
+            self._current_selected_shape = item
+
+            # Actualizar resumen lateral.
             try:
-                self.view.show_intersections()
+                self._refresh_factor_summary(item)
+            except Exception as e:
+                print(f"[edit factor] No se pudo refrescar resumen: {e}")
+
+            # Actualizar tooltip de la figura.
+            try:
+                item.setToolTip(
+                    f"{updated_model.nombre} ({updated_model.componente})"
+                )
             except Exception:
                 pass
 
-        allowed_factors = self.rules.get("factores", [])
+            # Recalcular intersecciones porque puede haber cambiado el nombre,
+            # componente o datos usados por el modelo.
+            try:
+                self.view.show_intersections()
+            except Exception as e:
+                print(f"[edit factor] No se pudieron recalcular intersecciones: {e}")
 
-        meta_raw = self.rules.get("metadata_categorias", {})
-        categories_map = {}
+            # Forzar refresco visual.
+            try:
+                self.view.scene.update()
+                self.view.viewport().update()
+            except Exception:
+                pass
 
-        try:
-            categories_map = {int(k): v for k, v in meta_raw.items()}
-        except Exception:
-            categories_map = meta_raw
-
+        # ------------------------------------------------------------
+        # 5. Crear y abrir diálogo
+        # ------------------------------------------------------------
         dlg = FactorDialog(
             on_save_callback=save_callback,
             parent=self,
@@ -1244,6 +1304,11 @@ class Drawing_Frame(QMainWindow):
             initial_data=initial_data,
             edit_mode=True
         )
+
+        try:
+            dlg.setWindowTitle(f"Editar factor {factor_id} - {nombre_actual}")
+        except Exception:
+            pass
 
         dlg.exec_()
 

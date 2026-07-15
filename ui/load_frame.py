@@ -83,6 +83,11 @@ class FactorDialog(QDialog):
         self.initial_data = dict(initial_data or {})
         self.edit_mode = bool(edit_mode)
 
+        # Control de cambios sin guardar.
+        self._loading_data = False
+        self._initial_snapshot = None
+        self._dirty = False
+
         self.allowed_factors_strings = allowed_factors if allowed_factors else []
         self.categories_map = categories_map if categories_map else {}
         
@@ -98,26 +103,33 @@ class FactorDialog(QDialog):
         self.setWindowIcon(QIcon())  # podés poner tu ícono aquí
         
         card = Card(self)
-        
-        scroll = QScrollArea()
-        scroll.setWidget(card)
-        scroll.setWidgetResizable(True)
-        
-        scroll.setFrameShape(QFrame.NoFrame)
 
         # --- Header ---
         header = QVBoxLayout()
-        title = QLabel("Editar datos del factor" if self.edit_mode else "Ingreso de datos de interface")
-        title.setObjectName("Title")
-        subtitle = QLabel(
-            "Modificá los datos del factor seleccionado y guardá los cambios."
+
+        title = QLabel(
+            "Editar datos del factor"
             if self.edit_mode
-            else "Completá el formulario y guardá el factor (Ctrl+S). No se puede cerrar sin guardar."
+            else "Ingreso de datos de interface"
+        )
+        title.setObjectName("Title")
+
+        subtitle = QLabel(
+            "Modificá los datos del factor seleccionado. Los cambios se aplican al guardar."
+            if self.edit_mode
+            else "Completá el formulario y guardá el factor. Si cancelás, se descartará la figura actual."
         )
         subtitle.setObjectName("Subtitle")
         subtitle.setWordWrap(True)
+
         header.addWidget(title)
         header.addWidget(subtitle)
+
+        # Identificador visible del factor en modo edición.
+        self.lbl_factor_id = QLabel("ID del factor: —")
+        self.lbl_factor_id.setObjectName("Subtitle")
+        self.lbl_factor_id.setVisible(self.edit_mode)
+        header.addWidget(self.lbl_factor_id)
 
         # --- Card con formulario ---
         card = Card(self)
@@ -198,23 +210,31 @@ class FactorDialog(QDialog):
         self.valoracion_social.setToolTip("Valoración social del factor")
 
         # Agregar al form
+        # ------------------------------------------------------------
+        # Formulario principal
+        # ------------------------------------------------------------
         form.addRow("Tipo de factor:", self.tipo_factor)
         form.addRow("Componente del factor:", self.componente)
         form.addRow("Nombre del factor:", self.nombre_factor)
+
         form.addRow("Masa Crítica:", self.masa_critica)
         form.addRow("Diversidad:", self.diversidad)
         form.addRow("Orden:", self.orden)
         form.addRow("Entropia:", self.entropia)
         form.addRow("Calidad:", self.calidad)
+
         form.addRow("Coef. de Crecimiento:", self.coef_crecimiento)
         form.addRow("Coef. de Mantenimiento:", self.coef_mantenimiento)
+
         form.addRow("Tipo de Rol:", self.tipo_rol)
         form.addRow("Tipo de Permeabilidad:", self.tipo_permeabilidad)
         form.addRow("Valoración Social:", self.valoracion_social)
 
         card_layout.addLayout(form)
-        
-        # 1. Separador visual
+
+        # ------------------------------------------------------------
+        # Separador visual simple para tendencias
+        # ------------------------------------------------------------
         sep_tendencia = QFrame()
         sep_tendencia.setFrameShape(QFrame.HLine)
         sep_tendencia.setFrameShadow(QFrame.Sunken)
@@ -297,9 +317,15 @@ class FactorDialog(QDialog):
         buttons = QHBoxLayout()
         buttons.addSpacerItem(QSpacerItem(10, 10, QSizePolicy.Expanding, QSizePolicy.Minimum))
 
-        self.btn_cancel = QPushButton("Cancelar")
+        self.btn_cancel = QPushButton("Cerrar" if self.edit_mode else "Cancelar")
         self.btn_cancel.setObjectName("Ghost")
-        self.btn_cancel.setToolTip("No se permite cerrar sin guardar (igual te aviso).")
+
+        self.btn_cancel.setToolTip(
+            "Cerrar el formulario de edición."
+            if self.edit_mode
+            else "Cancelar el ingreso de datos y descartar la figura actual."
+        )
+
         self.btn_cancel.clicked.connect(self._on_cancel_clicked)
 
         self.btn_save = QPushButton("Guardar cambios" if self.edit_mode else "Guardar Factor")
@@ -311,10 +337,11 @@ class FactorDialog(QDialog):
         buttons.addWidget(self.btn_cancel)
         buttons.addWidget(self.btn_save)
 
-        # --- Layout raíz ---
+        # Scroll para que el formulario no quede apretado en pantallas chicas.
         root = QVBoxLayout(self)
         root.setContentsMargins(18, 18, 18, 18)
         root.setSpacing(14)
+
         root.addLayout(header)
         root.addWidget(card)
         root.addLayout(buttons)
@@ -323,8 +350,12 @@ class FactorDialog(QDialog):
         self.shortcut_save = self.btn_save.shortcut()
         self.btn_save.setShortcut("Ctrl+S")
 
+        self._connect_dirty_tracking()
+
         if self.initial_data:
             QTimer.singleShot(0, lambda: self.load_data(self.initial_data))
+        else:
+            QTimer.singleShot(0, self._finalize_initial_state)
 
 
     def _update_trend_label(self, val, label):
@@ -338,26 +369,155 @@ class FactorDialog(QDialog):
         else:
             label.setText("Estable")
             label.setStyleSheet("color: #eab308; font-size: 11px; font-weight: bold;") # Amarillo
-            
-    # Permitir cancelar y confirmar si desea descartar la figura
+    
+    def _current_snapshot(self) -> dict:
+        """
+        Devuelve una captura simple del estado actual del formulario.
+        Se usa para detectar cambios sin guardar en modo edición.
+        """
+        try:
+            return self._collect_data()
+        except Exception:
+            return {}
+
+
+    def _finalize_initial_state(self):
+        """
+        Guarda el estado inicial del formulario.
+
+        En modo edición, esto se hace después de cargar initial_data.
+        """
+        self._initial_snapshot = self._current_snapshot()
+        self._dirty = False
+
+
+    def _mark_dirty(self, *args):
+        """
+        Marca el formulario como modificado.
+        """
+        if self._loading_data:
+            return
+
+        if self._initial_snapshot is None:
+            return
+
+        current = self._current_snapshot()
+        self._dirty = current != self._initial_snapshot
+
+
+    def _has_unsaved_changes(self) -> bool:
+        """
+        Indica si hay cambios sin guardar.
+        """
+        if self._saved:
+            return False
+
+        if not self.edit_mode:
+            return True
+
+        if self._initial_snapshot is None:
+            return False
+
+        return self._current_snapshot() != self._initial_snapshot
+
+
+    def _connect_dirty_tracking(self):
+        """
+        Conecta los campos del formulario para detectar cambios.
+        """
+        widgets = [
+            self.tipo_factor,
+            self.componente,
+            self.nombre_factor,
+            self.masa_critica,
+            self.diversidad,
+            self.orden,
+            self.entropia,
+            self.calidad,
+            self.coef_crecimiento,
+            self.coef_mantenimiento,
+            self.tipo_rol,
+            self.tipo_permeabilidad,
+            self.valoracion_social,
+            self.chk_tendencia_manual,
+        ]
+
+        for w in widgets:
+            try:
+                if isinstance(w, QLineEdit):
+                    w.textChanged.connect(self._mark_dirty)
+                elif isinstance(w, QCheckBox):
+                    w.toggled.connect(self._mark_dirty)
+                elif isinstance(w, QComboBox):
+                    w.currentTextChanged.connect(self._mark_dirty)
+                elif isinstance(w, QDoubleSpinBox):
+                    w.valueChanged.connect(self._mark_dirty)
+            except Exception:
+                pass
+
+        for slider in getattr(self, "sliders_tendencia", {}).values():
+            try:
+                slider.valueChanged.connect(self._mark_dirty)
+            except Exception:
+                pass
+
     def closeEvent(self, event):
-        if not self._saved:
-            reply = QMessageBox.question(
-                self, 
-                "Descartar Figura", 
-                "¿Desea cancelar el ingreso de datos y descartar la figura actual?", 
-                QMessageBox.Yes | QMessageBox.No, 
-                QMessageBox.No
-            )
-            if reply == QMessageBox.Yes:
-                self.reject()
-                event.accept()
-            else:
-                event.ignore()
+        """
+        Controla el cierre del formulario.
+
+        - En creación: si no guardó, pregunta si quiere descartar la figura.
+        - En edición: permite cerrar, pero avisa si hay cambios sin guardar.
+        """
+        if self._saved:
+            event.accept()
+            return
+
+        # ------------------------------------------------------------
+        # Modo edición
+        # ------------------------------------------------------------
+        if self.edit_mode:
+            if self._has_unsaved_changes():
+                reply = QMessageBox.question(
+                    self,
+                    "Cambios sin guardar",
+                    "Hay cambios sin guardar.\n\n¿Deseás cerrar sin guardar?",
+                    QMessageBox.Yes | QMessageBox.No,
+                    QMessageBox.No
+                )
+
+                if reply == QMessageBox.Yes:
+                    self.reject()
+                    event.accept()
+                else:
+                    event.ignore()
+
+                return
+
+            self.reject()
+            event.accept()
+            return
+
+        # ------------------------------------------------------------
+        # Modo creación
+        # ------------------------------------------------------------
+        reply = QMessageBox.question(
+            self,
+            "Descartar figura",
+            "¿Deseás cancelar el ingreso de datos y descartar la figura actual?",
+            QMessageBox.Yes | QMessageBox.No,
+            QMessageBox.No
+        )
+
+        if reply == QMessageBox.Yes:
+            self.reject()
+            event.accept()
         else:
-            super().closeEvent(event)
+            event.ignore()
 
     def _on_cancel_clicked(self):
+        """
+        Usa la misma lógica que cerrar con X.
+        """
         self.close()
 
     def _show_styled_message_box(self, title: str, text: str, icon: QMessageBox.Icon = QMessageBox.Information):
@@ -548,6 +708,8 @@ class FactorDialog(QDialog):
         """
         if not isinstance(data, dict):
             return
+        
+        self._loading_data = True
 
         # ------------------------------------------------------------
         # Metadata
@@ -613,6 +775,16 @@ class FactorDialog(QDialog):
                     slider.setValue(int(value))
                 except Exception:
                     slider.setValue(0)
+
+        # Mostrar ID del factor en modo edición.
+        try:
+            fid = data.get("factor_id", data.get("id", "—"))
+            self.lbl_factor_id.setText(f"ID del factor: {fid}")
+        except Exception:
+            pass
+
+        self._loading_data = False
+        QTimer.singleShot(0, self._finalize_initial_state)
                 
     def _collect_data(self):
         # recolectar datos en los mismos nombres que usás
@@ -690,8 +862,11 @@ class FactorDialog(QDialog):
             msg = QMessageBox(self)
             msg.setIcon(QMessageBox.Information)
             msg.setWindowTitle("Éxito")
-            msg.setText("Factor guardado exitosamente.")
-
+            msg.setText(
+                "Cambios guardados correctamente."
+                if self.edit_mode
+                else "Factor guardado exitosamente."
+            )
             ok_btn = msg.addButton("OK", QMessageBox.AcceptRole)
 
             # Usar estilo Fusion SOLO en este diálogo para evitar que el tema nativo pise el QSS
