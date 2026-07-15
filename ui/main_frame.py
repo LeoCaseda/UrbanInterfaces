@@ -105,6 +105,9 @@ class Main_Frame(QWidget):
 
         self.rules = rules or {"threshold": 4.0}
         self.reglas_calculo = self.generar_reglas_para_calculo()
+
+        self.simulation_engine = None
+        self.project_loaded = False
   
         # --- Extraer factores y categorías de las reglas ---
         self.allowed_factors_strings = self.rules.get("factores", [])
@@ -271,7 +274,7 @@ class Main_Frame(QWidget):
         lyt_center.setContentsMargins(10, 15, 10, 10) 
 
         # ✅ CRÍTICO: Solo crear DrawingView UNA VEZ
-        self.view = DrawingView(parent=self, enable_drawing=False)
+        self.view = DrawingView(parent=self, enable_drawing=False, current_factors=self.allowed_factors_strings, categories_map=self.categories_map)
 
         self.view.shapeSelected.connect(self._update_properties_panel)
 
@@ -439,8 +442,27 @@ class Main_Frame(QWidget):
         self._try_autoload_rules()
 
     def _start_demo(self):
-        # Inicia el temporizador (ej. cada 100 milisegundos = 10 ticks por segundo)
-        self.timer.start(100) 
+        """
+        Inicia la simulación solo si hay un proyecto cargado
+        y el SimulationEngine fue creado correctamente.
+        """
+        if not getattr(self, "project_loaded", False):
+            QMessageBox.warning(
+                self,
+                "Simulación",
+                "Primero cargá un proyecto."
+            )
+            return
+
+        if getattr(self, "simulation_engine", None) is None:
+            QMessageBox.warning(
+                self,
+                "Simulación",
+                "El motor de simulación no está inicializado."
+            )
+            return
+
+        self.timer.start(100)
         self.btn_start.setEnabled(False)
         self.btn_stop.setEnabled(True)
 
@@ -528,9 +550,14 @@ class Main_Frame(QWidget):
                             
                     except ValueError:
                         pass # El ID no era un número válido
-
-            # 3. ACA VA LA LLAMADA AL MOTOR DE REGLAS (Que modificará model.props)
-            # self.motor_simulacion.avanzar_un_paso(self.reglas_calculo) O ALGO ASI
+            
+            # 3. Ejecutar un paso del motor de simulación
+            if getattr(self, "simulation_engine", None) is None:
+                self.timer.stop()
+                self.btn_start.setEnabled(True)
+                self.btn_stop.setEnabled(False)
+                return  
+            
             self.simulation_engine.run_step_internal_only()
 
             # 4. ACTUALIZAR EL GRÁFICO Y EL NIA
@@ -683,13 +710,14 @@ class Main_Frame(QWidget):
         
     def _on_load_project_clicked(self):
         """
-        Carga un proyecto desde JSON en la ventana de simulación.
+        Carga un proyecto en la ventana de simulación.
 
-        Restaura:
+        Reconstruye:
         - imagen de fondo;
         - figuras;
-        - factores;
-        - intersecciones.
+        - FactorRegistry;
+        - IntersectionRegistry;
+        - SimulationEngine.
         """
         path, _ = QFileDialog.getOpenFileName(self, "Cargar Proyecto", "", "Proyecto (*.json)")
 
@@ -700,29 +728,68 @@ class Main_Frame(QWidget):
             with open(path, "r", encoding="utf-8") as f:
                 project_data = json.load(f)
 
-            # Verificación de seguridad
             if not hasattr(self, "view") or self.view is None:
-                QMessageBox.critical(self, "Error", "La vista no está inicializada.")
+                QMessageBox.critical(
+                    self,
+                    "Error",
+                    "La vista no está inicializada."
+                )
                 return
 
-            # Carpeta donde está el JSON.
-            # Sirve para reconstruir rutas relativas del proyecto.
+            # Carpeta base del JSON.
+            # Sirve para resolver background_image relativo.
             project_dir = os.path.dirname(path)
 
-            # Mandamos los datos a la vista.
+            # Cargar escena completa.
             self.view.load_scene_from_data(
                 project_data,
                 project_base_dir=project_dir
             )
 
-            # Reconstruir motor de simulación usando los registros ya cargados.
+            # Recalcular intersecciones inmediatamente.
+            try:
+                self.view.refresh_intersections(
+                    immediate=True,
+                    reason="main_frame_load_project"
+                )
+            except Exception:
+                pass
+
+            # Crear motor de simulación con los registros reconstruidos.
             self.simulation_engine = SimulationEngine(
                 self.view.factor_registry,
                 self.view.intersection_registry,
                 self.reglas_calculo
             )
 
-            QMessageBox.information(self, "Éxito", "Proyecto cargado correctamente.")
+            self.project_loaded = True
+            self.current_tick = 0
+            self.lbl_ticks.setText("Ticks: 0")
+
+            # Limpiar panel hasta que el usuario seleccione una figura/intersección.
+            try:
+                self._update_properties_panel({})
+            except Exception:
+                pass
+
+            # Contadores para verificar carga.
+            try:
+                factor_count = len(self.view.factor_registry.all())
+            except Exception:
+                factor_count = 0
+
+            try:
+                inter_count = len(self.view.intersection_registry.all())
+            except Exception:
+                inter_count = 0
+
+            QMessageBox.information(
+                self,
+                "Éxito",
+                "Proyecto cargado correctamente.\n\n"
+                f"Factores cargados: {factor_count}\n"
+                f"Intersecciones detectadas: {inter_count}"
+            )
 
         except Exception as e:
             import traceback
@@ -730,7 +797,11 @@ class Main_Frame(QWidget):
             print(f"Error cargando: {e}")
             print(traceback.format_exc())
 
-            QMessageBox.critical(self, "Error", f"No se pudo cargar el proyecto:\n{e}")
+            QMessageBox.critical(
+                self,
+                "Error",
+                f"No se pudo cargar el proyecto:\n{e}"
+            )
 
     def _on_change_image_clicked(self):
         """Carga la imagen de fondo seleccionando un archivo local."""
@@ -744,10 +815,19 @@ class Main_Frame(QWidget):
             QMessageBox.critical(self, "Error", f"No se pudo cargar la imagen:\n{e}")
             
     def _on_factor_filter_changed(self, text):
-        """Llamado cuando el usuario cambia el valor del combo de factores."""
-        if hasattr(self, 'view') and self.view:
+        """
+        Llamado cuando el usuario cambia el valor del combo de factores.
+        """
+        if hasattr(self, "view") and self.view:
             self.view.filter_by_component(text)
-            self.view.show_intersections()
+
+            try:
+                self.view.refresh_intersections(
+                    immediate=True,
+                    reason="main_frame_filter_component"
+                )
+            except Exception:
+                pass
             
     def _on_combo_buttons_changed(self):
         """
@@ -900,11 +980,19 @@ class Main_Frame(QWidget):
             # Guardar datos
             self.rules_data = data
             self.factor_names = data["factores"]
-            
+
+            # Actualizar reglas activas del Main_Frame
+            self.rules = data
+            self.reglas_calculo = self.generar_reglas_para_calculo()
             
             self.allowed_factors_strings = data.get("factores", [])
             meta_raw = data.get("metadata_categorias", {})
             self.categories_map = {int(k): v for k, v in meta_raw.items()}
+
+            # Sincronizar reglas/categorías con la vista
+            if hasattr(self, "view") and self.view is not None:
+                self.view.current_factors = self.allowed_factors_strings
+                self.view.categories_map = self.categories_map
             # --------------------------------------------------------------
 
             # 1. Actualizar Combo de Factores (Ahora sí lo habilitamos)

@@ -165,14 +165,44 @@ class DrawingView(QGraphicsView):
             return out
 
         return out
+    
+    def refresh_intersections(self, immediate: bool = False, reason: str = ""):
+        """
+        Punto único para actualizar intersecciones.
+
+        immediate=False:
+            usa un pequeño retraso con timer.
+            Es útil cuando el usuario mueve handles o edita geometría,
+            porque evita recalcular muchas veces por segundo.
+
+        immediate=True:
+            recalcula en el momento.
+            Es útil después de cargar un proyecto o editar datos de un factor.
+        """
+        try:
+            if immediate:
+                self._intersection_timer.stop()
+                self._delayed_show_intersections()
+            else:
+                self._intersection_timer.stop()
+                self._intersection_timer.start(100)
+
+        except Exception as e:
+            print(
+                f"[intersections] No se pudieron refrescar intersecciones "
+                f"({reason}): {e}"
+            )
 
     def show_intersections(self):
         """
-        Programa el cálculo de intersecciones con un pequeño retraso
-        para evitar cálculos repetitivos durante el arrastre.
+        Mantiene compatibilidad con el resto del código.
+
+        Internamente delega en refresh_intersections().
         """
-        self._intersection_timer.stop()
-        self._intersection_timer.start(100)  # 100ms de retraso
+        self.refresh_intersections(
+            immediate=False,
+            reason="show_intersections"
+        )
 
 
     def _intersection_brush_for_order(self, k: int) -> QBrush:
@@ -198,83 +228,229 @@ class DrawingView(QGraphicsView):
         """
         Recalcula intersecciones usando IntersectionService
         y luego las representa visualmente.
+
+        Fuente de verdad:
+        - self.shapes: geometría de las figuras.
+        - self.factor_registry: datos reales de cada factor.
+        - self.intersection_registry: registro lógico de interfases calculadas.
+
+        Además:
+        - elimina visuales viejos;
+        - conserva props e iteration de intersecciones existentes;
+        - actualiza nombre, área, orden y coeficiente según los factores actuales.
         """
-        # --------------------------------------------------
-        # 1) LIMPIAR INTERSECCIONES PREVIAS
-        # --------------------------------------------------
-        for item in self._intersection_visuals:
+
+        # ------------------------------------------------------------
+        # 1. Eliminar visuales anteriores
+        # ------------------------------------------------------------
+        for visual in list(getattr(self, "_intersection_visuals", [])):
             try:
-                if item.scene() == self.scene:
-                    self.scene.removeItem(item)
+                if visual.scene() == self.scene:
+                    self.scene.removeItem(visual)
             except Exception:
                 pass
-        self._intersection_visuals.clear()
 
-        # Guardar una copia temporal del estado previo de las intersecciones para no perder sus datos dinámicos
-        old_props = {}
+        try:
+            self._intersection_visuals.clear()
+        except Exception:
+            self._intersection_visuals = []
+
+        # ------------------------------------------------------------
+        # 2. Guardar estado dinámico previo
+        # ------------------------------------------------------------
+        old_state_by_id = {}
+
         for inter in self.intersection_registry.all():
-            old_props[inter.intersection_id] = {
-                "props": dict(inter.props) if isinstance(inter.props, dict) else None,
-                "iteration": inter.iteration
-            }
+            try:
+                old_state_by_id[inter.intersection_id] = {
+                    "props": dict(inter.props) if isinstance(inter.props, dict) else None,
+                    "prev_props": dict(inter.prev_props) if isinstance(getattr(inter, "prev_props", None), dict) else None,
+                    "trends": list(inter.trends) if isinstance(getattr(inter, "trends", None), list) else None,
+                    "iteration": int(getattr(inter, "iteration", 0)),
+                }
+            except Exception:
+                pass
 
-        # Fuente de verdad del modelo
-        self.intersection_registry.clear()
+        # ------------------------------------------------------------
+        # 3. Limpiar registro lógico
+        # ------------------------------------------------------------
+        try:
+            self.intersection_registry.clear()
+        except Exception:
+            pass
 
-        # --------------------------------------------------
-        # 2) CALCULAR CON SERVICIO
-        # --------------------------------------------------
-        results = self.intersection_service.compute_exclusive_intersections(
-            self.shapes,
-            self.factor_registry,
-            scene=self.scene,
-        )
+        # ------------------------------------------------------------
+        # 4. Validaciones mínimas
+        # ------------------------------------------------------------
+        shapes = list(getattr(self, "shapes", []))
 
-        if not results:
+        if len(shapes) < 2:
+            try:
+                self.scene.update()
+                self.viewport().update()
+            except Exception:
+                pass
             return
 
-        # --------------------------------------------------
-        # 3) RESTAURAR ESTADO PREVIO Y REGISTRAR MODELOS
-        # --------------------------------------------------
+        # ------------------------------------------------------------
+        # 5. Diagnóstico preventivo: figuras sin FactorModel
+        # ------------------------------------------------------------
+        missing_factor_ids = []
+
+        for item in shapes:
+            try:
+                fid = item.get_id() if hasattr(item, "get_id") else None
+
+                if fid is None:
+                    missing_factor_ids.append("sin ID")
+                    continue
+
+                model = self.factor_registry.get(int(fid))
+
+                if model is None:
+                    missing_factor_ids.append(str(fid))
+
+            except Exception:
+                missing_factor_ids.append("?")
+
+        if missing_factor_ids:
+            print(
+                "[intersections] Aviso: hay figuras sin FactorModel asociado. "
+                f"IDs: {', '.join(missing_factor_ids)}"
+            )
+
+        # ------------------------------------------------------------
+        # 6. Calcular intersecciones con el servicio
+        # ------------------------------------------------------------
+        try:
+            results = self.intersection_service.compute_exclusive_intersections(
+                shapes,
+                self.factor_registry,
+                scene=self.scene,
+            )
+        except Exception as e:
+            print(f"[intersections] Error calculando intersecciones: {e}")
+            return
+
+        if not results:
+            try:
+                self.scene.update()
+                self.viewport().update()
+            except Exception:
+                pass
+            return
+
+        # ------------------------------------------------------------
+        # 7. Restaurar estado dinámico anterior cuando corresponda
+        # ------------------------------------------------------------
         for r in results:
-            old_state = old_props.get(r.model.intersection_id)
-            if old_state:
-                if old_state["props"] is not None:
-                    r.model.props = old_state["props"]
-                r.model.iteration = old_state["iteration"]
+            try:
+                previous = old_state_by_id.get(r.model.intersection_id)
 
-        self.intersection_registry.upsert_many([r.model for r in results])
+                if previous:
+                    if previous["props"] is not None:
+                        r.model.props = previous["props"]
 
-        # --------------------------------------------------
-        # 4) DIBUJAR
-        # --------------------------------------------------
+                    if previous["prev_props"] is not None:
+                        r.model.prev_props = previous["prev_props"]
+
+                    if previous["trends"] is not None and len(previous["trends"]) == 5:
+                        r.model.trends = previous["trends"]
+
+                    r.model.iteration = previous["iteration"]
+            except Exception:
+                pass
+            
+
+        # ------------------------------------------------------------
+        # 8. Registrar modelos lógicos actualizados
+        # ------------------------------------------------------------
+        try:
+            self.intersection_registry.upsert_many(
+                [r.model for r in results]
+            )
+        except Exception as e:
+            print(f"[intersections] No se pudieron registrar intersecciones: {e}")
+
+        # ------------------------------------------------------------
+        # 9. Dibujar intersecciones
+        # ------------------------------------------------------------
         MIN_BOUNDS = 1.0
 
         for r in results:
-            qpath = self._shapely_geom_to_qpath(r.geom)
-            if qpath.isEmpty():
-                continue
+            try:
+                qpath = self._shapely_geom_to_qpath(r.geom)
 
-            brect = qpath.boundingRect()
-            if brect.width() <= MIN_BOUNDS or brect.height() <= MIN_BOUNDS:
-                continue
+                if qpath.isEmpty():
+                    continue
 
-            visual_item = QGraphicsPathItem(qpath)
+                brect = qpath.boundingRect()
 
-            # Por ahora color por orden.
-            # Más adelante esto puede depender del estado del modelo.
-            visual_item.setBrush(self._intersection_brush_for_order(r.order))
+                if brect.width() <= MIN_BOUNDS or brect.height() <= MIN_BOUNDS:
+                    continue
 
-            visual_item.setZValue(0)
-            visual_item.setAcceptedMouseButtons(Qt.NoButton)
-            visual_item.setFlag(QGraphicsPathItem.ItemIsSelectable, False)
-            visual_item.setFlag(QGraphicsPathItem.ItemIsFocusable, False)
+                visual_item = QGraphicsPathItem(qpath)
 
-            visual_item.setData(0, r.model.intersection_id)
-            visual_item.setToolTip(f"Intersección EXACTA {r.order}x: {r.model.name}")
+                # Color según orden de intersección.
+                visual_item.setBrush(
+                    self._intersection_brush_for_order(r.order)
+                )
 
-            self.scene.addItem(visual_item)
-            self._intersection_visuals.append(visual_item)
+                visual_item.setZValue(0)
+                visual_item.setAcceptedMouseButtons(Qt.NoButton)
+                visual_item.setFlag(QGraphicsPathItem.ItemIsSelectable, False)
+                visual_item.setFlag(QGraphicsPathItem.ItemIsFocusable, False)
+
+                visual_item.setData(0, r.model.intersection_id)
+
+                area = 0.0
+                coef = 0.0
+
+                try:
+                    area = float(getattr(r.model, "area", 0.0))
+                except Exception:
+                    area = 0.0
+
+                try:
+                    coef = float(getattr(r.model, "coef_valoracion", 0.0))
+                except Exception:
+                    coef = 0.0
+
+                try:
+                    nombre_visible = r.model.display_name(self.factor_registry)
+                except Exception:
+                    nombre_visible = getattr(r.model, "name", "Intersección")
+
+                try:
+                    componentes_txt = r.model.component_label(self.factor_registry)
+                except Exception:
+                    componentes_txt = ""
+
+                if not componentes_txt:
+                    componentes_txt = "Componentes no disponibles"
+
+                visual_item.setToolTip(
+                    f"Intersección exacta {r.order}x\n"
+                    f"{nombre_visible}\n"
+                    f"{componentes_txt}\n"
+                    f"Área: {round(area, 2)}\n"
+                    f"Coef. valoración: {round(coef, 2)}"
+                )
+
+                self.scene.addItem(visual_item)
+                self._intersection_visuals.append(visual_item)
+
+            except Exception as e:
+                print(f"[intersections] No se pudo dibujar una intersección: {e}")
+
+        # ------------------------------------------------------------
+        # 10. Refrescar vista
+        # ------------------------------------------------------------
+        try:
+            self.scene.update()
+            self.viewport().update()
+        except Exception:
+            pass
 
     def _clear_selection_overlay(self):
         if self._selection_overlay is not None:
@@ -713,18 +889,21 @@ class DrawingView(QGraphicsView):
                 return
 
             # ✅ emitir datos al panel desde el modelo
-            props_out = {
-                "id": model.intersection_id,
-                "nombre_factor": model.name,
-                "tipo_factor": "Interseccion",
-                #"id": list(model.key.parent_ids),     # ids de factores (padres)
-                "masa_critica": float(model.props.get("masa_critica", 0.0)),
-                "diversidad": float(model.props.get("diversidad", 0.0)),
-                "orden": float(model.props.get("orden", 0.0)),
-                "entropia": float(model.props.get("entropia", 0.0)),
-                "calidad": float(model.props.get("calidad", 0.0)),
-                "coef_valoracion": model.coef_valoracion,
-            }
+            try:
+                props_out = model.to_panel_dict(self.factor_registry)
+            except Exception:
+                props_out = {
+                    "id": model.intersection_id,
+                    "nombre_factor": model.name,
+                    "tipo_factor": "Intersección",
+                    "masa_critica": float(model.props.get("masa_critica", 0.0)),
+                    "diversidad": float(model.props.get("diversidad", 0.0)),
+                    "orden": float(model.props.get("orden", 0.0)),
+                    "entropia": float(model.props.get("entropia", 0.0)),
+                    "calidad": float(model.props.get("calidad", 0.0)),
+                    "coef_valoracion": float(model.coef_valoracion),
+                }
+
             self.shapeSelected.emit(props_out)
 
             event.accept()
@@ -1499,7 +1678,7 @@ class DrawingView(QGraphicsView):
             pass
 
         try:
-            self.show_intersections()
+            self.refresh_intersections(immediate=True, reason="upsert_factor_for_item")
         except Exception:
             pass
 
@@ -2206,7 +2385,7 @@ class DrawingView(QGraphicsView):
         # 4. Recalcular intersecciones visuales
         # ------------------------------------------------------------
         try:
-            self._delayed_show_intersections()
+            self.refresh_intersections(immediate=True, reason="load_scene_from_data")
         except Exception as e:
             print(f"[load] No se pudieron recalcular intersecciones: {e}")
 

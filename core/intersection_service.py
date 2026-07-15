@@ -352,14 +352,17 @@ class IntersectionService:
         for key, geom in exclusive_geoms.items():
             meta = base_meta[key]
             order = int(meta["order"])
-            parent_ids = [int(x) for x in meta["parent_ids"]]
+            parent_ids = sorted(int(x) for x in meta["parent_ids"])
 
             parent_models = []
+
             for fid in parent_ids:
                 try:
                     fm = factor_registry.get(fid)
+
                     if fm is not None:
                         parent_models.append(fm)
+
                 except Exception:
                     pass
 

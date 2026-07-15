@@ -562,9 +562,11 @@ class SimulationEngine:
     # ================================================================
     def _ensure_intersection_state(self, inter_model):
         """
-        Inicializa estado dinámico de una intersección.
-        IntersectionModel no necesariamente declara prev_props/trends,
-        pero Python permite agregarlos dinámicamente.
+        Inicializa o normaliza el estado dinámico de una intersección.
+
+        IntersectionModel ya declara props, prev_props y trends,
+        pero este método se conserva como defensa ante proyectos viejos,
+        datos incompletos o reconstrucciones parciales.
         """
         if getattr(inter_model, "props", None) is None or not isinstance(inter_model.props, dict):
             inter_model.props = self._equilibrium_props_dict()

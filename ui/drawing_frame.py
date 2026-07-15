@@ -1282,7 +1282,7 @@ class Drawing_Frame(QMainWindow):
             # Recalcular intersecciones porque puede haber cambiado el nombre,
             # componente o datos usados por el modelo.
             try:
-                self.view.show_intersections()
+                self.view.refresh_intersections(immediate=True, reason="edit_factor")
             except Exception as e:
                 print(f"[edit factor] No se pudieron recalcular intersecciones: {e}")
 
