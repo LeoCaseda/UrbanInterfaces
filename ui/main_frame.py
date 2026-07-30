@@ -151,11 +151,23 @@ class Main_Frame(QWidget):
 
         # 1. Archivo
         lbl_archivo = QLabel("Archivo")
-        lbl_archivo.setObjectName("Title") 
-        cmb_archivo = QComboBox()
-        cmb_archivo.addItems(["Seleccione una opción", "Nuevo", "Abrir...", "Guardar", "Guardar como..."])
+        lbl_archivo.setObjectName("Title")
+
+        self.cmb_archivo = QComboBox()
+        self.cmb_archivo.addItems([
+            "Seleccione una opción",
+            "Abrir proyecto...",
+            "Cargar reglas...",
+            "Cambiar imagen..."
+        ])
+
+        self.btn_archivo_apply = QPushButton("Aplicar")
+        self.btn_archivo_apply.setObjectName("Ghost")
+        self.btn_archivo_apply.clicked.connect(self._on_archivo_action_clicked)
+
         lyt_controls.addWidget(lbl_archivo)
-        lyt_controls.addWidget(cmb_archivo)
+        lyt_controls.addWidget(self.cmb_archivo)
+        lyt_controls.addWidget(self.btn_archivo_apply)
         lyt_controls.addSpacing(10)
         
         # 2. Factores (CORREGIDO: Empieza vacío y usa self.cmb_factor)
@@ -180,19 +192,28 @@ class Main_Frame(QWidget):
         self.btn_load_proj.setEnabled(False)      # Bloqueado inicial
         self.btn_load_proj.clicked.connect(self._on_load_project_clicked)
         
-        btn_delete = QPushButton("Delete")
-        btn_delete.setObjectName("Danger") 
-        
+        # btn_delete = QPushButton("Delete")
+        # btn_delete.setObjectName("Danger")
+        # 
+        # Nota:
+        # Se deja comentado porque Main_Frame no es una ventana de edición.
+        # Eliminar factores o figuras desde esta ventana puede ser confuso.
+
         row_proj.addWidget(self.btn_load_proj)
         row_proj.addStretch(1)
-        row_proj.addWidget(btn_delete)
+        # row_proj.addWidget(btn_delete)
+
         lyt_controls.addLayout(row_proj)
 
         # 4. Cambiar Imagen
-        btn_cambiar_img = QPushButton("Cambiar imagen")
-        btn_cambiar_img.setObjectName("Ghost") 
-        btn_cambiar_img.clicked.connect(self._on_change_image_clicked)
-        lyt_controls.addWidget(btn_cambiar_img)
+        # btn_cambiar_img = QPushButton("Cambiar imagen")
+        # btn_cambiar_img.setObjectName("Ghost")
+        # btn_cambiar_img.clicked.connect(self._on_change_image_clicked)
+        # lyt_controls.addWidget(btn_cambiar_img)
+        #
+        # Nota:
+        # Se deja comentado porque la acción ya está disponible desde:
+        # Archivo → Cambiar imagen... → Aplicar
         
         lyt_controls.addSpacerItem(QSpacerItem(0, 0, QSizePolicy.Minimum, QSizePolicy.Expanding))
 
@@ -711,6 +732,47 @@ class Main_Frame(QWidget):
         self.chart.set_values(valores_reales)
         self.lbl_nia.setText(f"NIA: {nia:.2f}")
 
+    def _on_archivo_action_clicked(self):
+        """
+        Ejecuta la acción seleccionada en el combo Archivo.
+
+        Esta ventana no crea ni edita proyectos desde cero.
+        Por eso se excluyen acciones como Nuevo / Limpiar escena.
+        """
+        action = self.cmb_archivo.currentText().strip()
+
+        if action == "Seleccione una opción":
+            QMessageBox.information(
+                self,
+                "Archivo",
+                "Seleccioná una acción para ejecutar."
+            )
+            return
+
+        if action == "Abrir proyecto...":
+            self._on_load_project_clicked()
+
+        elif action == "Cargar reglas...":
+            self._on_load_rules_clicked()
+
+        elif action == "Cambiar imagen...":
+            self._on_change_image_clicked()
+
+        else:
+            QMessageBox.warning(
+                self,
+                "Archivo",
+                f"La acción seleccionada no está disponible:\n{action}"
+            )
+            return
+
+        # Volver el combo al estado inicial después de ejecutar.
+        try:
+            self.cmb_archivo.blockSignals(True)
+            self.cmb_archivo.setCurrentIndex(0)
+            self.cmb_archivo.blockSignals(False)
+        except Exception:
+            pass
         
     def _on_load_project_clicked(self):
         """
