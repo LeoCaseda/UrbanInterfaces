@@ -437,6 +437,10 @@ class EditablePathItem(QGraphicsObject):
         self._visual_item.setBrush(QBrush(Qt.NoBrush))
         self._visual_item.setVisible(False)
 
+        # Offset interno visual
+        self._internal_offset_items = []
+        self._internal_offset_enabled = True
+
         # Segmentos visuales usados para dibujar la curva suavizada con colores por tramo.
         # Cada item representa un pequeño tramo de la curva Chaikin.
         self._visual_segment_items = []
@@ -1008,6 +1012,10 @@ class EditablePathItem(QGraphicsObject):
             except Exception:
                 pass
 
+        # El offset interno es una capa visual derivada.
+        # No modifica el path real ni las intersecciones.
+        self._sync_internal_offset()
+
         self.update()
 
         sc = self.scene()
@@ -1242,6 +1250,24 @@ class EditablePathItem(QGraphicsObject):
         except Exception:
             pass
 
+        # Si cambia el valor/color del borde, también debe actualizarse
+        # el offset interno visual.
+        try:
+            handle.penToNextChanged.connect(
+                lambda *args, h=handle: self._on_edge_visual_changed()
+            )
+        except Exception:
+            pass
+
+        # Compatibilidad con la versión donde el borde tiene valor numérico.
+        try:
+            if hasattr(handle, "edgeValueToNextChanged"):
+                handle.edgeValueToNextChanged.connect(
+                    lambda *args, h=handle: self._on_edge_visual_changed()
+                )
+        except Exception:
+            pass
+
     def _after_geometry_changed(self):
         """
         Se llama cuando cambia la geometría base:
@@ -1265,6 +1291,563 @@ class EditablePathItem(QGraphicsObject):
             pass
         except Exception as e:
             print(f"Error en _after_geometry_changed: {e}")
+
+    # ========================================================================
+    # OFFSET INTERNO VISUAL
+    # ========================================================================
+
+    def _on_edge_visual_changed(self, *args):
+        """
+        Se ejecuta cuando cambia el valor/color de algún borde.
+
+        Actualiza solamente la capa visual de offset interno.
+        No modifica geometría real ni intersecciones.
+        """
+        try:
+            self._sync_internal_offset()
+            self.update()
+
+            sc = self.scene()
+            if sc is not None:
+                sc.update(self.sceneBoundingRect())
+
+        except RuntimeError:
+            pass
+        except Exception as e:
+            print(f"Error actualizando offset interno visual: {e}")
+
+
+    def _clear_internal_offset_items(self):
+        """
+        Elimina las bandas visuales internas anteriores.
+        """
+        for it in list(getattr(self, "_internal_offset_items", [])):
+            try:
+                self._discard_graphics_item(it)
+            except Exception:
+                pass
+
+        self._internal_offset_items = []
+
+
+    def _sync_internal_offset(self):
+        """
+        Construye el offset interno visual.
+
+        Reglas:
+        - Solo se dibuja en figuras cerradas.
+        - Solo se dibuja en lados cuyo valor de borde != 0.
+        - No modifica self.path().
+        - No altera intersecciones.
+        - Usa puntos visuales si hay Chaikin, pero no modifica handles.
+        """
+        self._clear_internal_offset_items()
+
+        if not bool(getattr(self, "_internal_offset_enabled", True)):
+            return
+
+        if not bool(getattr(self, "_closed", False)):
+            return
+
+        if len(getattr(self, "_handles", [])) < 3:
+            return
+
+        pts = self._get_visual_points()
+
+        if not pts or len(pts) < 3:
+            return
+
+        # Evitar último punto duplicado si existiera.
+        if _dist2(pts[0], pts[-1]) < 1e-9:
+            pts = pts[:-1]
+
+        if len(pts) < 3:
+            return
+
+        offset_width = self._compute_internal_offset_width(pts)
+
+        if offset_width <= 0.5:
+            return
+
+        inner_pts = self._compute_inner_offset_points(pts, offset_width)
+
+        if not inner_pts or len(inner_pts) != len(pts):
+            return
+
+        n = len(pts)
+
+        for i in range(n):
+            edge_value = self._edge_value_for_visual_segment(i, pts)
+
+            # Regla principal:
+            # valor 0 => no hay offset
+            # valor distinto de 0 => hay offset
+            if abs(float(edge_value)) <= 1e-9:
+                continue
+
+            p1 = pts[i]
+            p2 = pts[(i + 1) % n]
+            q2 = inner_pts[(i + 1) % n]
+            q1 = inner_pts[i]
+
+            if _dist2(p1, p2) < 1e-9:
+                continue
+
+            band_path = self._make_internal_offset_band_path(p1, p2, q2, q1)
+
+            if band_path.isEmpty():
+                continue
+
+            item = QGraphicsPathItem(parent=self)
+            item.setPath(band_path)
+            item.setBrush(self._brush_for_internal_offset(edge_value))
+            item.setPen(QPen(Qt.NoPen))
+            item.setAcceptedMouseButtons(Qt.NoButton)
+
+            # Por debajo de los segmentos, por encima del fondo.
+            item.setZValue(3.25)
+
+            self._internal_offset_items.append(item)
+
+
+    def _compute_internal_offset_width(self, pts):
+        """
+        Calcula un ancho proporcional al tamaño del factor.
+
+        Fórmula base:
+            ancho = 0.03 * sqrt(area)
+
+        Con límites para evitar que sea enorme o invisible.
+        """
+        area = abs(self._polygon_area(pts))
+
+        if area <= 1e-6:
+            return 0.0
+
+        xs = [p.x() for p in pts]
+        ys = [p.y() for p in pts]
+
+        min_dim = min(max(xs) - min(xs), max(ys) - min(ys))
+
+        if min_dim <= 4:
+            return 0.0
+
+        raw_width = 0.03 * math.sqrt(area)
+
+        # Límite máximo absoluto y límite relativo al tamaño menor.
+        upper = min(18.0, max(2.0, min_dim * 0.20))
+
+        # El mínimo también se adapta a figuras pequeñas.
+        lower = min(5.0, upper)
+
+        return max(lower, min(raw_width, upper))
+
+
+    def _polygon_area(self, pts):
+        """
+        Área firmada aproximada del polígono.
+        """
+        if not pts or len(pts) < 3:
+            return 0.0
+
+        acc = 0.0
+        n = len(pts)
+
+        for i in range(n):
+            p = pts[i]
+            q = pts[(i + 1) % n]
+            acc += p.x() * q.y() - q.x() * p.y()
+
+        return acc / 2.0
+
+
+    def _edge_value_for_base_segment(self, idx):
+        """
+        Devuelve el valor de borde del segmento base idx.
+
+        Prioridad:
+        1. edgeValueToNext(), si existe.
+        2. _edge_value_to_next, si existe.
+        3. Inferencia por color rojo como fallback.
+        """
+        handles = getattr(self, "_handles", [])
+
+        if not handles:
+            return 0.0
+
+        h = handles[int(idx) % len(handles)]
+
+        try:
+            if hasattr(h, "edgeValueToNext"):
+                return float(h.edgeValueToNext())
+        except Exception:
+            pass
+
+        try:
+            if hasattr(h, "_edge_value_to_next"):
+                return float(getattr(h, "_edge_value_to_next", 0.0))
+        except Exception:
+            pass
+
+        # Fallback para versiones que solo guardan color:
+        # rojo => borde positivo;
+        # otros colores => sin offset.
+        try:
+            pen = h.penToNext()
+            c = pen.color()
+
+            if c.red() > 150 and c.green() < 140 and c.blue() < 140:
+                return 1.0
+
+        except Exception:
+            pass
+
+        return 0.0
+
+
+    def _edge_value_for_visual_segment(self, visual_idx, visual_pts):
+        """
+        Devuelve el valor de borde correspondiente a un segmento visual.
+
+        Si no hay Chaikin, visual_idx coincide con el segmento base.
+
+        Si hay Chaikin, el segmento visual se asocia al segmento base
+        más cercano. Esto permite que el offset acompañe la curva visual,
+        sin convertir los puntos Chaikin en geometría real.
+        """
+        base_pts = self._get_base_points()
+        base_n = len(base_pts)
+
+        if base_n < 2:
+            return 0.0
+
+        # Caso simple: visual = base.
+        if len(visual_pts) == base_n:
+            return self._edge_value_for_base_segment(visual_idx)
+
+        # Caso Chaikin: asociar por cercanía.
+        p1 = visual_pts[int(visual_idx) % len(visual_pts)]
+        p2 = visual_pts[(int(visual_idx) + 1) % len(visual_pts)]
+
+        mid = QPointF(
+            (p1.x() + p2.x()) / 2.0,
+            (p1.y() + p2.y()) / 2.0
+        )
+
+        best_idx = 0
+        best_d = None
+
+        total_base_segments = base_n if bool(getattr(self, "_closed", False)) else base_n - 1
+
+        for i in range(total_base_segments):
+            a = base_pts[i]
+            b = base_pts[(i + 1) % base_n]
+
+            d = self._dist_point_to_segment2(mid, a, b)
+
+            if best_d is None or d < best_d:
+                best_d = d
+                best_idx = i
+
+        return self._edge_value_for_base_segment(best_idx)
+
+
+    def _dist_point_to_segment2(self, p, a, b):
+        """
+        Distancia cuadrática de un punto a un segmento.
+        """
+        ax, ay = a.x(), a.y()
+        bx, by = b.x(), b.y()
+        px, py = p.x(), p.y()
+
+        vx = bx - ax
+        vy = by - ay
+
+        den = vx * vx + vy * vy
+
+        if den <= 1e-12:
+            return _dist2(p, a)
+
+        t = ((px - ax) * vx + (py - ay) * vy) / den
+        t = max(0.0, min(1.0, t))
+
+        q = QPointF(ax + t * vx, ay + t * vy)
+
+        return _dist2(p, q)
+
+
+    def _compute_inner_offset_points(self, pts, offset_width):
+        """
+        Calcula nodos internos del polígono visual.
+
+        Para cada lado:
+        - calcula normal interna;
+        - desplaza la recta del lado hacia adentro.
+
+        Para cada nodo:
+        - intersecta las dos rectas offset vecinas;
+        - si falla, usa un fallback por promedio de normales.
+        """
+        n = len(pts)
+
+        if n < 3:
+            return []
+
+        normals = self._compute_inward_normals(pts, offset_width)
+
+        if len(normals) != n:
+            return []
+
+        offset_lines = []
+
+        for i in range(n):
+            a = pts[i]
+            b = pts[(i + 1) % n]
+            nx, ny = normals[i]
+
+            a2 = QPointF(
+                a.x() + nx * offset_width,
+                a.y() + ny * offset_width
+            )
+
+            b2 = QPointF(
+                b.x() + nx * offset_width,
+                b.y() + ny * offset_width
+            )
+
+            offset_lines.append((a2, b2))
+
+        inner = []
+        poly_path = self.path()
+
+        for i in range(n):
+            prev_i = (i - 1) % n
+            curr_i = i
+
+            l1a, l1b = offset_lines[prev_i]
+            l2a, l2b = offset_lines[curr_i]
+
+            candidate = self._line_intersection(l1a, l1b, l2a, l2b)
+
+            if candidate is None:
+                candidate = self._fallback_inner_point(
+                    pts[i],
+                    normals[prev_i],
+                    normals[curr_i],
+                    offset_width
+                )
+
+            # Evitar picos exagerados en esquinas muy agudas.
+            max_reasonable = max(offset_width * 5.0, 8.0)
+
+            if _dist2(candidate, pts[i]) > max_reasonable * max_reasonable:
+                candidate = self._fallback_inner_point(
+                    pts[i],
+                    normals[prev_i],
+                    normals[curr_i],
+                    offset_width
+                )
+
+            # En polígonos cóncavos puede aparecer un punto afuera.
+            # Si pasa, intentamos candidatos más conservadores.
+            try:
+                if not poly_path.contains(candidate):
+                    conservative_candidates = [
+                        self._fallback_inner_point(pts[i], normals[prev_i], normals[curr_i], offset_width * 0.75),
+                        QPointF(
+                            pts[i].x() + normals[curr_i][0] * offset_width,
+                            pts[i].y() + normals[curr_i][1] * offset_width
+                        ),
+                        QPointF(
+                            pts[i].x() + normals[prev_i][0] * offset_width,
+                            pts[i].y() + normals[prev_i][1] * offset_width
+                        ),
+                        self._fallback_inner_point(pts[i], normals[prev_i], normals[curr_i], offset_width * 0.50),
+                    ]
+
+                    found = False
+
+                    for cand in conservative_candidates:
+                        if poly_path.contains(cand):
+                            candidate = cand
+                            found = True
+                            break
+
+                    if not found:
+                        candidate = pts[i]
+
+            except Exception:
+                pass
+
+            inner.append(candidate)
+
+        return inner
+
+
+    def _compute_inward_normals(self, pts, offset_width):
+        """
+        Calcula la normal interna de cada lado.
+
+        La dirección hacia dentro se detecta probando qué normal cae dentro
+        del path cerrado.
+        """
+        normals = []
+        poly_path = self.path()
+        n = len(pts)
+
+        cx = sum(p.x() for p in pts) / float(n)
+        cy = sum(p.y() for p in pts) / float(n)
+
+        probe = max(1.5, min(5.0, offset_width * 0.50))
+
+        for i in range(n):
+            a = pts[i]
+            b = pts[(i + 1) % n]
+
+            dx = b.x() - a.x()
+            dy = b.y() - a.y()
+
+            length = math.hypot(dx, dy)
+
+            if length <= 1e-9:
+                normals.append((0.0, 0.0))
+                continue
+
+            n1 = (-dy / length, dx / length)
+            n2 = (dy / length, -dx / length)
+
+            mid = QPointF(
+                (a.x() + b.x()) / 2.0,
+                (a.y() + b.y()) / 2.0
+            )
+
+            p1 = QPointF(
+                mid.x() + n1[0] * probe,
+                mid.y() + n1[1] * probe
+            )
+
+            p2 = QPointF(
+                mid.x() + n2[0] * probe,
+                mid.y() + n2[1] * probe
+            )
+
+            try:
+                if poly_path.contains(p1):
+                    normals.append(n1)
+                    continue
+
+                if poly_path.contains(p2):
+                    normals.append(n2)
+                    continue
+
+            except Exception:
+                pass
+
+            # Fallback: elegir la normal que apunta más hacia el centro promedio.
+            to_center_x = cx - mid.x()
+            to_center_y = cy - mid.y()
+
+            dot1 = to_center_x * n1[0] + to_center_y * n1[1]
+            dot2 = to_center_x * n2[0] + to_center_y * n2[1]
+
+            normals.append(n1 if dot1 >= dot2 else n2)
+
+        return normals
+
+
+    def _line_intersection(self, a1, a2, b1, b2):
+        """
+        Intersección entre dos rectas infinitas.
+        Devuelve QPointF o None si son casi paralelas.
+        """
+        x1, y1 = a1.x(), a1.y()
+        x2, y2 = a2.x(), a2.y()
+        x3, y3 = b1.x(), b1.y()
+        x4, y4 = b2.x(), b2.y()
+
+        den = (x1 - x2) * (y3 - y4) - (y1 - y2) * (x3 - x4)
+
+        if abs(den) <= 1e-9:
+            return None
+
+        px = (
+            (x1 * y2 - y1 * x2) * (x3 - x4)
+            - (x1 - x2) * (x3 * y4 - y3 * x4)
+        ) / den
+
+        py = (
+            (x1 * y2 - y1 * x2) * (y3 - y4)
+            - (y1 - y2) * (x3 * y4 - y3 * x4)
+        ) / den
+
+        return QPointF(px, py)
+
+
+    def _fallback_inner_point(self, p, normal_prev, normal_curr, offset_width):
+        """
+        Fallback para esquinas complejas.
+
+        Usa el promedio de las normales vecinas.
+        """
+        nx = float(normal_prev[0]) + float(normal_curr[0])
+        ny = float(normal_prev[1]) + float(normal_curr[1])
+
+        length = math.hypot(nx, ny)
+
+        if length <= 1e-9:
+            nx, ny = normal_curr
+            length = math.hypot(nx, ny)
+
+        if length <= 1e-9:
+            return QPointF(p)
+
+        nx /= length
+        ny /= length
+
+        return QPointF(
+            p.x() + nx * offset_width,
+            p.y() + ny * offset_width
+        )
+
+
+    def _make_internal_offset_band_path(self, p1, p2, q2, q1):
+        """
+        Crea la banda visual entre el lado original y el lado interno.
+        """
+        path = QPainterPath()
+        path.moveTo(p1)
+        path.lineTo(p2)
+        path.lineTo(q2)
+        path.lineTo(q1)
+        path.closeSubpath()
+        return path
+
+
+    def _brush_for_internal_offset(self, edge_value):
+        """
+        Color visual del offset interno.
+
+        Positivo:
+            rojo translúcido.
+
+        Negativo:
+            negro/gris translúcido.
+
+        Cero:
+            no debería llegar acá porque no se dibuja offset.
+        """
+        try:
+            v = float(edge_value)
+        except Exception:
+            v = 0.0
+
+        if v > 0:
+            c = QColor("#dc2626")
+        else:
+            c = QColor("#111827")
+
+        c.setAlpha(70)
+        return QBrush(c)
 
     def _deform_raw_working_points_from_handle(self, handle):
         """
@@ -1409,6 +1992,8 @@ class EditablePathItem(QGraphicsObject):
         Limpia completamente los handles y segmentos actuales.
         Evita que queden nodos viejos huérfanos en la escena.
         """
+        self._clear_internal_offset_items()
+        
         for seg in list(getattr(self, "_segments", [])):
             self._discard_graphics_item(seg)
         self._segments.clear()
