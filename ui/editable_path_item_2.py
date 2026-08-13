@@ -1296,6 +1296,78 @@ class EditablePathItem(QGraphicsObject):
     # OFFSET INTERNO VISUAL
     # ========================================================================
 
+    def _path_from_points(self, pts, closed=True):
+        """
+        Construye un QPainterPath a partir de una lista de puntos.
+
+        Se usa para calcular el offset sobre la geometría base,
+        evitando depender del path visual suavizado por Chaikin.
+        """
+        path = QPainterPath()
+
+        if not pts or len(pts) < 2:
+            return path
+
+        path.moveTo(pts[0])
+
+        for p in pts[1:]:
+            path.lineTo(p)
+
+        if closed:
+            path.closeSubpath()
+
+        return path
+
+    def _merge_internal_offset_path(self, target_path, band_path):
+        """
+        Une una banda de offset con un path acumulado.
+
+        Esto evita que cada banda translúcida se dibuje por separado.
+        Al renderizarse como un único path, no se acumula opacidad
+        en las zonas donde las bandas se superponen.
+        """
+        if band_path is None or band_path.isEmpty():
+            return target_path
+
+        if target_path is None:
+            merged = QPainterPath()
+            merged.setFillRule(Qt.WindingFill)
+            merged.addPath(band_path)
+            return merged
+
+        try:
+            merged = target_path.united(band_path)
+            merged.setFillRule(Qt.WindingFill)
+            return merged
+        except Exception:
+            # Fallback: al menos queda en un solo QGraphicsPathItem.
+            target_path.addPath(band_path)
+            target_path.setFillRule(Qt.WindingFill)
+            return target_path
+
+
+    def _create_internal_offset_item(self, path, edge_value):
+        """
+        Crea el item gráfico final del offset interno.
+
+        Se usa una sola capa por signo:
+        - positivo: rojo translúcido;
+        - negativo: oscuro translúcido.
+        """
+        if path is None or path.isEmpty():
+            return None
+
+        item = QGraphicsPathItem(parent=self)
+        item.setPath(path)
+        item.setBrush(self._brush_for_internal_offset(edge_value))
+        item.setPen(QPen(Qt.NoPen))
+        item.setAcceptedMouseButtons(Qt.NoButton)
+
+        # Por debajo de los segmentos, por encima del fondo.
+        item.setZValue(3.25)
+
+        return item
+
     def _on_edge_visual_changed(self, *args):
         """
         Se ejecuta cuando cambia el valor/color de algún borde.
@@ -1334,12 +1406,13 @@ class EditablePathItem(QGraphicsObject):
         """
         Construye el offset interno visual.
 
-        Reglas:
-        - Solo se dibuja en figuras cerradas.
-        - Solo se dibuja en lados cuyo valor de borde != 0.
+        Nueva lógica:
+        - El offset geométrico se calcula desde nodos base.
+        - Si la figura tiene Chaikin, se aplica el mismo Chaikin al borde
+        externo y al borde interno.
         - No modifica self.path().
         - No altera intersecciones.
-        - Usa puntos visuales si hay Chaikin, pero no modifica handles.
+        - Une las bandas por signo para evitar acumulación de transparencia.
         """
         self._clear_internal_offset_items()
 
@@ -1352,72 +1425,178 @@ class EditablePathItem(QGraphicsObject):
         if len(getattr(self, "_handles", [])) < 3:
             return
 
-        pts = self._get_visual_points()
+        # ------------------------------------------------------------
+        # 1. Usar nodos base, no puntos visuales Chaikin.
+        # ------------------------------------------------------------
+        base_pts = self._get_base_points()
 
-        if not pts or len(pts) < 3:
+        if not base_pts or len(base_pts) < 3:
             return
 
         # Evitar último punto duplicado si existiera.
-        if _dist2(pts[0], pts[-1]) < 1e-9:
-            pts = pts[:-1]
+        if _dist2(base_pts[0], base_pts[-1]) < 1e-9:
+            base_pts = base_pts[:-1]
 
-        if len(pts) < 3:
+        if len(base_pts) < 3:
             return
 
-        offset_width = self._compute_internal_offset_width(pts)
+        n_base = len(base_pts)
 
-        if offset_width <= 0.5:
+        # ------------------------------------------------------------
+        # 2. Calcular ancho base proporcional al tamaño del factor.
+        # ------------------------------------------------------------
+        base_width = self._compute_internal_offset_base_width(base_pts)
+
+        if base_width <= 0.5:
             return
 
-        inner_pts = self._compute_inner_offset_points(pts, offset_width)
+        # ------------------------------------------------------------
+        # 3. Calcular valores y anchos por lado base.
+        # ------------------------------------------------------------
+        edge_values_base = []
+        edge_widths_base = []
 
-        if not inner_pts or len(inner_pts) != len(pts):
+        for i in range(n_base):
+            edge_value = self._edge_value_for_base_segment(i)
+            edge_values_base.append(edge_value)
+
+            edge_width = self._compute_internal_offset_width_for_edge(
+                base_pts,
+                base_width,
+                edge_value
+            )
+
+            edge_widths_base.append(edge_width)
+
+        # Si ningún lado tiene borde activo, no se dibuja offset.
+        if not any(float(w) > 0.5 for w in edge_widths_base):
             return
 
-        n = len(pts)
+        # ------------------------------------------------------------
+        # 4. Calcular nodos internos desde geometría base.
+        # ------------------------------------------------------------
+        inner_base_pts = self._compute_inner_offset_points(
+            base_pts,
+            edge_widths_base
+        )
 
-        for i in range(n):
-            edge_value = self._edge_value_for_visual_segment(i, pts)
+        if not inner_base_pts or len(inner_base_pts) != len(base_pts):
+            return
 
-            # Regla principal:
-            # valor 0 => no hay offset
-            # valor distinto de 0 => hay offset
-            if abs(float(edge_value)) <= 1e-9:
+        # ------------------------------------------------------------
+        # 5. Aplicar el mismo Chaikin a borde externo e interno.
+        # ------------------------------------------------------------
+        ch = 0
+
+        try:
+            if self._shape_type == "Freehand":
+                ch = max(0, min(3, int(getattr(self, "chaikin", 0))))
+        except Exception:
+            ch = 0
+
+        if ch > 0:
+            outer_pts = smooth_chaikin(
+                base_pts,
+                iters=ch,
+                closed=True
+            )
+
+            inner_pts = smooth_chaikin(
+                inner_base_pts,
+                iters=ch,
+                closed=True
+            )
+        else:
+            outer_pts = list(base_pts)
+            inner_pts = list(inner_base_pts)
+
+        if not outer_pts or not inner_pts:
+            return
+
+        if len(outer_pts) != len(inner_pts):
+            return
+
+        n_visual = len(outer_pts)
+
+        if n_visual < 3:
+            return
+
+        # ------------------------------------------------------------
+        # 6. Construir bandas visuales y unirlas por signo.
+        # ------------------------------------------------------------
+        positive_path = None
+        negative_path = None
+
+        for i in range(n_visual):
+            edge_value = self._edge_value_for_visual_segment(
+                i,
+                outer_pts
+            )
+
+            try:
+                edge_value_float = float(edge_value)
+            except Exception:
+                edge_value_float = 0.0
+
+            if abs(edge_value_float) <= 1e-9:
                 continue
 
-            p1 = pts[i]
-            p2 = pts[(i + 1) % n]
-            q2 = inner_pts[(i + 1) % n]
+            p1 = outer_pts[i]
+            p2 = outer_pts[(i + 1) % n_visual]
+
+            q2 = inner_pts[(i + 1) % n_visual]
             q1 = inner_pts[i]
 
             if _dist2(p1, p2) < 1e-9:
                 continue
 
-            band_path = self._make_internal_offset_band_path(p1, p2, q2, q1)
+            band_path = self._make_internal_offset_band_path(
+                p1,
+                p2,
+                q2,
+                q1
+            )
 
             if band_path.isEmpty():
                 continue
 
-            item = QGraphicsPathItem(parent=self)
-            item.setPath(band_path)
-            item.setBrush(self._brush_for_internal_offset(edge_value))
-            item.setPen(QPen(Qt.NoPen))
-            item.setAcceptedMouseButtons(Qt.NoButton)
+            if edge_value_float > 0:
+                positive_path = self._merge_internal_offset_path(
+                    positive_path,
+                    band_path
+                )
+            else:
+                negative_path = self._merge_internal_offset_path(
+                    negative_path,
+                    band_path
+                )
 
-            # Por debajo de los segmentos, por encima del fondo.
-            item.setZValue(3.25)
+        # ------------------------------------------------------------
+        # 7. Crear como máximo dos capas visuales.
+        # ------------------------------------------------------------
+        positive_item = self._create_internal_offset_item(
+            positive_path,
+            1.0
+        )
 
-            self._internal_offset_items.append(item)
+        negative_item = self._create_internal_offset_item(
+            negative_path,
+            -1.0
+        )
+
+        if positive_item is not None:
+            self._internal_offset_items.append(positive_item)
+
+        if negative_item is not None:
+            self._internal_offset_items.append(negative_item)
 
 
-    def _compute_internal_offset_width(self, pts):
+    def _compute_internal_offset_base_width(self, pts):
         """
-        Calcula un ancho proporcional al tamaño del factor.
+        Calcula el ancho base proporcional al tamaño del factor.
 
-        Fórmula base:
-            ancho = 0.03 * sqrt(area)
-
-        Con límites para evitar que sea enorme o invisible.
+        Este ancho todavía no considera el valor de borde.
+        Luego cada lado lo ajusta según abs(valor_borde).
         """
         area = abs(self._polygon_area(pts))
 
@@ -1441,6 +1620,64 @@ class EditablePathItem(QGraphicsObject):
         lower = min(5.0, upper)
 
         return max(lower, min(raw_width, upper))
+
+
+    def _compute_internal_offset_width(self, pts):
+        """
+        Método de compatibilidad.
+
+        Mantiene disponible el cálculo anterior de ancho base, por si alguna
+        parte del código todavía lo llama.
+        """
+        return self._compute_internal_offset_base_width(pts)
+
+
+    def _compute_internal_offset_width_for_edge(self, pts, base_width, edge_value):
+        """
+        Calcula el ancho visual del offset para un lado específico.
+
+        Reglas:
+        - valor_borde == 0:
+            no hay offset.
+
+        - valor_borde != 0:
+            el ancho depende del tamaño del factor y de abs(valor_borde).
+
+        El signo no modifica el ancho:
+            +3 y -3 generan el mismo espesor.
+        """
+        try:
+            v = float(edge_value)
+        except Exception:
+            v = 0.0
+
+        if abs(v) <= 1e-9:
+            return 0.0
+
+        magnitude = min(abs(v), 7.0)
+
+        # Escala progresiva:
+        # valor 1 => ancho base
+        # valor 7 => ancho máximo
+        # valores intermedios crecen de manera gradual
+        if magnitude <= 1.0:
+            multiplier = 0.80 + 0.20 * magnitude
+        else:
+            multiplier = 1.00 + ((magnitude - 1.0) / 6.0) * 0.80
+
+        multiplier = max(0.80, min(multiplier, 1.80))
+
+        width = float(base_width) * multiplier
+
+        xs = [p.x() for p in pts]
+        ys = [p.y() for p in pts]
+
+        min_dim = min(max(xs) - min(xs), max(ys) - min(ys))
+
+        # Límite final para evitar que un borde grande tape toda la figura.
+        upper = min(26.0, max(2.0, min_dim * 0.30))
+
+        return max(2.0, min(width, upper))
 
 
     def _polygon_area(self, pts):
@@ -1576,13 +1813,15 @@ class EditablePathItem(QGraphicsObject):
         return _dist2(p, q)
 
 
-    def _compute_inner_offset_points(self, pts, offset_width):
+    def _compute_inner_offset_points(self, pts, edge_widths):
         """
         Calcula nodos internos del polígono visual.
 
+        Ahora el offset puede tener distinto ancho por lado.
+
         Para cada lado:
         - calcula normal interna;
-        - desplaza la recta del lado hacia adentro.
+        - desplaza la recta del lado hacia adentro según su ancho propio.
 
         Para cada nodo:
         - intersecta las dos rectas offset vecinas;
@@ -1593,7 +1832,15 @@ class EditablePathItem(QGraphicsObject):
         if n < 3:
             return []
 
-        normals = self._compute_inward_normals(pts, offset_width)
+        if not edge_widths or len(edge_widths) != n:
+            return []
+
+        max_width = max([float(w) for w in edge_widths] + [0.0])
+
+        if max_width <= 0.5:
+            return []
+
+        normals = self._compute_inward_normals(pts, max_width)
 
         if len(normals) != n:
             return []
@@ -1605,20 +1852,26 @@ class EditablePathItem(QGraphicsObject):
             b = pts[(i + 1) % n]
             nx, ny = normals[i]
 
+            w = float(edge_widths[i])
+
             a2 = QPointF(
-                a.x() + nx * offset_width,
-                a.y() + ny * offset_width
+                a.x() + nx * w,
+                a.y() + ny * w
             )
 
             b2 = QPointF(
-                b.x() + nx * offset_width,
-                b.y() + ny * offset_width
+                b.x() + nx * w,
+                b.y() + ny * w
             )
 
             offset_lines.append((a2, b2))
 
         inner = []
-        poly_path = self.path()
+
+        # Se usa el path construido desde los puntos recibidos.
+        # No usamos self.path(), porque self.path() puede estar suavizado
+        # por Chaikin y volver inestable el cálculo del offset.
+        poly_path = self._path_from_points(pts, closed=True)
 
         for i in range(n):
             prev_i = (i - 1) % n
@@ -1629,23 +1882,36 @@ class EditablePathItem(QGraphicsObject):
 
             candidate = self._line_intersection(l1a, l1b, l2a, l2b)
 
+            local_width = max(
+                float(edge_widths[prev_i]),
+                float(edge_widths[curr_i]),
+                1.0
+            )
+
+            fallback_width = (
+                float(edge_widths[prev_i]) + float(edge_widths[curr_i])
+            ) / 2.0
+
+            if fallback_width <= 0.5:
+                fallback_width = local_width
+
             if candidate is None:
                 candidate = self._fallback_inner_point(
                     pts[i],
                     normals[prev_i],
                     normals[curr_i],
-                    offset_width
+                    fallback_width
                 )
 
             # Evitar picos exagerados en esquinas muy agudas.
-            max_reasonable = max(offset_width * 5.0, 8.0)
+            max_reasonable = max(local_width * 5.0, 8.0)
 
             if _dist2(candidate, pts[i]) > max_reasonable * max_reasonable:
                 candidate = self._fallback_inner_point(
                     pts[i],
                     normals[prev_i],
                     normals[curr_i],
-                    offset_width
+                    fallback_width
                 )
 
             # En polígonos cóncavos puede aparecer un punto afuera.
@@ -1653,16 +1919,26 @@ class EditablePathItem(QGraphicsObject):
             try:
                 if not poly_path.contains(candidate):
                     conservative_candidates = [
-                        self._fallback_inner_point(pts[i], normals[prev_i], normals[curr_i], offset_width * 0.75),
-                        QPointF(
-                            pts[i].x() + normals[curr_i][0] * offset_width,
-                            pts[i].y() + normals[curr_i][1] * offset_width
+                        self._fallback_inner_point(
+                            pts[i],
+                            normals[prev_i],
+                            normals[curr_i],
+                            fallback_width * 0.75
                         ),
                         QPointF(
-                            pts[i].x() + normals[prev_i][0] * offset_width,
-                            pts[i].y() + normals[prev_i][1] * offset_width
+                            pts[i].x() + normals[curr_i][0] * float(edge_widths[curr_i]),
+                            pts[i].y() + normals[curr_i][1] * float(edge_widths[curr_i])
                         ),
-                        self._fallback_inner_point(pts[i], normals[prev_i], normals[curr_i], offset_width * 0.50),
+                        QPointF(
+                            pts[i].x() + normals[prev_i][0] * float(edge_widths[prev_i]),
+                            pts[i].y() + normals[prev_i][1] * float(edge_widths[prev_i])
+                        ),
+                        self._fallback_inner_point(
+                            pts[i],
+                            normals[prev_i],
+                            normals[curr_i],
+                            fallback_width * 0.50
+                        ),
                     ]
 
                     found = False
@@ -1684,7 +1960,7 @@ class EditablePathItem(QGraphicsObject):
         return inner
 
 
-    def _compute_inward_normals(self, pts, offset_width):
+    def _compute_inward_normals(self, pts, max_offset_width):
         """
         Calcula la normal interna de cada lado.
 
@@ -1692,13 +1968,13 @@ class EditablePathItem(QGraphicsObject):
         del path cerrado.
         """
         normals = []
-        poly_path = self.path()
+        poly_path = self._path_from_points(pts, closed=True)
         n = len(pts)
 
         cx = sum(p.x() for p in pts) / float(n)
         cy = sum(p.y() for p in pts) / float(n)
 
-        probe = max(1.5, min(5.0, offset_width * 0.50))
+        probe = max(1.5, min(5.0, float(max_offset_width) * 0.50))
 
         for i in range(n):
             a = pts[i]
@@ -1815,13 +2091,13 @@ class EditablePathItem(QGraphicsObject):
         Crea la banda visual entre el lado original y el lado interno.
         """
         path = QPainterPath()
+        path.setFillRule(Qt.WindingFill)
         path.moveTo(p1)
         path.lineTo(p2)
         path.lineTo(q2)
         path.lineTo(q1)
         path.closeSubpath()
         return path
-
 
     def _brush_for_internal_offset(self, edge_value):
         """
