@@ -6,7 +6,7 @@ from PyQt5.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, 
     QMenuBar, QAction, QComboBox, QLabel, QPushButton, QFrame, 
     QGridLayout, QSizePolicy, QStyleFactory, QInputDialog, 
-    QMessageBox, QScrollArea, QFileDialog, QDoubleSpinBox, QDialog, QLineEdit
+    QMessageBox, QScrollArea, QFileDialog, QDoubleSpinBox
 )
 from PyQt5.QtCore import pyqtSignal, Qt, QSettings
 from PyQt5.QtGui import QIcon
@@ -403,7 +403,6 @@ class RulesFrameWindow(QMainWindow):
         self.matriz_widgets = {} 
         self.factores_visibles = False
         self.factores_widgets = []
-        self.delete_mode = False
         
         self._init_ui()
         self._set_icon()
@@ -445,16 +444,10 @@ class RulesFrameWindow(QMainWindow):
         factores_layout.setSpacing(10)
 
         btn_layout = QHBoxLayout()
-        self.btn_agregar_factor = QPushButton("Agregar Factor")
-        self.btn_agregar_factor.setObjectName("Ghost")
-        self.btn_agregar_factor.clicked.connect(self._agregar_factor)
-        btn_layout.addWidget(self.btn_agregar_factor)
-
-        self.btn_eliminar_factor = QPushButton("Eliminar Factor")
-        self.btn_eliminar_factor.setObjectName("Ghost")
-        self.btn_eliminar_factor.clicked.connect(self._toggle_delete_mode)
-        btn_layout.addWidget(self.btn_eliminar_factor)
-        btn_layout.addStretch() 
+        lbl_catalogo = QLabel("CATÁLOGO DE COMPONENTES · 32 COMPONENTES FIJOS")
+        lbl_catalogo.setObjectName("SectionLabel")
+        btn_layout.addWidget(lbl_catalogo)
+        btn_layout.addStretch()
         self.btn_ver_mas = QPushButton("Ver más (6/32)")
         self.btn_ver_mas.setObjectName("Ghost")
         self.btn_ver_mas.clicked.connect(self._toggle_factores) 
@@ -584,13 +577,11 @@ class RulesFrameWindow(QMainWindow):
         icon_path = os.path.join(PROJECT_ROOT, "logo_interfases.ico")
         if os.path.exists(icon_path): self.setWindowIcon(QIcon(icon_path))
              
-    # ... (MÉTODOS DE FACTORES IGUAL QUE ANTES) ...
     def _poblar_grid_factores(self):
         for w in self.factores_widgets: w.deleteLater()
         self.factores_widgets = []
         for factor_texto in self.factores:
             card = FactorCardFrame(factor_texto) 
-            card.doubleClicked.connect(self._on_factor_double_clicked)
             self.factores_widgets.append(card)
 
     def _toggle_factores(self, inicial=False, refresh_only=False):
@@ -612,227 +603,11 @@ class RulesFrameWindow(QMainWindow):
             col = idx % COLUMNAS_GRID
             self.factores_grid_layout.addWidget(widget, row, col)
 
-    def _toggle_delete_mode(self):
-        self.delete_mode = not self.delete_mode
-        if self.delete_mode:
-            if not self.factores_visibles:
-                self.factores_visibles = True
-                self._toggle_factores(refresh_only=True) 
-            self.btn_eliminar_factor.setText("Cancelar Eliminación")
-            self.btn_eliminar_factor.setObjectName("Danger")
-            self._show_styled_info("Modo Eliminar", "Haz doble clic en un factor para eliminarlo.")
-        else:
-            self.btn_eliminar_factor.setText("Eliminar Factor")
-            self.btn_eliminar_factor.setObjectName("Ghost")
-        self._refresh_widget_style(self.btn_eliminar_factor)
+    # El catálogo de componentes es fijo para esta versión del sistema.
+    # La ventana de reglas lo consulta, pero no permite agregar, eliminar
+    # ni renumerar componentes. Esto preserva la consistencia entre
+    # factores, reglas, interfases, filtros y escenarios.
 
-    def _on_factor_double_clicked(self, factor_text_to_delete):
-        if not self.delete_mode: return 
-        reply = self._show_styled_question("Confirmar Eliminación", f"¿Eliminar '{factor_text_to_delete}'?")
-        if reply == QMessageBox.No: return
-        try:
-            idx_to_delete = self.factores.index(factor_text_to_delete)
-            self.factores.pop(idx_to_delete)
-            widget_to_delete = self.factores_widgets.pop(idx_to_delete)
-            widget_to_delete.setParent(None) 
-            widget_to_delete.deleteLater() 
-            for i in range(idx_to_delete, len(self.factores)):
-                name_part = self.factores[i].split(' - ', 1)[-1]
-                new_num = i + 1 
-                new_text = f"  {new_num} - {name_part}"
-                self.factores[i] = new_text
-                self.factores_widgets[i].set_text(new_text)
-
-            self._save_current_grid_to_memory()
-
-            self.combo_f1.blockSignals(True)
-            self.combo_f2.blockSignals(True)
-            
-            self.combo_f1.clear()
-            self.combo_f2.clear()
-            self.combo_f1.addItems(self.factores)
-            self.combo_f2.addItems(self.factores)
-            
-            self.combo_f1.setCurrentIndex(0)
-            self.combo_f2.setCurrentIndex(0)
-            self.current_f1_text = self.combo_f1.currentText()
-            self.current_f2_text = self.combo_f2.currentText()
-            
-            self.combo_f1.blockSignals(False)
-            self.combo_f2.blockSignals(False)
-            
-            self._populate_matrix(True)
-            self._load_current_grid_from_memory()
-
-            self._toggle_factores(refresh_only=True)
-            
-            
-            self._toggle_delete_mode()
-            self._show_styled_info("Éxito", "Factor eliminado.")
-        except Exception as e:
-            self._show_styled_info("Error", f"Ocurrió un error: {e}", icon=QMessageBox.Critical)
-            if self.delete_mode: self._toggle_delete_mode()
-
-    def _refresh_widget_style(self, widget):
-        widget.style().unpolish(widget)
-        widget.style().polish(widget)
-
-    def _agregar_factor(self):
-        dlg = AddFactorDialog(self)
-        if dlg.exec_():
-            nombre, categoria = dlg.get_data()
-            if not nombre: return
-
-            # 1. Validar Duplicados
-            nombres_existentes = [f.split(' - ')[-1] for f in self.factores]
-            if nombre in nombres_existentes:
-                self._show_styled_info("Error", "El nombre ya existe.", QMessageBox.Warning)
-                return
-
-            # 2. Calcular ID de inserción y reordenar
-            # Definimos el orden de grupos para saber dónde meterlo
-            cat_order = ["Fisicos", "Sociales", "Simbolicos", "Compuestos"]
-            target_cat_idx = cat_order.index(categoria)
-            
-            # Buscar el último ID de esta categoría o de las anteriores
-            insert_id = 1
-            max_id_found = 0
-            
-            # Convertimos la lista actual a objetos manejables
-            current_list = []
-            for f_str in self.factores:
-                parts = f_str.split(' - ')
-                fid = int(parts[0])
-                fname = parts[1]
-                fcat = self.factor_categories.get(fid, "Compuestos") # Fallback
-                current_list.append({"id": fid, "nombre": fname, "cat": fcat})
-
-            # Filtramos los que pertenecen a categorías anteriores o la actual
-            valid_cats = cat_order[:target_cat_idx+1]
-            
-            # Buscamos el ID más alto dentro del grupo objetivo para insertar después
-            ids_in_target = [x["id"] for x in current_list if x["cat"] == categoria]
-            if ids_in_target:
-                insert_id = max(ids_in_target) + 1
-            else:
-                # Si el grupo está vacío, buscar el último de los grupos anteriores
-                prev_cats = cat_order[:target_cat_idx]
-                ids_prev = [x["id"] for x in current_list if x["cat"] in prev_cats]
-                insert_id = (max(ids_prev) + 1) if ids_prev else 1
-
-            # 3. EMPUJAR (Shift) los IDs existentes
-            # Todo ID >= insert_id debe aumentar en 1
-            # Además, debemos actualizar el mapa de categorías
-            
-            new_factor_list = []
-            new_categories_map = {}
-            
-            # Mapa de traducción ID viejo -> ID nuevo (para actualizar reglas)
-            id_translation = {}
-
-            for item in current_list:
-                old_id = item["id"]
-                new_id = old_id
-                
-                if old_id >= insert_id:
-                    new_id = old_id + 1
-                
-                id_translation[old_id] = new_id
-                
-                # Reconstruimos la lista
-                new_str = f"{new_id} - {item['nombre']}"
-                new_factor_list.append(new_str)
-                new_categories_map[new_id] = item["cat"]
-
-            # 4. Insertar el NUEVO
-            new_factor_str = f"{insert_id} - {nombre}"
-            # Insertar en la posición correcta (ordenando por ID)
-            # Como new_factor_list ya tiene los viejos desplazados, solo lo agregamos y ordenamos
-            new_factor_list.append(new_factor_str)
-            new_categories_map[insert_id] = categoria
-            
-            # Ordenar la lista de strings basada en el ID
-            new_factor_list.sort(key=lambda s: int(s.split(' - ')[0]))
-
-            # 5. ACTUALIZAR ESTADO INTERNO
-            self.factores = new_factor_list
-            self.factor_categories = new_categories_map
-
-            # 6. IMPORTANTE: ACTUALIZAR REGLAS EXISTENTES (Claves del diccionario)
-            # Las reglas están guardadas como "1 - TRAZADO|2 - PARCELARIO"
-            # Si Trazado cambió de ID, esa clave ya no sirve.
-            self._update_rules_keys_after_renumbering(id_translation, insert_id, nombre)
-
-            # 7. Refrescar UI (SIN DISPARAR EVENTOS FANTASMA)
-            self._save_current_grid_to_memory() # Guardar estado actual seguro
-
-            self.combo_f1.blockSignals(True)
-            self.combo_f2.blockSignals(True)
-            
-            self.combo_f1.clear()
-            self.combo_f1.addItems(self.factores)
-            self.combo_f2.clear()
-            self.combo_f2.addItems(self.factores)
-            
-            # Forzamos a que seleccione el primero para que no quede vacío
-            self.combo_f1.setCurrentIndex(0)
-            self.combo_f2.setCurrentIndex(0)
-            
-            # Sincronizamos las variables de texto interno
-            self.current_f1_text = self.combo_f1.currentText()
-            self.current_f2_text = self.combo_f2.currentText()
-
-            self.combo_f1.blockSignals(False)
-            self.combo_f2.blockSignals(False)
-            
-            self._populate_matrix(True)
-            self._load_current_grid_from_memory()
-            
-            # Recrear tarjetas
-            for w in self.factores_widgets: w.deleteLater()
-            self.factores_widgets = []
-            for f_str in self.factores:
-                card = FactorCardFrame(f_str)
-                card.doubleClicked.connect(self._on_factor_double_clicked)
-                self.factores_widgets.append(card)
-            
-            self._toggle_factores(refresh_only=True)
-            self._show_styled_info("Éxito", f"Factor '{nombre}' insertado como ID {insert_id}.\nLos siguientes se han renumerado.")
-       
-       
-    def _update_rules_keys_after_renumbering(self, translation_map, new_id, new_name):
-        """
-        Recorre self.all_combinations_data y actualiza las claves (Strings)
-        basándose en el mapa de traducción de IDs.
-        """
-        new_data = {}
-        
-        # Helper para traducir un string "18 - POBLACION" a "19 - POBLACION"
-        def translate_key_part(part):
-            try:
-                pid = int(part.split(' - ')[0])
-                pname = part.split(' - ')[1]
-                
-                # Si es el ID viejo, buscar su nuevo ID
-                new_pid = translation_map.get(pid, pid)
-                return f"{new_pid} - {pname}"
-            except:
-                return part
-
-        for old_key, df in self.all_combinations_data.items():
-            # old_key es "ID - NOM|ID - NOM"
-            parts = old_key.split('|')
-            if len(parts) != 2: continue
-            
-            new_part1 = translate_key_part(parts[0])
-            new_part2 = translate_key_part(parts[1])
-            
-            new_key = f"{new_part1}|{new_part2}"
-            new_data[new_key] = df
-            
-        self.all_combinations_data = new_data
-        
-            
     # --- COMBOS ---
     def _on_combo_changed(self):
         self._save_current_grid_to_memory()
@@ -1019,64 +794,88 @@ class RulesFrameWindow(QMainWindow):
         }
                 
     def _cargar_datos_archivo(self, data):
+        """
+        Carga una biblioteca de reglas respetando el catálogo fijo de 32
+        componentes definido por el sistema.
+
+        Los archivos antiguos que no incluyan la lista de componentes siguen
+        siendo válidos. Si un archivo declara un catálogo distinto o contiene
+        reglas para componentes ajenos al catálogo base, se rechaza para evitar
+        inconsistencias silenciosas.
+        """
         self.combo_f1.blockSignals(True)
         self.combo_f2.blockSignals(True)
         try:
-            loaded_factors = data.get("factores", [])
-            # Cargar mapa de categorías. Si no existe (archivos viejos), usar default.
-            loaded_cats = data.get("metadata_categorias", {})
-            
-            # Convertir claves de string a int (JSON guarda claves como string)
-            self.factor_categories = {int(k): v for k, v in loaded_cats.items()}
-            
-            if not self.factor_categories and loaded_factors:
-                # Si faltan datos se intenta cargar el mapa por defecto
-                try:
-                    from data.data_manager import get_default_factors_dict
-                    defaults = get_default_factors_dict()
-                    self.factor_categories.update(defaults)
-                except: pass
+            default_factors = get_default_factors_strings()
+            default_categories = get_default_factors_dict()
 
-            if loaded_factors:
-                self.factores = loaded_factors
-                self.factores_widgets = [] 
-                self._poblar_grid_factores()
-                self._toggle_factores(inicial=True)
-                self.combo_f1.clear()
-                self.combo_f1.addItems(self.factores)
-                self.combo_f2.clear()
-                self.combo_f2.addItems(self.factores)
-            
-            
+            loaded_factors = data.get("factores")
+            if loaded_factors is not None and loaded_factors != default_factors:
+                raise ValueError(
+                    "El archivo utiliza un catálogo de componentes distinto al "
+                    "catálogo fijo de 32 componentes de esta versión."
+                )
+
+            loaded_cats = data.get("metadata_categorias")
+            if loaded_cats:
+                normalized_cats = {int(k): v for k, v in loaded_cats.items()}
+                if normalized_cats != default_categories:
+                    raise ValueError(
+                        "La clasificación por categorías del archivo no coincide "
+                        "con el catálogo base del sistema."
+                    )
+
+            # El catálogo siempre se reconstruye desde la fuente oficial.
+            self.factores = list(default_factors)
+            self.factor_categories = dict(default_categories)
+            self._poblar_grid_factores()
+            self._toggle_factores(inicial=True)
+
+            self.combo_f1.clear()
+            self.combo_f1.addItems(self.factores)
+            self.combo_f2.clear()
+            self.combo_f2.addItems(self.factores)
+
             raw_rules = data.get("reglas", {})
-            self.all_combinations_data.clear() # Limpiar la memoria anterior
-            
+
+            # Verificar que todas las claves de combinación pertenezcan al
+            # catálogo fijo antes de incorporarlas a memoria.
+            valid_factors = set(self.factores)
+            for key in raw_rules.keys():
+                parts = key.split('|')
+                if len(parts) != 2 or parts[0] not in valid_factors or parts[1] not in valid_factors:
+                    raise ValueError(
+                        f"La combinación '{key}' referencia un componente no válido "
+                        "para el catálogo fijo actual."
+                    )
+
+            self.all_combinations_data.clear()
+
             import pandas as pd
             for key, grid_data in raw_rules.items():
-                #Convertir strings a enteros para que pandas los entienda
                 cleaned_grid = {}
                 for row_k, cols_v in grid_data.items():
                     cleaned_cols = {int(col_k): val for col_k, val in cols_v.items()}
                     cleaned_grid[int(row_k)] = cleaned_cols
-                    
-                # Convertimos el diccionario limpio en un DataFrame
+
                 df = pd.DataFrame.from_dict(cleaned_grid, orient='index')
-                
-                # Nos aseguramos de que el DataFrame siempre sea 5x5 perfecto
                 df = df.reindex(index=[1,2,3,4,5], columns=[1,2,3,4,5])
-                
-                # Lo guardamos en la memoria principal
                 self.all_combinations_data[key] = df
-                
-            # Finalmente, forzamos a que la matriz visual se actualice 
-            # mostrando la combinación que quedó en los menús desplegables
+
+            # Volver a la primera combinación disponible y refrescar la matriz.
+            if self.combo_f1.count() > 0:
+                self.combo_f1.setCurrentIndex(0)
+                self.combo_f2.setCurrentIndex(0)
+                self.current_f1_text = self.combo_f1.currentText()
+                self.current_f2_text = self.combo_f2.currentText()
+                self._populate_matrix(True)
+
             self._load_current_grid_from_memory()
-            # ------------------------------------------------------
 
         finally:
             self.combo_f1.blockSignals(False)
             self.combo_f2.blockSignals(False)
-                
+
     def _cargar_json_nativo(self, path):
         try:
             with open(path, 'r', encoding='utf-8') as f: return json.load(f)
@@ -1146,6 +945,10 @@ class RulesFrameWindow(QMainWindow):
             if self._guardar_json_nativo(path, data_to_save):
                 self._show_styled_info("Guardado", f"Archivo guardado exitosamente como:\n{nombre}")
                 self.setWindowTitle(f"Editor de Reglas - {nombre}")
+                # El estado recién escrito pasa a ser el último estado persistido.
+                # Esto evita que un Guardar como exitoso siga apareciendo como
+                # "cambio sin guardar" al cerrar la ventana.
+                self.last_saved_state = self._get_current_state_string()
             else: 
                 self._show_styled_info("Error", "No se pudo escribir en el archivo.", QMessageBox.Critical)
         except Exception as e: 
@@ -1255,6 +1058,7 @@ class RulesFrameWindow(QMainWindow):
         # ---------------------------------------------------------
         current_state = self._get_current_state_string()
         should_close = False
+        discard_changes = False
         
         if current_state != self.last_saved_state:
             # Preparar diálogo de confirmación
@@ -1281,7 +1085,12 @@ class RulesFrameWindow(QMainWindow):
                     should_close = True
             
             elif reply.clickedButton() == btn_discard:
+                # "No guardar" debe descartar los cambios también de la
+                # memoria temporal de sesión. El archivo en disco ya quedaba
+                # intacto; esta bandera evita que el estado modificado se copie
+                # luego a _session_cache y reaparezca al abrir el editor.
                 should_close = True
+                discard_changes = True
                 
             else: # Cancelar
                 should_close = False
@@ -1293,16 +1102,35 @@ class RulesFrameWindow(QMainWindow):
         # 3. FINALIZAR CIERRE Y GUARDAR ESTADO VISUAL
         # ---------------------------------------------------------
         if should_close: 
-            
-            self._save_current_grid_to_memory() # Asegurar actualización
-            
+            # Guardamos la posición visual independientemente de si el usuario
+            # decidió guardar o descartar los cambios.
+            f1_idx = self.combo_f1.currentIndex()
+            f2_idx = self.combo_f2.currentIndex()
+
+            if discard_changes:
+                # Recuperar exactamente el último estado persistido/aceptado.
+                # last_saved_state es el snapshot JSON que se actualiza al
+                # abrir o guardar correctamente una biblioteca.
+                try:
+                    cached_data = json.loads(self.last_saved_state)
+                except Exception:
+                    cached_data = None
+
+                # Si por cualquier motivo el snapshot no pudiera reconstruirse,
+                # intentamos leer el archivo actual como respaldo.
+                if cached_data is None and self.current_file_path:
+                    cached_data = self._cargar_json_nativo(self.current_file_path)
+            else:
+                # Guardar/estado sin cambios: conservar el estado actual en RAM.
+                self._save_current_grid_to_memory()
+                cached_data = self._recopilar_datos_archivo()
+
             RulesFrameWindow._session_cache = {
-                "data": self._recopilar_datos_archivo(), # Todos los datos
-                "path": self.current_file_path,          # La ruta actual
-                "f1_idx": self.combo_f1.currentIndex(),  # Combo 1
-                "f2_idx": self.combo_f2.currentIndex()   # Combo 2
+                "data": cached_data,
+                "path": self.current_file_path,
+                "f1_idx": f1_idx,
+                "f2_idx": f2_idx
             }
-            # ------------------------------
 
             self.closed.emit()
             event.accept()
@@ -1407,30 +1235,7 @@ class RulesFrameWindow(QMainWindow):
         ok = dlg.exec_(); return dlg.textValue(), ok
 
 
-class AddFactorDialog(QDialog):
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setWindowTitle("Nuevo Factor")
-        self.setFixedSize(300, 180)
-        
-        layout = QVBoxLayout(self)
-        
-        layout.addWidget(QLabel("Nombre del Factor:"))
-        self.txt_name = QLineEdit()
-        layout.addWidget(self.txt_name)
-        
-        layout.addWidget(QLabel("Categoría / Grupo:"))
-        self.cmb_cat = QComboBox()
-        self.cmb_cat.addItems(["Fisicos", "Sociales", "Simbolicos", "Compuestos"])
-        layout.addWidget(self.cmb_cat)
-        
-        btn = QPushButton("Crear Factor")
-        btn.clicked.connect(self.accept)
-        layout.addWidget(btn)
-        
-    def get_data(self):
-        return self.txt_name.text().strip(), self.cmb_cat.currentText()
-    
+
 if __name__ == "__main__":
     app = QApplication(sys.argv)
     window = RulesFrameWindow() 

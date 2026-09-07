@@ -96,7 +96,7 @@ class FactorDialog(QDialog):
             self.allowed_factors_strings = get_default_factors_strings()
             self.categories_map = get_default_factors_dict()
         # --- Ventana ---
-        self.setWindowTitle("Editar datos del factor" if self.edit_mode else "Ingreso de datos de interface")
+        self.setWindowTitle("Editar datos del factor" if self.edit_mode else "Ingreso de datos del factor")
         self.setWindowFlag(Qt.WindowCloseButtonHint, True)  # mostramos la X, pero la bloqueamos en closeEvent
         self.resize(500, 700) 
         self.setMinimumWidth(450)
@@ -110,7 +110,7 @@ class FactorDialog(QDialog):
         title = QLabel(
             "Editar datos del factor"
             if self.edit_mode
-            else "Ingreso de datos de interface"
+            else "Ingreso de datos del factor"
         )
         title.setObjectName("Title")
 
@@ -193,6 +193,12 @@ class FactorDialog(QDialog):
         self.calidad             = mk_spin("Calidad (0–7)")
         self.coef_crecimiento    = mk_spin("Coeficiente de crecimiento (0–7)")
         self.coef_mantenimiento  = mk_spin("Coeficiente de mantenimiento (0–7)")
+
+        # 1.0 representa el valor neutro de referencia para los coeficientes.
+        # Mantener este valor por defecto evita que un factor nuevo arranque
+        # artificialmente con tendencia decreciente.
+        self.coef_crecimiento.setValue(1.0)
+        self.coef_mantenimiento.setValue(1.0)
 
         self.tipo_rol = QComboBox()
         self.tipo_rol.addItems(["Gestor", "Transmisor", "Productor"])
@@ -343,7 +349,18 @@ class FactorDialog(QDialog):
         root.setSpacing(14)
 
         root.addLayout(header)
-        root.addWidget(card)
+
+        # El formulario puede superar la altura disponible en pantallas chicas.
+        # Se aloja la tarjeta en un área desplazable para garantizar acceso a
+        # todos los campos sin modificar el tamaño lógico del diálogo.
+        scroll = QScrollArea(self)
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        scroll.setWidget(card)
+        self.form_scroll = scroll
+
+        root.addWidget(scroll)
         root.addLayout(buttons)
 
         # Atajo: Ctrl+S
@@ -825,15 +842,33 @@ class FactorDialog(QDialog):
         try:
             props = self._collect_data()
 
-            # Compatibilidad con tu Validacion: validar_campos(nombre, diversidad, masa, orden, entropia, calidad, coef_crec, coef_mant)
-            if Validacion is None:
-                proceed = QMessageBox.question(
-                    self, "Validación no disponible",
-                    "No se pudo importar Validacion. ¿Deseás guardar de todas formas?",
-                    QMessageBox.Yes | QMessageBox.No, QMessageBox.No
+            # El componente es obligatorio y debe provenir del catálogo
+            # seleccionable. Esto evita guardar un factor sin componente válido
+            # si el catálogo no pudo cargarse o quedó vacío.
+            componente = str(props.get("componente", "")).strip()
+            if not componente or componente.startswith("(") or componente.startswith("---"):
+                self._show_styled_message_box(
+                    "Error de Validación",
+                    "Debe seleccionar un componente válido para el factor.",
+                    QMessageBox.Warning
                 )
-                if proceed != QMessageBox.Yes:
-                    return
+                return
+
+            # Compatibilidad con Validacion:
+            # validar_campos(nombre, diversidad, masa, orden, entropia,
+            #                calidad, coef_crec, coef_mant)
+            #
+            # Si el validador no está disponible, se bloquea el guardado:
+            # el diseño exige que los datos sean validados antes de crear
+            # o modificar el FactorModel.
+            if Validacion is None:
+                self._show_styled_message_box(
+                    "Validación no disponible",
+                    "No se pudo cargar el módulo de validación. "
+                    "No es posible guardar el factor hasta resolver este problema.",
+                    QMessageBox.Critical
+                )
+                return
             else:
                 v = Validacion()
                 # 1. Llamamos a la validación
