@@ -3,9 +3,13 @@ from PyQt5.QtWidgets import (
     QGraphicsPixmapItem,
     QGraphicsScene,
     QGraphicsView,
+    QUndoCommand,
 )
 from PyQt5.QtGui import QBrush, QColor, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from PyQt5.QtCore import QPointF, Qt, QTimer, pyqtSignal
+
+import copy
+import json
 
 from shapely.geometry import GeometryCollection, MultiPolygon, Polygon
 
@@ -22,6 +26,31 @@ from core.factor_model import FactorModel
 from core.factor_registry import FactorRegistry
 from core.intersection_registry import IntersectionRegistry
 from core.intersection_service import IntersectionService
+
+
+class _SceneStateCommand(QUndoCommand):
+    """Comando genérico basado en snapshots del estado lógico del editor.
+
+    La primera llamada a redo() ocurre automáticamente al hacer push sobre
+    QUndoStack. Como el cambio ya fue aplicado por la interfaz, esa primera
+    ejecución se omite. Las siguientes redo() restauran el estado posterior.
+    """
+
+    def __init__(self, view, before_state, after_state, text):
+        super().__init__(text)
+        self._view = view
+        self._before = copy.deepcopy(before_state)
+        self._after = copy.deepcopy(after_state)
+        self._first_redo = True
+
+    def undo(self):
+        self._view._restore_undo_state(self._before)
+
+    def redo(self):
+        if self._first_redo:
+            self._first_redo = False
+            return
+        self._view._restore_undo_state(self._after)
 
 
 class DrawingView(QGraphicsView):
@@ -106,11 +135,103 @@ class DrawingView(QGraphicsView):
 
         self._last_mouse_viewport_pos = None
 
+        # Infraestructura Undo/Redo. La pila pertenece a Drawing_Frame y se
+        # inyecta mediante set_undo_stack().
+        self._undo_stack = None
+        self._undo_transaction = None
+        self._restoring_undo_state = False
+
         # No cargar la imagen acá.
         # La vista todavía no tiene su tamaño real y fitInView puede calcular mal la escala.
         # La carga inicial se dispara desde Drawing_Frame con QTimer.
         # if self.enable_drawing:
         #     self.load_background_image()
+
+    # =================================================================
+    # Undo / Redo
+    # =================================================================
+
+    def set_undo_stack(self, stack):
+        self._undo_stack = stack
+
+    def _capture_undo_state(self):
+        """Captura únicamente estado de proyecto, no zoom/pan/selección."""
+        state = copy.deepcopy(self.get_scene_data())
+        bg = getattr(self, "file_path", None)
+        if bg:
+            state["background_image"] = bg
+        return state
+
+    @staticmethod
+    def _undo_state_signature(state):
+        try:
+            return json.dumps(state, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        except Exception:
+            return repr(state)
+
+    def begin_undo_transaction(self, text):
+        if self._restoring_undo_state or self._undo_stack is None:
+            return None
+        if self._undo_transaction is None:
+            self._undo_transaction = (str(text), self._capture_undo_state())
+        return self._undo_transaction
+
+    def cancel_undo_transaction(self):
+        self._undo_transaction = None
+
+    def commit_undo_transaction(self, text=None):
+        if self._restoring_undo_state or self._undo_stack is None:
+            self._undo_transaction = None
+            return False
+        if self._undo_transaction is None:
+            return False
+
+        old_text, before = self._undo_transaction
+        self._undo_transaction = None
+        after = self._capture_undo_state()
+
+        if self._undo_state_signature(before) == self._undo_state_signature(after):
+            return False
+
+        self._undo_stack.push(
+            _SceneStateCommand(self, before, after, text or old_text)
+        )
+        return True
+
+    def push_undo_from_before(self, before_state, text):
+        if self._restoring_undo_state or self._undo_stack is None or before_state is None:
+            return False
+        after = self._capture_undo_state()
+        if self._undo_state_signature(before_state) == self._undo_state_signature(after):
+            return False
+        self._undo_stack.push(_SceneStateCommand(self, before_state, after, text))
+        return True
+
+    def _restore_undo_state(self, state):
+        if not isinstance(state, dict):
+            return
+
+        # El zoom, pan y herramienta son estado de interfaz, no del proyecto.
+        old_transform = self.transform()
+        h_value = self.horizontalScrollBar().value()
+        v_value = self.verticalScrollBar().value()
+
+        self._restoring_undo_state = True
+        self._undo_transaction = None
+        try:
+            self.load_scene_from_data(copy.deepcopy(state), project_base_dir=None)
+
+            # load_background_image_from_path programa fitInView diferido.
+            # Para Undo/Redo no queremos alterar la vista del usuario.
+            self._pending_background_fit = False
+            self.setTransform(old_transform)
+            self.horizontalScrollBar().setValue(h_value)
+            self.verticalScrollBar().setValue(v_value)
+
+            self.clear_selection_state(emit_empty=True)
+            self.refresh_intersections(immediate=True, reason="undo_redo")
+        finally:
+            self._restoring_undo_state = False
 
     # =================================================================
     # Intersecciones
@@ -707,6 +828,7 @@ class DrawingView(QGraphicsView):
 
             finally:
                 self.editable_item = None
+                self.cancel_undo_transaction()
 
         # ------------------------------------------------------------
         # 2. Si entramos a una herramienta de dibujo, limpiar selección previa.
@@ -932,6 +1054,7 @@ class DrawingView(QGraphicsView):
             and event.button() == Qt.LeftButton
         ):
             self._painted_segments_in_drag = set()
+            self.begin_undo_transaction("Editar valor de borde")
 
             if self._paint_segment_at_scene_pos(scene_pos):
                 event.accept()
@@ -1043,6 +1166,7 @@ class DrawingView(QGraphicsView):
                     editable = self._editable_from_clicked_item(it)
 
                     if editable is not None and editable in self.shapes:
+                        self.begin_undo_transaction("Editar geometría")
                         if self._selected_shape is not None and self._selected_shape is not editable:
                             self._selected_shape.setEditable(False)
 
@@ -1067,6 +1191,7 @@ class DrawingView(QGraphicsView):
                     break
 
             if editable is not None:
+                self.begin_undo_transaction("Mover o editar figura")
                 if self._selected_shape is not None and self._selected_shape is not editable:
                     self._selected_shape.setEditable(False)
 
@@ -1092,6 +1217,7 @@ class DrawingView(QGraphicsView):
         # =========================================================
         elif event.button() == Qt.LeftButton and self.draw_mode == "Polyline":
             if self.editable_item is None:
+                self.begin_undo_transaction("Crear factor")
                 # Polyline (cuando editable_item es None)
                 new_id = self._allocate_shape_id()
                 self.editable_item = EditablePathItem(self.pen, scene_pos, "Polyline", shape_id=new_id, edge_value_to_next=getattr(self, "edge_value", 0.0))
@@ -1105,6 +1231,7 @@ class DrawingView(QGraphicsView):
         # MODO FREEHAND
         # =========================================================
         elif event.button() == Qt.LeftButton and self.draw_mode == "Freehand" and self.editable_item is None:
+            self.begin_undo_transaction("Crear factor")
             # Freehand (cuando editable_item es None)
             new_id = self._allocate_shape_id()
 
@@ -1129,7 +1256,9 @@ class DrawingView(QGraphicsView):
 
     def mouseReleaseEvent(self, event):
 
-        if getattr(self, "segment_paint_mode", False):
+        was_segment_paint = bool(getattr(self, "segment_paint_mode", False))
+
+        if was_segment_paint:
             self._painted_segments_in_drag = set()
 
         # Limpiar estado de arrastre de handle siempre
@@ -1173,8 +1302,10 @@ class DrawingView(QGraphicsView):
                 # 4. Verificar si el usuario guardó
                 if dlg.exec_():
                     self.shapes.append(self.editable_item)
+                    self.commit_undo_transaction("Crear factor")
                 else:
                     self.scene.removeItem(self.editable_item)
+                    self.cancel_undo_transaction()
 
                 # 5. Limpieza
                 self.editable_item = None
@@ -1187,6 +1318,11 @@ class DrawingView(QGraphicsView):
         # --- Comportamiento estándar para otras herramientas ---
         super().mouseReleaseEvent(event)
 
+        if was_segment_paint:
+            self.commit_undo_transaction("Editar valor de borde")
+        elif self.draw_mode == "Select":
+            self.commit_undo_transaction()
+
         # --- Recalcular intersecciones (incluye mover handles) ---
         # Si moviste handles o moviste figuras, esto mantiene todo consistente
         self.show_intersections()
@@ -1197,18 +1333,23 @@ class DrawingView(QGraphicsView):
             if event.key() in (Qt.Key_Delete, Qt.Key_Backspace):
                 h = self._current_selected_handle()
                 if h is not None:
+                    before_state = self._capture_undo_state() if self._undo_stack is not None else None
                     try:
                         self._selected_shape.remove_handle(h)
                         self.show_intersections()  # ← CLAVE
+                        self.push_undo_from_before(before_state, "Eliminar vértice")
                     except Exception:
                         pass
                     return
 
+                before_state = self._capture_undo_state() if self._undo_stack is not None else None
                 self._remove_factor_item(self._selected_shape)
 
-                self._selected_shape = None
-                self.editable_item = None
+                # INC-EG-001: al eliminar, limpiar selección y notificar
+                # inmediatamente a los paneles conectados.
+                self.clear_selection_state(emit_empty=True)
                 self.show_intersections()  # ← CLAVE
+                self.push_undo_from_before(before_state, "Eliminar factor")
                 return
 
         if self.editable_item is not None:
@@ -1245,13 +1386,15 @@ class DrawingView(QGraphicsView):
                     self._selected_shape = None
 
                     self.show_intersections()
+                    self.commit_undo_transaction("Crear factor")
                 else:
-                    # (recomendado) si “cancelan”, borrá la figura para no dejar basura
+                    # Si cancelan, borrar la figura y no registrar comando.
                     try:
                         self.scene.removeItem(self.editable_item)
                     except Exception:
                         pass
                     self.editable_item = None
+                    self.cancel_undo_transaction()
                 return
 
             elif event.key() == Qt.Key_E:
@@ -1316,6 +1459,7 @@ class DrawingView(QGraphicsView):
             value = 0.0
 
         if hasattr(item, "apply_edge_value_to_all_segments"):
+            before_state = self._capture_undo_state() if self._undo_stack is not None else None
             item.apply_edge_value_to_all_segments(value, width=width)
 
             try:
@@ -1323,6 +1467,7 @@ class DrawingView(QGraphicsView):
             except Exception:
                 pass
 
+            self.push_undo_from_before(before_state, "Aplicar borde a figura")
             return True
 
         return False
@@ -1987,6 +2132,15 @@ class DrawingView(QGraphicsView):
 
             d = item.to_dict()
 
+            # La traslación de la figura vive en el QGraphicsObject padre.
+            # Debe persistirse para que guardar/cargar y Undo/Redo conserven
+            # correctamente los movimientos de la figura completa.
+            try:
+                ip = item.pos()
+                d["item_pos"] = [float(ip.x()), float(ip.y())]
+            except Exception:
+                d["item_pos"] = [0.0, 0.0]
+
             try:
                 fid = item.get_id() if hasattr(item, "get_id") else None
                 if fid is not None:
@@ -2257,6 +2411,13 @@ class DrawingView(QGraphicsView):
                     new_item.set_id(int(loaded_id))
                 except Exception:
                     pass
+
+            # Restaurar traslación del item (proyectos previos: [0, 0]).
+            try:
+                item_pos = item_dict.get("item_pos", [0.0, 0.0])
+                new_item.setPos(QPointF(float(item_pos[0]), float(item_pos[1])))
+            except Exception:
+                pass
 
             # --------------------------------------------------------
             # B.1 Restaurar configuración Freehand antes de reconstruir

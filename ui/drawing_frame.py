@@ -2,7 +2,7 @@ import json
 import os
 import shutil
 
-from PyQt5.QtCore import QSettings, Qt, pyqtSignal, QTimer
+from PyQt5.QtCore import QSettings, Qt, pyqtSignal
 from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import (
     QAction,
@@ -199,13 +199,27 @@ class Drawing_Frame(QMainWindow):
         self.resize(1200, 900)
         self._restore_window_state()
 
-        # Cargar la imagen inicial cuando la ventana ya fue construida.
-        # Esto evita que fitInView() calcule la escala con un viewport demasiado chico.
-        QTimer.singleShot(100, self.view.load_background_image)
+        # El plano base se carga únicamente por acción explícita del usuario.
+        # Esto evita abrir un selector de archivos automáticamente al entrar al editor
+        # y mantiene separadas las acciones "abrir editor" y "cargar plano base".
+        self.statusBar().showMessage(
+            "Editor listo. Use Opciones > Cargar plano base... para seleccionar una imagen de referencia.",
+            7000
+        )
 
 
     def create_options_menu(self):
         menubar = self.menuBar()
+
+        # Edición: Undo/Redo respaldados por QUndoStack.
+        edit_menu = menubar.addMenu("Editar")
+        self.act_undo = self.undo_stack.createUndoAction(self, "Deshacer")
+        self.act_redo = self.undo_stack.createRedoAction(self, "Rehacer")
+        self.act_undo.setShortcut("Ctrl+Z")
+        self.act_redo.setShortcut("Ctrl+Y")
+        edit_menu.addAction(self.act_undo)
+        edit_menu.addAction(self.act_redo)
+
         menu = menubar.addMenu("Opciones")
 
         act_show_props = menu.addAction("Mostrar Propiedades")
@@ -216,7 +230,7 @@ class Drawing_Frame(QMainWindow):
 
         menu.addSeparator()
 
-        act_open_bg = menu.addAction("Cargar imagen de fondo...")
+        act_open_bg = menu.addAction("Cargar plano base...")
         act_open_bg.triggered.connect(self.view.load_background_image)
 
         menu.addSeparator()
@@ -381,6 +395,10 @@ class Drawing_Frame(QMainWindow):
         tb_edit.setMovable(True)
         tb_edit.setObjectName("ToolbarEdicion")
         self.addToolBar(Qt.TopToolBarArea, tb_edit)
+
+        if hasattr(self, "act_undo") and hasattr(self, "act_redo"):
+            tb_edit.addAction(self.act_undo)
+            tb_edit.addAction(self.act_redo)
 
         # Shortcuts
         self.act_select.setShortcut("V")
@@ -803,11 +821,14 @@ class Drawing_Frame(QMainWindow):
         # Si hay figura, modificamos esa figura
         if item is not None:
 
+            self.view.begin_undo_transaction("Modificar forma libre")
+
              # Aviso PREVENTIVO:
             # RDP y distancia mínima reconstruyen handles base.
             # Si la figura ya tiene bordes personalizados, pedimos confirmación antes.
             if attr_name in ("min_step", "rdp_eps"):
                 if not self._confirm_freehand_simplification_change(item):
+                    self.view.cancel_undo_transaction()
                     self._restore_freehand_controls_from_item(item)
                     return
 
@@ -835,6 +856,7 @@ class Drawing_Frame(QMainWindow):
                 pass
 
             self._sync_preset_combo_from_values()
+            self.view.commit_undo_transaction("Modificar forma libre")
             return
 
         # Si NO hay figura seleccionada ni activa, recién ahí cambiamos defaults
@@ -1305,12 +1327,18 @@ class Drawing_Frame(QMainWindow):
             edit_mode=True
         )
 
+        self.view.begin_undo_transaction("Editar datos del factor")
+
         try:
             dlg.setWindowTitle(f"Editar factor {factor_id} - {nombre_actual}")
         except Exception:
             pass
 
-        dlg.exec_()
+        result = dlg.exec_()
+        if result:
+            self.view.commit_undo_transaction("Editar datos del factor")
+        else:
+            self.view.cancel_undo_transaction()
 
     def _make_info_button(self, title: str, message: str) -> QToolButton:
         """
@@ -1492,6 +1520,10 @@ class Drawing_Frame(QMainWindow):
             # Importante: NO cargar la imagen antes, porque load_scene_from_data()
             # limpia la escena al inicio.
             self.view.load_scene_from_data(project_data, project_base_dir=project_dir)
+            try:
+                self.undo_stack.clear()
+            except Exception:
+                pass
 
             self._show_styled_message_box("Proyecto", "Proyecto cargado correctamente.")
 
