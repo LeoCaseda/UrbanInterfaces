@@ -155,8 +155,22 @@ class DrawingView(QGraphicsView):
         self._undo_stack = stack
 
     def _capture_undo_state(self):
-        """Captura únicamente estado de proyecto, no zoom/pan/selección."""
+        """Captura únicamente estado lógico del proyecto para Undo/Redo.
+
+        La selección/edición visual cambia temporalmente el ``zValue`` de la
+        figura (por ejemplo, al llamar ``setEditable(True)``). Ese cambio es
+        estado de interfaz y no una modificación del proyecto, por lo que no
+        debe crear una entrada en el historial de Undo/Redo.
+        """
         state = copy.deepcopy(self.get_scene_data())
+
+        # ``z_value`` es transitorio: al seleccionar una figura pasa a un
+        # valor alto para dibujarla sobre el resto. Si se deja en el snapshot,
+        # un simple clic de selección parece una modificación del proyecto.
+        for item in state.get("items", []):
+            if isinstance(item, dict):
+                item.pop("z_value", None)
+
         bg = getattr(self, "file_path", None)
         if bg:
             state["background_image"] = bg
