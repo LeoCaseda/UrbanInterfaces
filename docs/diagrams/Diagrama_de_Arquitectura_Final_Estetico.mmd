@@ -1,0 +1,267 @@
+---
+config:
+  layout: elk
+  theme: base
+  flowchart:
+    curve: linear
+    nodeSpacing: 60
+    rankSpacing: 80
+---
+flowchart TB
+
+  %% ============================================================
+  %% PRESENTACIÓN
+  %% ============================================================
+  subgraph UI["CAPA DE PRESENTACIÓN Y NAVEGACIÓN"]
+    direction TB
+
+    START["Login_Frame Orquestador del flujo"]
+
+    subgraph UIMODS["Módulos principales"]
+      direction LR
+      DRAWF["Drawing_Frame Editor de proyecto"]
+      RULES["RulesFrameWindow Editor de reglas"]
+      MAINF["Main_Frame Simulación y resultados"]
+    end
+
+    subgraph UIDLG["Diálogos auxiliares"]
+      direction LR
+      FACTORDLG["FactorDialog Datos del factor"]
+      FILEDLG["CustomFileSelector Selección de archivos"]
+    end
+  end
+
+  %% ============================================================
+  %% SERVICIOS
+  %% ============================================================
+  subgraph SERVICES["SERVICIOS DE APLICACIÓN"]
+    direction TB
+
+    SESSION["ProjectSession Proyecto activo + escenario activo + resultados de la sesión"]
+
+    subgraph SVCS["Servicios especializados"]
+      direction LR
+      UNDO["Undo / Redo QUndoStack + comandos"]
+      PREPO["ProjectRepository Guardar / abrir proyecto"]
+      RREQ["RuleRequirementService Reglas requeridas y cobertura"]
+      ISERVICE["IntersectionService Cálculo de interfases"]
+    end
+  end
+
+  %% ============================================================
+  %% NÚCLEO
+  %% ============================================================
+  subgraph CORE["NÚCLEO GRÁFICO Y DOMINIO"]
+    direction LR
+
+    subgraph GRAPHICS["Edición gráfica"]
+      direction TB
+      DRAWV["DrawingView Canvas y coordinación gráfica"]
+      EDITITEM["EditablePathItem Geometría editable"]
+
+      subgraph PARTS["Elementos de edición"]
+        direction LR
+        HANDLE["HandleItem"]
+        SEGMENT["SegmentItem"]
+      end
+    end
+
+    subgraph DOMAIN["Modelo de dominio"]
+      direction TB
+      FREG["FactorRegistry"]
+      IREG["IntersectionRegistry"]
+
+      subgraph MODELS["Modelos"]
+        direction LR
+        FACTOR["FactorModel"]
+        INTERSECTION["IntersectionModel IntersectionKey"]
+      end
+    end
+  end
+
+  %% ============================================================
+  %% EJECUCIÓN / RESULTADOS
+  %% ============================================================
+  subgraph EXECUTION["CONFIGURACIÓN Y RESULTADOS DE SIMULACIÓN"]
+    direction LR
+    SCENARIO["SimulationScenario Condiciones iniciales + subconjunto fijo"]
+    RUNRESULT["SimulationRunResult Historial de una ejecución por tick (en memoria de sesión)"]
+  end
+
+  %% ============================================================
+  %% MOTOR Y RECURSOS
+  %% ============================================================
+  subgraph BOTTOM["MOTOR, PERSISTENCIA Y RECURSOS"]
+    direction LR
+
+    subgraph ENGINE["Motor de simulación"]
+      direction TB
+      SIM["SimulationEngine Reglas + evolución iterativa"]
+      MPL["Matplotlib Gráficos + comparación"]
+    end
+
+    subgraph DATA["Persistencia y recursos"]
+      direction TB
+      PROJJSON["JSON de proyecto Plano + figuras + factores + reglas (sin historial de simulación)"]
+
+      subgraph FILES["Recursos auxiliares"]
+        direction LR
+        RULELIB["Biblioteca JSON de reglas"]
+        BG["Imagen / plano base"]
+        DM["Catálogo de componentes"]
+      end
+
+      FACTDATA["factores_data.json"]
+    end
+
+    subgraph EXT["Geometría externa"]
+      direction TB
+      SHAPELY["Shapely Operaciones espaciales"]
+    end
+  end
+
+  %% ============================================================
+  %% NAVEGACIÓN - SOLO DENTRO DE PRESENTACIÓN
+  %% ============================================================
+  START -->|"crear / editar proyecto"| DRAWF
+  START -->|"cargar / editar reglas"| RULES
+  START -->|"abrir simulador si el proyecto es válido"| MAINF
+  START -.->|"consulta estado"| SESSION
+
+  %% ============================================================
+  %% EDITOR DE PROYECTO
+  %% ============================================================
+  DRAWF --> DRAWV
+  DRAWF --> FACTORDLG
+  DRAWF --> UNDO
+  DRAWF --> PREPO
+  DRAWF -.-> FILEDLG
+  DRAWF -.->|"actualiza proyecto"| SESSION
+
+  FACTORDLG --> FREG
+  FACTORDLG --> DM
+
+  UNDO -->|"aplica / revierte"| DRAWV
+  UNDO -->|"restaura geometría"| EDITITEM
+  UNDO -->|"restaura datos"| FREG
+  UNDO -.->|"actualiza validez"| SESSION
+
+  PREPO <--> PROJJSON
+  PREPO --> DRAWV
+
+  %% ============================================================
+  %% EDITOR DE REGLAS
+  %% ============================================================
+  RULES --> RREQ
+  RULES <--> RULELIB
+  RULES -.-> FILEDLG
+  RULES -.->|"actualiza cobertura"| SESSION
+
+  RREQ --> FREG
+  RREQ --> IREG
+
+  %% ============================================================
+  %% SIMULACIÓN Y CAMBIO DE PROYECTO
+  %% ============================================================
+  MAINF -->|"cambiar / cargar proyecto"| PREPO
+  MAINF -->|"consulta / actualiza"| SESSION
+  MAINF -->|"configura escenario"| SCENARIO
+  MAINF -->|"verifica cobertura del escenario activo"| RREQ
+  MAINF --> SIM
+  MAINF --> RUNRESULT
+  MAINF --> MPL
+  MAINF -.-> FILEDLG
+
+  SESSION -->|"escenario activo"| SCENARIO
+  SESSION -->|"resultados disponibles"| RUNRESULT
+
+  SCENARIO -->|"subconjunto fijo"| SIM
+  SCENARIO -->|"alcance de cobertura"| RREQ
+
+  SIM --> FREG
+  SIM --> IREG
+  SIM -->|"estado por tick"| RUNRESULT
+
+  RUNRESULT -->|"historial / métricas"| MPL
+  SESSION -.->|"habilita / bloquea ejecución"| MAINF
+
+  %% ============================================================
+  %% NÚCLEO GRÁFICO Y DOMINIO
+  %% ============================================================
+  DRAWV --> EDITITEM
+  EDITITEM --> HANDLE
+  EDITITEM --> SEGMENT
+
+  DRAWV --> FREG
+  DRAWV --> IREG
+  DRAWV --> ISERVICE
+  DRAWV --> BG
+
+  FREG --> FACTOR
+  IREG --> INTERSECTION
+
+  ISERVICE --> FREG
+  ISERVICE --> IREG
+  ISERVICE --> SHAPELY
+
+  %% ============================================================
+  %% CATÁLOGO
+  %% ============================================================
+  DM --> FACTDATA
+  DM --> RULES
+
+  %% ============================================================
+  %% ORDEN VISUAL INVISIBLE
+  %% ============================================================
+  DRAWF ~~~ RULES
+  RULES ~~~ MAINF
+  UNDO ~~~ PREPO
+  PREPO ~~~ RREQ
+  RREQ ~~~ ISERVICE
+  DRAWV ~~~ FREG
+  FREG ~~~ IREG
+  SCENARIO ~~~ RUNRESULT
+  SIM ~~~ PROJJSON
+  PROJJSON ~~~ SHAPELY
+
+  %% ============================================================
+  %% ESTILOS
+  %% ============================================================
+  classDef nav fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#0f172a,font-weight:bold;
+  classDef ui fill:#eff6ff,stroke:#60a5fa,stroke-width:1.5px,color:#0f172a;
+  classDef service fill:#ede9fe,stroke:#7c3aed,stroke-width:1.5px,color:#1e1b4b;
+  classDef undo fill:#fdf4ff,stroke:#c026d3,stroke-width:2px,color:#4a044e,font-weight:bold;
+  classDef graphic fill:#ecfeff,stroke:#0891b2,stroke-width:1.5px,color:#083344;
+  classDef domain fill:#ecfdf5,stroke:#059669,stroke-width:1.5px,color:#052e16;
+  classDef execution fill:#fef3c7,stroke:#d97706,stroke-width:1.8px,color:#451a03,font-weight:bold;
+  classDef engine fill:#fff7ed,stroke:#ea580c,stroke-width:2px,color:#431407,font-weight:bold;
+  classDef data fill:#f8fafc,stroke:#64748b,stroke-width:1.5px,color:#0f172a;
+  classDef external fill:#f1f5f9,stroke:#94a3b8,stroke-width:1px,color:#334155,stroke-dasharray:4 3;
+
+  class START nav;
+  class DRAWF,RULES,MAINF,FACTORDLG,FILEDLG ui;
+  class SESSION,PREPO,RREQ,ISERVICE service;
+  class UNDO undo;
+  class DRAWV,EDITITEM,HANDLE,SEGMENT graphic;
+  class FACTOR,FREG,INTERSECTION,IREG domain;
+  class SCENARIO,RUNRESULT execution;
+  class SIM engine;
+  class PROJJSON,RULELIB,DM,FACTDATA,BG data;
+  class SHAPELY,MPL external;
+
+  style UI fill:#f8fbff,stroke:#93c5fd,stroke-width:2px
+  style UIMODS fill:#f8fbff,stroke:#bfdbfe,stroke-width:1px
+  style UIDLG fill:#f8fbff,stroke:#bfdbfe,stroke-width:1px
+  style SERVICES fill:#faf8ff,stroke:#c4b5fd,stroke-width:2px
+  style SVCS fill:#faf8ff,stroke:#ddd6fe,stroke-width:1px
+  style CORE fill:#f8fffd,stroke:#99f6e4,stroke-width:2px
+  style GRAPHICS fill:#f5feff,stroke:#a5f3fc,stroke-width:1px
+  style PARTS fill:#f5feff,stroke:#a5f3fc,stroke-width:1px
+  style DOMAIN fill:#f6fef9,stroke:#a7f3d0,stroke-width:1px
+  style MODELS fill:#f6fef9,stroke:#a7f3d0,stroke-width:1px
+  style EXECUTION fill:#fffbeb,stroke:#fbbf24,stroke-width:2px
+  style BOTTOM fill:#ffffff,stroke:#e5e7eb,stroke-width:0px
+  style ENGINE fill:#fffaf5,stroke:#fdba74,stroke-width:2px
+  style DATA fill:#fbfcfe,stroke:#cbd5e1,stroke-width:2px
+  style FILES fill:#fbfcfe,stroke:#cbd5e1,stroke-width:1px
+  style EXT fill:#fafafa,stroke:#d1d5db,stroke-width:1px

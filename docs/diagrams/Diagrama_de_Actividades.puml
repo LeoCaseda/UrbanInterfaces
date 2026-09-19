@@ -1,0 +1,228 @@
+@startuml
+' =====================================================================
+' Diagrama de Actividades - Flujo general del sistema
+' Version balanceada con multiples swimlanes y etiquetas compactas
+' =====================================================================
+
+title Diagrama de Actividades - Flujo General del Sistema
+
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam roundcorner 12
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam ArrowColor #5F6368
+skinparam activityArrowFontSize 9
+skinparam activityArrowFontColor #5F6368
+skinparam wrapWidth 105
+skinparam swimlaneWidth same
+skinparam swimlane {
+  BorderColor #A7ADB4
+  BorderThickness 1
+  TitleFontSize 11
+  TitleFontStyle bold
+  TitleFontColor #30343A
+}
+skinparam activity {
+  BackgroundColor #FFF8E8
+  BorderColor #B89B62
+  FontColor #222222
+  DiamondBackgroundColor #F4F6F8
+  DiamondBorderColor #7A7F87
+  DiamondFontColor #222222
+  StartColor #4B5563
+  EndColor #4B5563
+}
+
+|Usuario|
+start
+:Iniciar\naplicacion;
+
+|Sistema - Proyecto|
+:Mostrar pantalla\nprincipal;
+
+|Usuario|
+if (Operacion inicial) then (Crear)
+  :Solicitar crear\nproyecto;
+  |Sistema - Proyecto|
+  :Inicializar proyecto\nvacio;
+  :Establecer proyecto\nactivo;
+else (Abrir)
+  :Solicitar abrir\nproyecto;
+  |Sistema - Proyecto|
+  :Solicitar archivo\nproyecto;
+  |Usuario|
+  :Seleccionar archivo;
+  |Sistema - Proyecto|
+  :Validar y cargar\nproyecto;
+  if (Proyecto valido?) then (Si)
+    :Recalcular\ninterfases;
+    :Establecer proyecto\nactivo;
+  else (No)
+    :Informar error\nde carga;
+    stop
+  endif
+endif
+
+repeat
+  |Usuario|
+  :Elegir operacion\nsobre proyecto\nactivo;
+
+  if (Operacion elegida) then (Editar)
+    |Sistema - Proyecto|
+    :Editar proyecto;
+    :Actualizar modelo;
+    :Recalcular\ninterfases;
+    :Actualizar sesion;
+
+  elseif (Reglas)
+    |Sistema - Reglas|
+    :Configurar /\nimportar /\nexportar reglas;
+    :Verificar cobertura\ndisponible;
+    |Sistema - Proyecto|
+    :Actualizar sesion;
+
+  elseif (Simular)
+    |Sistema - Simulacion|
+    :Abrir modulo de\nsimulacion;
+    :Crear escenario\npor defecto;
+
+    |Usuario|
+    if (Configurar escenario?) then (Si)
+      :Solicitar\nconfiguracion;
+      |Sistema - Simulacion|
+      :Modificar\ncondiciones\niniciales;
+
+      |Usuario|
+      if (Definir subconjunto?) then (Si)
+        |Sistema - Simulacion|
+        :Aplicar filtros\nde seleccion;
+        :Mostrar\nsubconjunto;
+        |Usuario|
+        if (Confirmar subconjunto?) then (Si)
+          |Sistema - Simulacion|
+          :Fijar factores\nactivos;
+          :Derivar interfases\nactivas;
+        else (No)
+          |Sistema - Simulacion|
+          :Mantener conjunto\ncompleto;
+        endif
+      else (No)
+        |Sistema - Simulacion|
+        :Mantener conjunto\ncompleto;
+      endif
+      :Guardar condiciones\niniciales del\nescenario;
+    endif
+
+    |Sistema - Reglas|
+    :Verificar cobertura\ndel escenario\nactivo;
+
+    while (Cobertura completa?) is (No)
+      :Informar reglas\nfaltantes;
+      |Usuario|
+      if (Resolver cobertura) then (Reglas)
+        |Sistema - Reglas|
+        :Configurar o\nimportar reglas\nnecesarias;
+      else (Escenario)
+        |Sistema - Simulacion|
+        :Ajustar condiciones\no subconjunto;
+      endif
+      |Sistema - Reglas|
+      :Verificar de nuevo\nla cobertura;
+    endwhile (Si)
+
+    |Sistema - Simulacion|
+    :Inicializar motor;
+    :Crear registro\nde ejecucion;
+    :Registrar estado\ninicial - Tick 0;
+
+    repeat
+      :Ejecutar iteracion;
+      :Actualizar\npropiedades e\nindicadores;
+      :Registrar\nresultado del tick;
+      :Actualizar\nvisualizacion;
+
+      |Usuario|
+      if (Pausar?) then (Si)
+        |Sistema - Simulacion|
+        :Pausar\nsimulacion;
+        |Usuario|
+        if (Reiniciar?) then (Si)
+          |Sistema - Simulacion|
+          :Restaurar\ncondiciones\niniciales;
+          :Restablecer\nTick 0;
+        else (Continuar)
+          |Sistema - Simulacion|
+          :Reanudar\nsimulacion;
+        endif
+      endif
+      |Usuario|
+    repeat while (Finalizar ejecucion?) is (No)
+
+    |Sistema - Simulacion|
+    :Conservar resultado\nen sesion;
+
+    |Usuario|
+    if (Analizar resultados?) then (Si)
+      |Sistema - Analisis|
+      if (Existen resultados?) then (Si)
+        :Analizar\nresultados;
+        :Aplicar filtros de\nvisualizacion;
+        |Usuario|
+        if (Comparar escenarios?) then (Si)
+          |Sistema - Analisis|
+          if (Hay >= 2 resultados comparables?) then (Si)
+            :Comparar\nescenarios;
+          else (No)
+            :Informar\nresultados\ninsuficientes;
+          endif
+        endif
+      else (No)
+        :Informar que no\nhay resultados;
+      endif
+    endif
+
+    |Usuario|
+    if (Cambiar proyecto desde simulacion?) then (Si)
+      |Sistema - Proyecto|
+      :Detener ejecucion\nsi corresponde;
+      :Solicitar nuevo\narchivo;
+      |Usuario|
+      :Seleccionar nuevo\nproyecto;
+      |Sistema - Proyecto|
+      :Validar y cargar\nnuevo proyecto;
+      if (Nuevo proyecto valido?) then (Si)
+        :Recalcular\ninterfases;
+        :Establecer nuevo\nproyecto activo;
+      else (No)
+        :Informar error y\nmantener proyecto\nanterior;
+      endif
+    endif
+
+  elseif (Cambiar proyecto)
+    |Sistema - Proyecto|
+    :Resolver cambios\nsin guardar;
+    :Solicitar nuevo\narchivo;
+    |Usuario|
+    :Seleccionar nuevo\nproyecto;
+    |Sistema - Proyecto|
+    :Validar y cargar\nnuevo proyecto;
+    if (Nuevo proyecto valido?) then (Si)
+      :Recalcular\ninterfases;
+      :Establecer nuevo\nproyecto activo;
+    else (No)
+      :Informar error y\nmantener proyecto\nanterior;
+    endif
+
+  else (Finalizar)
+    break
+  endif
+
+  |Usuario|
+repeat while (Continuar trabajando?) is (Si)
+
+|Sistema - Proyecto|
+:Cerrar modulos\nactivos;
+:Cerrar sesion\nde trabajo;
+stop
+@enduml

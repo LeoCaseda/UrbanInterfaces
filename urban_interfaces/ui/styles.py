@@ -1,0 +1,232 @@
+# Variables para Matplotlib (BarChart en main_frame.py)
+CHART_BG_COLOR = "#0b1220"
+CHART_PLOT_BG_COLOR = "#1e293b"
+CHART_TEXT_COLOR = "#e2e8f0"
+CHART_BAR_COLOR = "#2563eb"
+CHART_LINE_COLOR = "#f59e0b"
+CHART_BORDER_COLOR = "#334155"
+
+# Hoja de estilos global para PyQt5
+GLOBAL_STYLESHEET = """
+
+/* =======================================================
+   CANVAS / LIENZO DE DIBUJO
+   ======================================================= */
+QGraphicsView {
+    background-color: #ffffff;  /* Fondo completamente blanco */
+    border: 1px solid #334155;  /* Borde sutil para separarlo de los paneles */
+    border-radius: 10px;
+}
+
+/* =======================================================
+   ESTILOS BASE (Ventanas y Fondos)
+   ======================================================= */
+QMainWindow, QDialog, QWidget#LoginFrame, QWidget#MainFrame { 
+    background-color: #0f172a; 
+}
+QWidget { background: transparent; }
+QScrollArea { background: transparent; border: none; }
+
+/* =======================================================
+   TEXTOS Y ETIQUETAS
+   ======================================================= */
+QLabel { color: #e2e8f0; font-size: 14px; }
+QLabel#Title { font-size: 20px; font-weight: 700; color: #e2e8f0; letter-spacing: 0.3px; }
+QLabel#Subtitle { color: #94a3b8; font-size: 13px; font-style: italic; }
+QLabel#NIA_Label { color: #e2e8f0; font-size: 20px; font-weight: 700; padding: 5px 0; }
+QLabel#SiLabel { font-size: 11px; font-style: italic; color: #94a3b8; }
+QLabel#FactorLabel { font-size: 11px; color: #cbd5e1; font-weight: 500; }
+QLabel#TicksLabel { font-size: 16px; font-weight: bold; color: #38bdf8; background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 6px; }
+QLabel#MatrixDiagText { color: #64748b; font-weight: bold; font-size: 11px; }
+
+/* =======================================================
+   INPUTS (Campos de texto, Combos, Spinners)
+   ======================================================= */
+QLineEdit, QComboBox, QDoubleSpinBox, QSpinBox { 
+    background: #111827; 
+    color: #e5e7eb; 
+    border: 1px solid #334155; 
+    border-radius: 8px; 
+    padding: 6px 8px; 
+    font-size: 13px; 
+}
+QLineEdit#ReadOnly { background: #1e293b; color: #94a3b8; font-weight: bold; border: 1px solid #334155; }
+QComboBox::drop-down { border: 0px; padding-right: 10px; }
+QComboBox QAbstractItemView { background: #1e293b; color: #e5e7eb; border: 1px solid #334155; selection-background-color: #2563eb; selection-color: white; padding: 4px; outline: 0px; }
+QComboBox QAbstractItemView::item:disabled { color: #93a3b8; background: #0b1220; }
+QComboBox#ConnectorCombo { color: #f59e0b; font-weight: bold; border: 1px solid #d97706; background: #1e293b; }
+
+QSpinBox::up-button, QSpinBox::down-button, QDoubleSpinBox::up-button, QDoubleSpinBox::down-button {
+    subcontrol-origin: border; width: 18px; border-left: 1px solid #334155; background: #1e293b;
+}
+QSpinBox::up-button, QDoubleSpinBox::up-button { subcontrol-position: top right; border-top-right-radius: 8px; }
+QSpinBox::down-button, QDoubleSpinBox::down-button { subcontrol-position: bottom right; border-bottom-right-radius: 8px; }
+QSpinBox::up-button:hover, QSpinBox::down-button:hover, QDoubleSpinBox::up-button:hover, QDoubleSpinBox::down-button:hover { background: #334155; }
+
+/* =======================================================
+   BOTONES
+   ======================================================= */
+/* =======================================================
+   BOTONES
+   ======================================================= */
+QPushButton { border-radius: 8px; padding: 6px 8px; font-weight: 600; font-size: 13px; background: #334155; color: white; }
+QPushButton:hover { background: #475569; }
+
+/* Efecto hover y estilos para los botones del Login */
+QPushButton#PrimaryLarge { background: #2563eb; color: white; border: 1px solid #1d4ed8; padding: 10px; font-size: 14px;}
+QPushButton#PrimaryLarge:hover { background: #1d4ed8; }
+QPushButton#PrimaryLarge:disabled { background-color: #1e293b; color: #64748b; border: 1px solid #334155; }
+
+/* Eliminamos el max-width para que no corte el texto en pantallas con otra escala */
+QPushButton#Primary { background: #2563eb; color: white; border: 1px solid #1d4ed8; min-width: 38px; padding: 4px 6px; font-size: 12px; }
+QPushButton#Primary:hover { background: #1d4ed8; }
+QPushButton#Primary:disabled { background-color: #1e293b; color: #64748b; border: 1px solid #334155; }
+
+QPushButton#Danger { background: #dc2626; color: white; border: 1px solid #b91c1c; }
+QPushButton#Danger:hover { background: #b91c1c; }
+QPushButton#Danger:disabled { background: #451a1a; color: #9ca3af; border-color: #451a1a; }
+
+QPushButton#Ghost { background: transparent; color: #93c5fd; border: 1px solid #334155; }
+QPushButton#Ghost:hover { background: #1e293b; color: #dbeafe; border-color: #475569; }
+
+/* Eliminamos el max-width para que el texto "Cancel" respire */
+QPushButton#CancelButton { min-width: 52px; background: #475569; border: 1px solid #334155; color: #cbd5e1; font-size: 12px; padding: 4px 6px; }
+QPushButton#CancelButton:hover { background: #64748b; }
+
+QPushButton#FilterButton { 
+    background: #1e293b; 
+    color: #cbd5e1; 
+    border: 1px solid #334155; 
+    padding: 2px;           
+    font-size: 11px;       
+    min-width: 50px;        
+    max-width: 50px;        
+    min-height: 24px;       
+    max-height: 24px;       
+}
+QPushButton#FilterButton:hover { background: #334155; border-color: #475569; }
+QPushButton#FilterButton:checked { background: #2563eb; color: white; border-color: #1d4ed8; }
+
+QPushButton#MiniAddButton { background: #0f766e; color: #e2e8f0; border: none; border-radius: 4px; padding: 4px 8px; font-size: 11px; margin: 1px; }
+QPushButton#MiniAddButton:hover { background: #115e59; }
+QPushButton#MiniDelButton { background: #991b1b; color: #e2e8f0; border: none; border-radius: 4px; padding: 4px 8px; font-size: 11px; margin: 1px; }
+QPushButton#MiniDelButton:hover { background: #7f1d1d; }
+
+/* =======================================================
+   PANELES, CARDS y TABLAS (Frames y GroupBox)
+   ======================================================= */
+QFrame#Card, QFrame#SidePanel { background: #0b1220; border: 1px solid #1f2937; border-radius: 16px; }
+QFrame#FactorCard { background: #1e293b; border: 1px solid #334155; border-radius: 8px; }
+QFrame#FactorCard:hover { background: #334155; }
+QFrame#MatrixGridContainer { background: #111827; border: 1px solid #334155; border-radius: 16px; padding: 10px; }
+QWidget#DockContainer { background: #0b1220; }
+QWidget#MatrixCell { background: #1e293b; border: 1px solid #334155; border-radius: 8px; }
+
+QGroupBox { background: #0f172a; border: 1px solid #1e293b; border-radius: 10px; margin-top: 20px; padding: 10px; }
+QGroupBox::title { subcontrol-origin: margin; subcontrol-position: top left; padding: 0px 8px; left: 10px; background-color: #0f172a; color: #94a3b8; font-size: 11px; font-weight: 600; border-radius: 4px; }
+
+QLabel#MatrixHeader, QFrame#MatrixCornerSpacer { background-color: #1e293b; color: #e2e8f0; border: 1px solid #334155; border-radius: 8px; padding: 5px; font-weight: 600; font-size: 13px; }
+
+/* =======================================================
+   MISC (Menús, Scroll, Checkbox, Dialogs)
+   ======================================================= */
+QMenuBar { background-color: #0f172a; color: #e2e8f0; border-bottom: 1px solid #334155; }
+QMenuBar::item:selected { background-color: #1e293b; }
+QMenu { background-color: #1e293b; color: #e2e8f0; border: 1px solid #334155; }
+QMenu::item:selected { background-color: #2563eb; color: white; }
+
+QToolBar { background: #0f172a; border-bottom: 1px solid #334155; spacing: 4px; }
+QToolButton { border-radius: 6px; color: #e2e8f0; }
+QToolButton:hover { background: #1e293b; }
+QToolButton:checked { background: #2563eb; color: white; }
+
+QStatusBar { background: #0f172a; border-top: 1px solid #334155; color: #94a3b8; }
+QDockWidget { color: #e2e8f0; font-weight: 600; }
+QDockWidget::title { background: #1e293b; padding: 6px; border-bottom: 1px solid #334155; }
+
+QCheckBox { color: #e2e8f0; spacing: 5px; }
+QCheckBox::indicator { width: 16px; height: 16px; background: #111827; border: 1px solid #334155; border-radius: 3px; }
+QCheckBox::indicator:checked { background: #2563eb; }
+QCheckBox#TendenciaManual { font-weight: bold; color: #93c5fd; }
+
+QScrollBar:vertical { background: #0f172a; width: 8px; margin: 0; border-radius: 4px; border: none; }
+QScrollBar::handle:vertical { background: #475569; min-height: 20px; border-radius: 4px; }
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0px; }
+
+QToolTip { background: #111827; color: #e5e7eb; border: 1px solid #374151; }
+QSplitter::handle:horizontal { background: #1e293b; width: 5px; margin: 2px 0; border-left: 1px solid #334155; border-right: 1px solid #334155; }
+
+QMessageBox { background-color: #0f172a; }
+QMessageBox QLabel { color: #e2e8f0; font-size: 14px; }
+QMessageBox QPushButton { background-color: #2563eb; color: white; border: 1px solid #1d4ed8; border-radius: 8px; padding: 6px 14px; font-weight: 600; min-width: 60px; }
+QMessageBox QPushButton:hover { background-color: #1d4ed8; }
+
+QFrame#SepTendencia { background-color: #334155; margin-top: 10px; margin-bottom: 10px; }
+
+/* Para los elementos compactos dentro de la Matriz */
+QWidget#ConditionRow QComboBox { background: #0f172a; border: 1px solid #475569; padding: 2px 4px; font-size: 12px; min-height: 20px; }
+QWidget#MatrixCell QLabel { font-size: 10px; color: #94a3b8; }
+QWidget#MatrixCell QComboBox { font-size: 10px; padding: 1px; }
+
+/* =======================================================
+   VISTAS DE LISTAS Y ÁRBOLES (QTreeView, QListView, QHeaderView)
+   ======================================================= */
+QTreeView, QListView {
+    background-color: #111827;
+    color: #e5e7eb;
+    border: 1px solid #334155;
+}
+QTreeView::item, QListView::item {
+    color: #e5e7eb;
+    background-color: transparent;
+}
+QTreeView::item:hover, QListView::item:hover {
+    background-color: #1e293b;
+}
+QTreeView::item:selected, QListView::item:selected {
+    background-color: #2563eb;
+    color: #ffffff;
+}
+QHeaderView::section {
+    background-color: #1e293b;
+    color: #e2e8f0;
+    border: 1px solid #334155;
+    padding: 4px;
+}
+QWidget#SectionHeader {
+    background: #111827;
+    border: 1px solid #334155;
+    border-radius: 8px;
+}
+
+QWidget#SectionHeader:hover {
+    border-color: #475569;
+    background: #1e293b;
+}
+
+QToolButton#SectionToggle {
+    background: transparent;
+    color: #e2e8f0;
+    border: none;
+    font-weight: 600;
+    text-align: left;
+    padding: 0px;
+}
+
+QToolButton#SectionToggle:hover {
+    background: transparent;
+}
+
+QToolButton#InfoButton {
+    background: transparent;
+    color: #93c5fd;
+    border: none;
+    font-size: 14px;
+    font-weight: bold;
+    padding: 0px;
+}
+
+QToolButton#InfoButton:hover {
+    color: #ffffff;
+}
+"""

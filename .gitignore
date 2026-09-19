@@ -1,9 +1,9 @@
-# Byte-compiled / Optimized / DLL files
 __pycache__/
-*.pyc
-
-# Virtual Environments
+*.py[cod]
 .venv/
 venv/
-
-requirements.txt
+.idea/
+.vscode/
+projects/*.json
+imagenes/*
+!imagenes/.gitkeep

@@ -1,0 +1,116 @@
+@startuml
+
+title Modelo de Casos de Uso\nSoftware de Simulación de Interfases Urbanas
+
+' =========================================================
+' CONFIGURACIÓN VISUAL
+' =========================================================
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam actorStyle stickman
+skinparam linetype spline
+skinparam nodesep 15
+skinparam ranksep 100
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam ArrowColor #555555
+skinparam ArrowThickness 1
+skinparam ArrowFontSize 10
+
+skinparam usecase {
+  BorderColor #777777
+  FontColor #222222
+}
+
+skinparam rectangle {
+  BorderColor #777777
+  FontColor #222222
+}
+
+actor "Usuario" as user
+
+rectangle "Software de Simulación de Interfases Urbanas" {
+
+  ' --- FILA 1: CASOS PRINCIPALES ---
+  usecase "CU001\nCrear Proyecto" as CU001 #F7F0DC
+  usecase "CU002\nAbrir Proyecto" as CU002 #F7F0DC
+  usecase "CU003\nEditar Proyecto" as CU003 #F7F0DC
+  usecase "CU004\nConfigurar Reglas\nde Interacción" as CU004 #F7F0DC
+  usecase "CU005\nSimular Proyecto" as CU005 #F7F0DC
+  usecase "CU006\nAnalizar Resultados" as CU006 #F7F0DC
+
+  ' --- FILA 2: EXTENSIONES DE EDICIÓN Y REGLAS ---
+  usecase "CU007\nCargar Plano Base" as CU007 #E7F0FA
+  usecase "CU008\nCrear Factor" as CU008 #E7F0FA
+  usecase "CU009\nEditar Factor" as CU009 #E7F0FA
+  usecase "CU010\nEliminar Factor" as CU010 #E7F0FA
+  usecase "CU011\nGuardar Proyecto" as CU011 #E7F0FA
+  usecase "CU013\nImportar Reglas" as CU013 #EEE5F7
+  usecase "CU014\nExportar Reglas" as CU014 #EEE5F7
+
+  ' --- FILA 3: SERVICIOS Y SIMULACIÓN AVANZADA ---
+  usecase "CU012\nVerificar Cobertura\nde Reglas" as CU012 #EEE5F7
+  usecase "CU015\nConfigurar Escenario\nde Simulación" as CU015 #F9E8D9
+  usecase "CU016\nComparar Escenarios" as CU016 #E7F4E8
+
+  ' =======================================================
+  ' DISPOSICIÓN EN MALLA 2D (Fuerza la forma rectangular)
+  ' =======================================================
+  ' Fila 1 (Principales distribuidos horizontalmente)
+  CU001 -[hidden]right- CU002
+  CU002 -[hidden]right- CU003
+  CU003 -[hidden]right- CU004
+  CU004 -[hidden]right- CU005
+  CU005 -[hidden]right- CU006
+
+  ' Paso de Fila 1 a Fila 2
+  CU003 -[hidden]down- CU009
+  CU004 -[hidden]down- CU013
+
+  ' Fila 2 (Extensiones)
+  CU007 -[hidden]right- CU008
+  CU008 -[hidden]right- CU009
+  CU009 -[hidden]right- CU010
+  CU010 -[hidden]right- CU011
+  CU011 -[hidden]right- CU013
+
+
+  ' Paso de Fila 2 a Fila 3
+  CU009 -[hidden]down- CU012
+  CU005 -[hidden]down- CU015
+  CU006 -[hidden]down- CU016
+
+  ' Fila 3 (Soporte)
+  CU012 -[hidden]right- CU015
+  CU015 -[hidden]right- CU016
+}
+
+' =========================================================
+' ASOCIACIONES DEL ACTOR (Desde arriba hacia la Fila 1)
+' =========================================================
+user -- CU001
+user -- CU002
+user -- CU003
+user -- CU004
+user -- CU005
+user -- CU006
+
+' =========================================================
+' EXTENSIONES E INCLUSIONES (Suben o bajan verticalmente)
+' =========================================================
+CU007 .up.> CU003 : <<extend>>
+CU008 .up.> CU003 : <<extend>>
+CU009 .up.> CU003 : <<extend>>
+CU010 .up.> CU003 : <<extend>>
+CU011 .up.> CU003 : <<extend>>
+
+CU013 .up.> CU004 : <<extend>>
+CU014 .up.> CU004 : <<extend>>
+
+CU004 .down.> CU012 : <<include>>
+CU005 .down.> CU012 : <<include>>
+
+CU015 .up.> CU005 : <<extend>>
+CU016 .up.> CU006 : <<extend>>
+
+@enduml

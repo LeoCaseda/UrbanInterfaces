@@ -1,0 +1,433 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+direction LR
+
+class Login_Frame {
+  +ProjectSession session
+  +cargar_reglas()
+  +crear_proyecto()
+  +abrir_proyecto()
+  +simular_proyecto()
+  +actualizar_disponibilidad_modulos()
+  -_on_child_closed()
+  -_check_and_show()
+}
+
+class Drawing_Frame {
+  +DrawingView view
+  +dict project_rules
+  +str current_project_path
+  +QUndoStack undo_stack
+  +guardar_proyecto()
+  +abrir_proyecto()
+  +validar_proyecto() bool
+  +deshacer()
+  +rehacer()
+}
+
+class RulesFrameWindow {
+  +Set required_rule_keys
+  +dict project_rules
+  +set_required_rules(keys)
+  +load_project_rules(rules)
+  +import_rule_library(path)
+  +export_rule_library(path)
+  +validate_coverage() bool
+  +get_project_rules() dict
+}
+
+class Main_Frame {
+  +DrawingView view
+  +ProjectSession session
+  +SimulationEngine simulation_engine
+  +SimulationScenario active_scenario
+  +SimulationRunResult current_run
+  +int current_tick
+  +cambiar_proyecto(path)
+  +configurar_escenario()
+  +aplicar_filtros_visualizacion(criteria)
+  +usar_filtro_como_escenario(criteria)
+  +iniciar_simulacion()
+  +detener_simulacion()
+  +reiniciar_simulacion()
+  +analizar_resultados()
+  +comparar_escenarios()
+}
+
+class FactorDialog {
+  +bool edit_mode
+  +load_data(data)
+  +guardar_factor()
+}
+
+class FactorModel {
+  +int factor_id
+  +str tipo_factor
+  +str componente
+  +str nombre
+  +str tipo_rol
+  +str permeabilidad
+  +str valoracion_social
+  +float coef_valoracion
+  +float evaluacion_social
+  +Dict prev_props
+  +Dict props
+  +float coef_crecimiento
+  +float coef_mantenimiento
+  +str init_mode
+  +list init_trends
+  +list trends
+  +bool alive
+  +float I_raw
+  +Optional death_iter
+  +set_valoracion_social(valor, mapping, default)
+  +compute_intelligence() float
+}
+
+class FactorRegistry {
+  -Dict~int, FactorModel~ _models
+  +add(model)
+  +get(factor_id) FactorModel
+  +remove(factor_id)
+  +all() List~FactorModel~
+  +alive_models() List~FactorModel~
+  +get_by_item(item) FactorModel
+  +component_index(component_str) Optional~int~
+}
+
+class IntersectionKey {
+  +Tuple~int~ parent_ids
+  +from_ids(ids) IntersectionKey
+  +intersection_id str
+}
+
+class IntersectionModel {
+  +IntersectionKey key
+  +int order
+  +bool exclusive
+  +float area
+  +float coef_valoracion
+  +Dict props
+  +Dict prev_props
+  +List~int~ trends
+  +int iteration
+  +intersection_id str
+  +parent_ids Tuple~int~
+  +build(parent_models, exclusive, order, area, iteration) IntersectionModel
+  +display_name(factor_registry) str
+  +component_label(factor_registry) str
+  +component_indices(factor_registry) List
+  +intelligence_raw() float
+  +social_evaluation() float
+  +to_panel_dict(factor_registry) dict
+}
+
+class IntersectionRegistry {
+  -Dict~str, IntersectionModel~ _items
+  +clear()
+  +upsert(model)
+  +upsert_many(models)
+  +get(intersection_id) IntersectionModel
+  +all() List~IntersectionModel~
+}
+
+class ComputedIntersection {
+  +IntersectionModel model
+  +Any geom
+  +int order
+}
+
+class IntersectionService {
+  +int max_order
+  +float min_area
+  +float min_component_area
+  +compute_exclusive_intersections(items, factor_registry, scene) List~ComputedIntersection~
+  -_item_to_shapely(item)
+  -_build_base_intersections()
+  -_make_exclusive(base_geoms)
+  -_build_models()
+}
+
+class ProjectSession {
+  +str current_project_path
+  +bool project_loaded
+  +bool project_valid
+  +bool has_factors
+  +Set required_rules
+  +Set missing_rules
+  +bool rules_complete
+  +bool simulation_ready
+  +SimulationScenario active_scenario
+  +List~SimulationRunResult~ simulation_results
+  +update_project_state()
+  +update_rule_coverage(required, missing)
+  +set_active_scenario(scenario)
+  +add_simulation_result(result)
+  +results_for_project(project_ref) List
+  +can_edit_rules() bool
+  +can_open_simulator() bool
+  +can_simulate() bool
+}
+
+class SimulationScenario {
+  +str scenario_id
+  +str name
+  +Set~int~ active_factor_ids
+  +dict initial_conditions
+  +dict filter_definition
+  +bool uses_filter
+  +set_active_factors(ids)
+  +set_initial_conditions(data)
+  +contains_factor(factor_id) bool
+  +is_full_project() bool
+}
+
+class SimulationRunResult {
+  +str run_id
+  +str project_ref
+  +str scenario_id
+  +str scenario_name
+  +Set~int~ active_factor_ids
+  +dict filter_definition
+  +dict initial_conditions
+  +int total_ticks
+  +List history
+  +record_tick(tick, factor_registry, intersection_registry)
+  +get_factor_history(factor_id) List
+  +get_intersection_history(intersection_id) List
+  +get_final_state() dict
+}
+
+class RuleRequirementService {
+  +required_internal_keys(factor_registry, active_factor_ids) Set~str~
+  +required_interaction_keys(intersection_registry, factor_registry, active_factor_ids) Set~str~
+  +required_rule_keys(factor_registry, intersection_registry, active_factor_ids) Set~str~
+  +required_rule_keys_for_scenario(scenario, factor_registry, intersection_registry) Set~str~
+  +missing_rule_keys(required_keys, rules_db) Set~str~
+  +has_full_coverage(required_keys, rules_db) bool
+  +filter_rules_for_scope(required_keys, rules_db) dict
+}
+
+class ProjectRepository {
+  +save(path, drawing_view, project_rules, background_path)
+  +load(path) dict
+  +build_project_data(drawing_view, project_rules, background_path) dict
+}
+
+class HandleItem {
+  +setEditable(editable)
+  +setEdgeValueToNext(value, width)
+  +edgeValueToNext() float
+  +penToNext() QPen
+}
+
+class SegmentItem {
+  +setEditable(editable)
+  +apply_edge_value(value, width)
+  +handles
+}
+
+class EditablePathItem {
+  +segmentAdded
+  +setEditable(editable)
+  +add_point(pt, pen, edge_value_to_next)
+  +close(pen)
+  +apply_edge_value_to_all_segments(value, width)
+  +simplify_freehand(min_step, rdp_eps, keep_at_least)
+  +set_simplify_params(min_step, rdp_eps, chaikin)
+  +remove_handle(handle)
+  +get_id() int
+  +set_id(new_id)
+  +handles() list
+  +segments() list
+  +to_dict() dict
+}
+
+class DrawingView {
+  +FactorRegistry factor_registry
+  +IntersectionRegistry intersection_registry
+  +IntersectionService intersection_service
+  +QUndoStack undo_stack
+  +List shapes
+  +bool enable_drawing
+  +bool read_only_select
+  +str draw_mode
+  +set_undo_stack(stack)
+  +refresh_intersections(immediate, reason)
+  +show_intersections()
+  +get_scene_data() Dict
+  +load_scene_from_data(project_data, project_base_dir)
+  +set_draw_mode(mode)
+  +set_pan_mode(enabled)
+  +set_segment_paint_mode(enabled)
+  +apply_edge_value_to_selected_shape(value, width) bool
+}
+
+class SimulationEngine {
+  +FactorRegistry factors
+  +IntersectionRegistry intersections
+  +dict rules_db
+  +Set~int~ active_factor_ids
+  +int iteracion
+  +configure_scope(active_factor_ids)
+  +eval_rules_v2_data(data, trend)
+  +aplicar_reglas_internas(model) dict
+  +procesar_factor_interno(model)
+  +calcular_impacto_entre_factores(source_model, target_model) dict
+  +procesar_interseccion(inter_model)
+  +procesar_intersecciones()
+  +run_step_internal_only()
+}
+
+%% ============================================================
+%% INFRAESTRUCTURA UNDO / REDO
+%% ============================================================
+
+class QUndoStack {
+  <<Qt>>
+  +push(command)
+  +undo()
+  +redo()
+  +clear()
+  +setClean()
+  +canUndo() bool
+  +canRedo() bool
+}
+
+class QUndoCommand {
+  <<Qt>>
+  +undo()
+  +redo()
+}
+
+class EditProjectCommand {
+  <<abstract>>
+  #DrawingView view
+  #ProjectSession session
+  +undo()
+  +redo()
+  #after_change()
+}
+
+class CreateFactorCommand {
+  +dict factor_data
+  +dict shape_data
+}
+
+class DeleteFactorCommand {
+  +dict factor_data
+  +dict shape_data
+}
+
+class MoveShapeCommand {
+  +QPointF old_pos
+  +QPointF new_pos
+}
+
+class EditGeometryCommand {
+  +dict before_geometry
+  +dict after_geometry
+}
+
+class EditFactorDataCommand {
+  +dict before_data
+  +dict after_data
+}
+
+class EditEdgeValueCommand {
+  +list before_values
+  +list after_values
+}
+
+class ChangeSmoothingCommand {
+  +dict before_params
+  +dict after_params
+}
+
+%% ============================================================
+%% RELACIONES PRINCIPALES - DEPURADAS PARA LEGIBILIDAD
+%% ============================================================
+
+%% --- Navegación y estado general ---
+Login_Frame --> ProjectSession : consulta estado
+Login_Frame ..> Drawing_Frame : abre
+Login_Frame ..> RulesFrameWindow : abre
+Login_Frame ..> Main_Frame : abre
+
+%% --- Edición de proyecto ---
+Drawing_Frame *-- DrawingView : contiene
+Drawing_Frame *-- QUndoStack : historial
+Drawing_Frame ..> FactorDialog : edita factor
+Drawing_Frame ..> ProjectRepository : persistencia
+Drawing_Frame --> ProjectSession : actualiza estado
+
+%% --- Reglas ---
+RulesFrameWindow ..> RuleRequirementService : cobertura
+RulesFrameWindow --> ProjectSession : actualiza reglas
+
+%% --- Simulación y análisis ---
+Main_Frame *-- DrawingView : vista lectura
+Main_Frame --> ProjectSession : usa sesión
+Main_Frame ..> ProjectRepository : cambia proyecto
+Main_Frame ..> RuleRequirementService : verifica cobertura
+Main_Frame ..> SimulationScenario : configura
+Main_Frame ..> SimulationEngine : controla
+
+ProjectSession "1" o-- "0..1" SimulationScenario : escenario activo
+ProjectSession "1" o-- "*" SimulationRunResult : resultados
+
+SimulationEngine ..> SimulationScenario : usa alcance fijo
+SimulationEngine --> FactorRegistry : procesa
+SimulationEngine --> IntersectionRegistry : procesa
+
+%% --- Modelo gráfico y dominio ---
+DrawingView "1" *-- "1" FactorRegistry : contiene
+DrawingView "1" *-- "1" IntersectionRegistry : contiene
+DrawingView "1" *-- "1" IntersectionService : contiene
+DrawingView "1" o-- "*" EditablePathItem : shapes
+DrawingView --> QUndoStack : registra cambios
+DrawingView ..> EditProjectCommand : crea comandos
+
+EditablePathItem "1" *-- "*" HandleItem : handles
+EditablePathItem "1" *-- "*" SegmentItem : segmentos
+SegmentItem --> HandleItem : extremos
+
+FactorRegistry "1" o-- "*" FactorModel : registra
+IntersectionRegistry "1" o-- "*" IntersectionModel : registra
+IntersectionModel --> IntersectionKey : identidad
+
+IntersectionService ..> FactorRegistry : consulta
+IntersectionService --> ComputedIntersection : produce
+ComputedIntersection *-- IntersectionModel : contiene
+
+RuleRequirementService --> FactorRegistry : componentes
+RuleRequirementService --> IntersectionRegistry : relaciones
+RuleRequirementService ..> SimulationScenario : alcance activo
+
+ProjectRepository ..> DrawingView : serializa / reconstruye
+
+%% ============================================================
+%% COMMAND PATTERN
+%% ============================================================
+
+QUndoCommand <|-- EditProjectCommand
+QUndoStack "1" o-- "*" QUndoCommand : historial
+
+EditProjectCommand <|-- CreateFactorCommand
+EditProjectCommand <|-- DeleteFactorCommand
+EditProjectCommand <|-- MoveShapeCommand
+EditProjectCommand <|-- EditGeometryCommand
+EditProjectCommand <|-- EditFactorDataCommand
+EditProjectCommand <|-- EditEdgeValueCommand
+EditProjectCommand <|-- ChangeSmoothingCommand
+
+EditProjectCommand --> DrawingView : aplica / revierte
+EditProjectCommand --> ProjectSession : actualiza estado
+
+%% Las dependencias concretas de cada comando se infieren por sus atributos
+%% y por la responsabilidad de EditProjectCommand; se omiten para evitar
+%% siete flechas adicionales que no aportan información estructural nueva.
+
