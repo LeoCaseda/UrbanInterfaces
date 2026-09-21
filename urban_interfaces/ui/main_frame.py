@@ -11,6 +11,7 @@ from matplotlib.figure import Figure
 import matplotlib.pyplot as plt 
 from ..core.graphics.drawing_view import DrawingView
 from ..simulation.simulation_engine import SimulationEngine
+from ..persistence.project_repository import ProjectRepository, ProjectRepositoryError
 from .dialogs.custom_file_dialog import CustomFileSelector as QFileDialog
 import json
 import os
@@ -110,6 +111,11 @@ class Main_Frame(QWidget):
 
         self.simulation_engine = None
         self.project_loaded = False
+
+        # Acceso centralizado a la persistencia de proyectos.
+        # Toda apertura pasa por ProjectRepository para validar primero el JSON
+        # y su estructura antes de modificar el estado de Main_Frame.
+        self.project_repository = ProjectRepository()
 
         # Guarda las condiciones iniciales del escenario actualmente aplicado.
         self._scenario_snapshot = None
@@ -1794,6 +1800,10 @@ class Main_Frame(QWidget):
         """
         Carga un proyecto en la ventana de simulación.
 
+        La lectura y validación se delegan en ProjectRepository. El estado de
+        Main_Frame solo se modifica después de que el archivo haya superado la
+        validación sintáctica y estructural.
+
         Reconstruye:
         - imagen de fondo;
         - figuras;
@@ -1806,12 +1816,23 @@ class Main_Frame(QWidget):
         if not path:
             return
 
+        # ------------------------------------------------------------
+        # 1. Leer y validar ANTES de tocar el estado actual.
+        # ------------------------------------------------------------
         try:
-            with open(path, "r", encoding="utf-8") as f:
-                project_data = json.load(f)
+            project_data = self.project_repository.load(path)
+        except ProjectRepositoryError as exc:
+            QMessageBox.critical(
+                self,
+                "Error",
+                f"No se pudo abrir:\n{exc}"
+            )
+            return
 
-            self._current_project_path = path
-
+        # ------------------------------------------------------------
+        # 2. Solo un proyecto válido llega a reconstruir Main_Frame.
+        # ------------------------------------------------------------
+        try:
             if not hasattr(self, "view") or self.view is None:
                 QMessageBox.critical(
                     self,
@@ -1820,15 +1841,18 @@ class Main_Frame(QWidget):
                 )
                 return
 
-            # Carpeta base del JSON.
-            # Sirve para resolver background_image relativo.
-            project_dir = os.path.dirname(path)
+            # Carpeta base del JSON para resolver recursos relativos.
+            project_dir = self.project_repository.project_base_dir(path)
 
             # Cargar escena completa.
             self.view.load_scene_from_data(
                 project_data,
                 project_base_dir=project_dir
             )
+
+            # La ruta actual se actualiza recién después de una reconstrucción
+            # válida de la escena.
+            self._current_project_path = path
 
             # Recalcular intersecciones inmediatamente.
             try:
@@ -1891,13 +1915,13 @@ class Main_Frame(QWidget):
         except Exception as e:
             import traceback
 
-            print(f"Error cargando: {e}")
+            print(f"Error reconstruyendo proyecto: {e}")
             print(traceback.format_exc())
 
             QMessageBox.critical(
                 self,
                 "Error",
-                f"No se pudo cargar el proyecto:\n{e}"
+                f"El proyecto pasó la validación, pero no pudo reconstruirse:\n{e}"
             )
 
     def _on_change_image_clicked(self):

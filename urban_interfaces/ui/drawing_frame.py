@@ -1,6 +1,5 @@
-import json
 import os
-import shutil
+from copy import deepcopy
 
 from PyQt5.QtCore import QSettings, Qt, pyqtSignal
 from PyQt5.QtGui import QIcon
@@ -39,7 +38,8 @@ from ..core.commands.edit_project_commands import (
     ChangeSmoothingCommand,
 )
 
-from ..utils.paths import resource_path, project_root, projects_dir, legacy_images_dir
+from ..utils.paths import resource_path, projects_dir
+from ..persistence.project_repository import ProjectRepository, ProjectRepositoryError
 
 
 class CollapsibleSection(QWidget):
@@ -156,7 +156,9 @@ class Drawing_Frame(QMainWindow):
         self.setStyle(QStyleFactory.create("Fusion"))
         self.setObjectName("DrawingFrame")
 
-        self.rules = rules or {}
+        self.rules = deepcopy(rules) if isinstance(rules, dict) else {}
+        self.project_repository = ProjectRepository()
+        self.current_project_path = None
 
         # Factores disponibles según el archivo de reglas cargado.
         lista_factores = self.rules.get("factores", [])
@@ -1417,40 +1419,33 @@ class Drawing_Frame(QMainWindow):
 #///////////////////////////////////////////////////////   PROYECTO: GUARDAR Y CARGAR (JSON)   ///////////////////////////////////////////////////////
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+
+
     def _save_project_dialog(self):
+        """Guarda el proyecto mediante ProjectRepository.
+
+        El JSON queda en /projects y el plano base, si existe, se copia a una
+        carpeta de assets propia del proyecto. También se incorpora un snapshot
+        de la biblioteca de reglas asociada a la sesión actual.
         """
-        Manejador del botón Guardar:
-        OBLIGA al usuario a guardar en la carpeta '/projects' de la raíz.
-        """
-        # 1. Definir rutas base
         try:
-            project_root_path = project_root()
             projects_dir_path = projects_dir(create=True)
 
-            # --- CORRECCIÓN VISUAL: Crear instancia de Diálogo para poder aplicar ESTILOS ---
             dialog = QInputDialog(self)
             dialog.setWindowTitle("Guardar Proyecto")
             dialog.setLabelText("Nombre del proyecto (se guardará en /projects):")
             dialog.setInputMode(QInputDialog.TextInput)
 
-
-            # Ejecutar diálogo
             ok = dialog.exec_()
-            nombre = dialog.textValue()
+            nombre = dialog.textValue().strip()
+            if not ok or not nombre:
+                return
 
-            if not ok or not nombre.strip():
-                return # Cancelado o vacío
-
-            # --- FIN DEL BLOQUE DEL DIÁLOGO ---
-
-            # Asegurar extensión .json
             if not nombre.lower().endswith(".json"):
                 nombre += ".json"
 
-            # Ruta completa forzada
             final_path = str(projects_dir_path / nombre)
 
-            # 3. Verificar si ya existe para pedir confirmación de sobrescritura
             if os.path.exists(final_path):
                 reply = self._show_styled_question(
                     "Sobrescribir",
@@ -1459,44 +1454,27 @@ class Drawing_Frame(QMainWindow):
                 if reply != QMessageBox.Yes:
                     return
 
-            # ---------------------------------------------------------
-            # LOGICA DE GUARDADO (Igual que antes, gestionando imágenes)
-            # ---------------------------------------------------------
-
-            # A. Obtener datos
             project_data = self.view.get_scene_data()
+            saved_data = self.project_repository.save(
+                final_path,
+                project_data,
+                background_source=getattr(self.view, "file_path", None),
+                rules=self.rules,
+            )
 
-            # B. Gestionar Imagen (Centralizar en /imagenes)
-            bg_path_origen = getattr(self.view, "file_path", None)
+            self.current_project_path = final_path
 
-            if bg_path_origen and os.path.exists(bg_path_origen):
-                imagenes_central_dir = str(legacy_images_dir(create=True))
-
-                nombre_img = os.path.basename(bg_path_origen)
-                destino_img = os.path.join(imagenes_central_dir, nombre_img)
-
-                # Copiar imagen si es necesario
-                if os.path.abspath(bg_path_origen) != os.path.abspath(destino_img):
-                    try:
-                        import shutil
-                        shutil.copy2(bg_path_origen, destino_img)
-                    except Exception as e:
-                        print(f"Error copiando imagen: {e}")
-
-                # C. Guardar ruta relativa desde la ubicación del JSON hacia la imagen.
-                # Esto evita depender del directorio actual desde donde se ejecuta el programa.
-                ruta_relativa = os.path.relpath(destino_img, start=os.path.dirname(final_path))
-                project_data["background_image"] = ruta_relativa.replace("\\", "/")
-
-                # Actualizar vista
-                self.view.file_path = destino_img
-
-            # 4. Escribir JSON en la ruta forzada
-            with open(final_path, 'w', encoding='utf-8') as f:
-                json.dump(project_data, f, indent=4)
+            # Después de guardar, trabajar sobre la copia autocontenida del plano
+            # evita depender del archivo de origen seleccionado inicialmente.
+            saved_bg = self.project_repository.resolve_background_path(final_path, saved_data)
+            if saved_bg is not None:
+                self.view.file_path = str(saved_bg)
 
             self._show_styled_message_box("Éxito", f"Proyecto guardado en:\n{nombre}")
 
+        except ProjectRepositoryError as e:
+            print(f"Error guardando: {e}")
+            self._show_styled_message_box("Error", f"No se pudo guardar:\n{e}", QMessageBox.Critical)
         except Exception as e:
             print(f"Error guardando: {e}")
             import traceback
@@ -1504,35 +1482,50 @@ class Drawing_Frame(QMainWindow):
             self._show_styled_message_box("Error", f"No se pudo guardar:\n{e}", QMessageBox.Critical)
 
 
+    def _apply_rules_snapshot(self, rules_snapshot):
+        """Actualiza la biblioteca asociada al proyecto abierto.
+
+        La integración global de reglas/cobertura se completa en 3.6; aquí solo
+        se conserva y restaura el snapshot persistido por el proyecto.
+        """
+        if not isinstance(rules_snapshot, dict):
+            return
+
+        self.rules = deepcopy(rules_snapshot)
+
+        try:
+            self.view.current_factors = list(self.rules.get("factores", []) or [])
+        except Exception:
+            self.view.current_factors = []
+
+        try:
+            raw = self.rules.get("metadata_categorias", {}) or {}
+            self.view.categories_map = {int(k): v for k, v in raw.items()}
+        except Exception:
+            self.view.categories_map = {}
+
+
     def _open_project_dialog(self):
-        """
-        Manejador del botón Abrir.
-
-        Carga el JSON del proyecto y delega en DrawingView:
-        - imagen de fondo;
-        - figuras;
-        - factores;
-        - valores de borde;
-        - intersecciones.
-        """
+        """Abre un proyecto mediante ProjectRepository y reconstruye su escena."""
         path, _ = QFileDialog.getOpenFileName(self, "Abrir proyecto", "", "Proyecto (*.json)")
-
         if not path:
             return
 
         try:
-            # 1. Leer archivo JSON
-            with open(path, "r", encoding="utf-8") as f:
-                project_data = json.load(f)
+            project_data = self.project_repository.load(path)
 
-            # 2. Carpeta base del proyecto.
-            # Se usa para resolver rutas relativas, como background_image.
-            project_dir = os.path.dirname(path)
+            # Los proyectos 2.1 incorporan reglas. Los proyectos anteriores no
+            # tienen esta clave y mantienen las reglas ya disponibles en sesión.
+            if "rules" in project_data:
+                self._apply_rules_snapshot(project_data.get("rules", {}))
 
-            # 3. Restaurar proyecto completo.
-            # Importante: NO cargar la imagen antes, porque load_scene_from_data()
-            # limpia la escena al inicio.
-            self.view.load_scene_from_data(project_data, project_base_dir=project_dir)
+            self.view.load_scene_from_data(
+                project_data,
+                project_base_dir=self.project_repository.project_base_dir(path),
+            )
+
+            self.current_project_path = path
+
             try:
                 self.undo_stack.clear()
             except Exception:
@@ -1540,12 +1533,13 @@ class Drawing_Frame(QMainWindow):
 
             self._show_styled_message_box("Proyecto", "Proyecto cargado correctamente.")
 
+        except ProjectRepositoryError as e:
+            print(f"Error abriendo: {e}")
+            self._show_styled_message_box("Error", f"No se pudo abrir:\n{e}", QMessageBox.Critical)
         except Exception as e:
             print(f"Error abriendo: {e}")
-
             import traceback
             traceback.print_exc()
-
             self._show_styled_message_box("Error", f"No se pudo abrir:\n{e}", QMessageBox.Critical)
 
     def _show_styled_message_box(self, title, text, icon=QMessageBox.Information):
