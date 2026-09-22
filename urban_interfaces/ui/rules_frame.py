@@ -19,6 +19,7 @@ from ..utils.component_catalog import (
 )
 
 from ..utils.paths import project_root, resource_path, rules_dir
+from ..application.services.rule_requirement_service import RuleRequirementService
 
 PROJECT_ROOT = str(project_root())
 
@@ -382,6 +383,7 @@ class CoefficientCellWidget(QWidget):
 
 class RulesFrameWindow(QMainWindow):
     closed = pyqtSignal()
+    projectRulesCommitted = pyqtSignal(dict)
     
     _session_cache = None
 
@@ -392,8 +394,16 @@ class RulesFrameWindow(QMainWindow):
         self.setWindowState(Qt.WindowMaximized)
         
         self.current_file_path = None
-        
-        
+
+        # Modo asociado a un proyecto (integración 3.6). En este modo solo se
+        # navegan las relaciones requeridas por el alcance activo.
+        self.project_scope_mode = False
+        self.required_rule_keys = set()
+        self._required_pairs = []
+        self._required_pair_index = 0
+        self._project_rules_result = None
+        self.rule_requirement_service = RuleRequirementService()
+
         self.factores = get_default_factors_strings()
         self.factor_categories = get_default_factors_dict()
 
@@ -485,6 +495,9 @@ class RulesFrameWindow(QMainWindow):
         combo_layout.addWidget(self.combo_f1, 2)
         combo_layout.addWidget(lbl_combina, 1)
         combo_layout.addWidget(self.combo_f2, 2)
+        self.lbl_scope_status = QLabel("")
+        self.lbl_scope_status.setObjectName("Subtitle")
+        combo_layout.addWidget(self.lbl_scope_status)
         combo_layout.addStretch(1)
         combo_layout.addWidget(self.btn_prev)
         combo_layout.addWidget(self.btn_next)
@@ -607,8 +620,202 @@ class RulesFrameWindow(QMainWindow):
     # ni renumerar componentes. Esto preserva la consistencia entre
     # factores, reglas, interfases, filtros y escenarios.
 
+    # ------------------------------------------------------------------
+    # Integración 3.6: alcance de reglas asociado al proyecto
+    # ------------------------------------------------------------------
+    def _factor_sort_index(self, factor_text):
+        try:
+            return self.factores.index(factor_text)
+        except ValueError:
+            return len(self.factores) + 1
+
+    def load_project_rules(self, data):
+        """Precarga el snapshot de reglas almacenado dentro del proyecto."""
+        if not isinstance(data, dict):
+            data = {}
+
+        # Un snapshot vacío sigue siendo válido: representa un proyecto cuyas
+        # reglas todavía no fueron configuradas.
+        payload = {
+            "factores": data.get("factores", get_default_factors_strings()),
+            "reglas": data.get("reglas", {}) if isinstance(data.get("reglas", {}), dict) else {},
+            "metadata_categorias": data.get("metadata_categorias", get_default_factors_dict()),
+        }
+
+        self._cargar_datos_archivo(payload)
+        self.current_file_path = None
+        self._project_rules_result = None
+        self.last_saved_state = self._get_current_state_string()
+
+    def set_required_rules(self, required_keys):
+        """Activa el modo proyecto y limita la navegación al alcance requerido."""
+        # Guardar cualquier combinación visible antes de cambiar el alcance.
+        try:
+            self._save_current_grid_to_memory()
+        except Exception:
+            pass
+
+        valid_factors = set(self.factores)
+        normalized = set()
+        for raw in required_keys or ():
+            parts = str(raw).split("|", 1)
+            if len(parts) != 2:
+                continue
+            a, b = parts[0].strip(), parts[1].strip()
+            if a in valid_factors and b in valid_factors:
+                normalized.add(f"{a}|{b}")
+
+        pairs = [tuple(key.split("|", 1)) for key in normalized]
+        pairs.sort(key=lambda p: (self._factor_sort_index(p[0]), self._factor_sort_index(p[1])))
+
+        self.required_rule_keys = set(normalized)
+        self._required_pairs = pairs
+        self._required_pair_index = 0
+        self.project_scope_mode = bool(pairs)
+
+        # Snapshot base ANTES de crear placeholders. De este modo una relación
+        # requerida que aún no existía queda correctamente detectada como cambio
+        # pendiente y el usuario puede decidir guardarla o descartarla.
+        baseline_rules = {}
+        for key in self.required_rule_keys:
+            if key in self.all_combinations_data:
+                baseline_rules[key] = self.all_combinations_data[key]
+
+        baseline_data = self._serialize_selected_rules(baseline_rules)
+
+        # Toda relación requerida debe existir explícitamente en el snapshot.
+        # En relaciones externas una matriz vacía significa "sin impacto".
+        for key in self.required_rule_keys:
+            if key not in self.all_combinations_data:
+                self.all_combinations_data[key] = self._create_empty_df()
+
+        if not self.project_scope_mode:
+            self.combo_f1.setEnabled(False)
+            self.combo_f2.setEnabled(False)
+            self.btn_prev.setEnabled(False)
+            self.btn_next.setEnabled(False)
+            self.lbl_scope_status.setText("Sin relaciones requeridas")
+            return
+
+        self.combo_f1.setEnabled(False)
+        self.combo_f2.setEnabled(False)
+        self.btn_prev.setEnabled(len(self._required_pairs) > 1)
+        self.btn_next.setEnabled(len(self._required_pairs) > 1)
+
+        self._show_required_pair(0, save_current=False)
+
+        # Comparación de cambios limitada al alcance del proyecto.
+        self.last_saved_state = json.dumps(
+            baseline_data,
+            sort_keys=True,
+            ensure_ascii=False,
+        )
+
+    def _serialize_selected_rules(self, selected):
+        """Serializa un subconjunto {clave: DataFrame} con formato de archivo."""
+        import numpy as np
+
+        def clean_data(obj):
+            if isinstance(obj, (np.integer, int)):
+                return int(obj)
+            if isinstance(obj, (np.floating, float)):
+                return float(obj)
+            if isinstance(obj, list):
+                return [clean_data(x) for x in obj]
+            if isinstance(obj, dict):
+                return {k: clean_data(v) for k, v in obj.items()}
+            return obj
+
+        serializable_rules = {}
+        for key, df in selected.items():
+            if df is None:
+                continue
+            serializable_rules[key] = clean_data(df.to_dict(orient="index"))
+
+        return {
+            "factores": list(self.factores),
+            "reglas": serializable_rules,
+            "metadata_categorias": dict(self.factor_categories),
+        }
+
+    def _collect_project_scoped_data(self):
+        """Devuelve únicamente las relaciones que el proyecto actual necesita."""
+        self._save_current_grid_to_memory()
+
+        selected = {}
+        for key in self.required_rule_keys:
+            df = self.all_combinations_data.get(key)
+            if df is None:
+                df = self._create_empty_df()
+                self.all_combinations_data[key] = df
+            selected[key] = df
+
+        return self._serialize_selected_rules(selected)
+
+    def get_project_rules(self):
+        """API pública usada por Login_Frame al volver del editor."""
+        if isinstance(self._project_rules_result, dict):
+            return json.loads(json.dumps(self._project_rules_result))
+
+        if self.project_scope_mode:
+            return self._collect_project_scoped_data()
+
+        return self._recopilar_datos_archivo()
+
+    def _show_required_pair(self, index, *, save_current=True):
+        if not self._required_pairs:
+            return
+
+        if save_current:
+            try:
+                self._save_current_grid_to_memory()
+            except Exception:
+                pass
+
+        index = int(index) % len(self._required_pairs)
+        self._required_pair_index = index
+        f1, f2 = self._required_pairs[index]
+
+        self.combo_f1.blockSignals(True)
+        self.combo_f2.blockSignals(True)
+        try:
+            self.combo_f1.clear()
+            self.combo_f1.addItem(f1)
+            self.combo_f2.clear()
+            self.combo_f2.addItem(f2)
+        finally:
+            self.combo_f1.blockSignals(False)
+            self.combo_f2.blockSignals(False)
+
+        self.current_f1_text = f1
+        self.current_f2_text = f2
+
+        same = f1 == f2
+        widget_00 = self.matriz_widgets.get((0, 0))
+        current_is_coefficient = isinstance(widget_00, CoefficientCellWidget)
+        if same != current_is_coefficient:
+            self._populate_matrix(same)
+
+        self._load_current_grid_from_memory()
+
+        tipo = "interna obligatoria" if same else "externa · puede quedar sin impacto"
+        self.lbl_scope_status.setText(
+            f"Relación {index + 1}/{len(self._required_pairs)} · {tipo}"
+        )
+
+    def _missing_required_internal_keys(self, data=None):
+        if data is None:
+            data = self._collect_project_scoped_data()
+        return self.rule_requirement_service.missing_internal_rule_keys(
+            self.required_rule_keys,
+            data,
+        )
+
     # --- COMBOS ---
     def _on_combo_changed(self):
+        if self.project_scope_mode:
+            return
+
         self._save_current_grid_to_memory()
         self.current_f1_text = self.combo_f1.currentText()
         self.current_f2_text = self.combo_f2.currentText()
@@ -620,6 +827,11 @@ class RulesFrameWindow(QMainWindow):
         self._load_current_grid_from_memory()
         
     def _navegar_prev(self):
+        if self.project_scope_mode:
+            if self._required_pairs:
+                self._show_required_pair(self._required_pair_index - 1)
+            return
+
         count = self.combo_f1.count()
         if count == 0: return
         idx1, idx2 = self.combo_f1.currentIndex(), self.combo_f2.currentIndex()
@@ -632,6 +844,11 @@ class RulesFrameWindow(QMainWindow):
         self.combo_f2.setCurrentIndex(idx2)
 
     def _navegar_next(self):
+        if self.project_scope_mode:
+            if self._required_pairs:
+                self._show_required_pair(self._required_pair_index + 1)
+            return
+
         count = self.combo_f1.count()
         if count == 0: return
         idx1, idx2 = self.combo_f1.currentIndex(), self.combo_f2.currentIndex()
@@ -758,7 +975,11 @@ class RulesFrameWindow(QMainWindow):
         return f"{f1}|{f2}"
 
     def _save_current_grid_to_memory(self):
-        key = self._get_combination_key(self.current_f1_text, self.current_f2_text)
+        f1 = str(getattr(self, "current_f1_text", "") or "").strip()
+        f2 = str(getattr(self, "current_f2_text", "") or "").strip()
+        if not f1 or not f2:
+            return
+        key = self._get_combination_key(f1, f2)
         df = self._ui_to_df()
         self.all_combinations_data[key] = df
 
@@ -891,6 +1112,47 @@ class RulesFrameWindow(QMainWindow):
             return False
         
     def _guardar_archivo(self):
+        # En modo proyecto, Guardar confirma el snapshot asociado al proyecto.
+        # Login_Frame escucha la señal y lo persiste dentro del JSON activo.
+        if self.project_scope_mode:
+            try:
+                data = self._collect_project_scoped_data()
+                self._project_rules_result = data
+                self.last_saved_state = json.dumps(
+                    data,
+                    sort_keys=True,
+                    ensure_ascii=False,
+                )
+                self.projectRulesCommitted.emit(data)
+
+                missing_internal = self._missing_required_internal_keys(data)
+                if missing_internal:
+                    listado = "\n".join(
+                        f"• {key}" for key in sorted(missing_internal)
+                    )
+                    self._show_styled_info(
+                        "Reglas guardadas",
+                        "Las reglas del proyecto fueron guardadas, pero faltan "
+                        "relaciones internas obligatorias. La simulación seguirá "
+                        "deshabilitada hasta completarlas.\n\n" + listado,
+                        QMessageBox.Warning,
+                    )
+                else:
+                    self._show_styled_info(
+                        "Reglas guardadas",
+                        "Las reglas del proyecto fueron actualizadas correctamente.\n\n"
+                        "Las relaciones externas que quedaron vacías se interpretan "
+                        "como relaciones sin impacto.",
+                    )
+                return
+            except Exception as e:
+                self._show_styled_info(
+                    "Error",
+                    f"No se pudieron preparar las reglas del proyecto: {e}",
+                    QMessageBox.Critical,
+                )
+                return
+
         if not self.current_file_path:
             self._guardar_como()
             return
@@ -938,7 +1200,11 @@ class RulesFrameWindow(QMainWindow):
         # 5. Guardar el archivo
         self.current_file_path = path
         try:
-            data_to_save = self._recopilar_datos_archivo()
+            data_to_save = (
+                self._collect_project_scoped_data()
+                if self.project_scope_mode
+                else self._recopilar_datos_archivo()
+            )
             if self._guardar_json_nativo(path, data_to_save):
                 self._show_styled_info("Guardado", f"Archivo guardado exitosamente como:\n{nombre}")
                 self.setWindowTitle(f"Editor de Reglas - {nombre}")
@@ -959,6 +1225,10 @@ class RulesFrameWindow(QMainWindow):
             self.current_file_path = path
             try:
                 self._cargar_datos_archivo(data)
+                if self.project_scope_mode and self.required_rule_keys:
+                    # Mantener visible únicamente el alcance del proyecto.
+                    required = set(self.required_rule_keys)
+                    self.set_required_rules(required)
                 self._update_last_rules_path(path)
                 self.setWindowTitle(f"Editor de Reglas - {os.path.basename(path)}")
                 self.last_saved_state = self._get_current_state_string()
@@ -982,14 +1252,12 @@ class RulesFrameWindow(QMainWindow):
 
 
     def _get_current_state_string(self):
-        """
-        Genera una representación en texto (JSON string) de todos los datos actuales.
-        Sirve para comparar si algo cambió.
-        """
-        # Aseguramos que lo visual pase a memoria antes de la foto
+        """Genera una representación estable del estado relevante."""
         self._save_current_grid_to_memory()
-        data = self._recopilar_datos_archivo()
-        # sort_keys=True es vital para que el orden no afecte la comparación
+        if self.project_scope_mode:
+            data = self._collect_project_scoped_data()
+        else:
+            data = self._recopilar_datos_archivo()
         return json.dumps(data, sort_keys=True, ensure_ascii=False)
 
     def _has_valid_rules(self):
@@ -1118,9 +1386,13 @@ class RulesFrameWindow(QMainWindow):
                 if cached_data is None and self.current_file_path:
                     cached_data = self._cargar_json_nativo(self.current_file_path)
             else:
-                # Guardar/estado sin cambios: conservar el estado actual en RAM.
+                # Guardar/estado sin cambios: conservar el estado actual. En
+                # modo proyecto se mantiene únicamente el alcance requerido.
                 self._save_current_grid_to_memory()
-                cached_data = self._recopilar_datos_archivo()
+                if self.project_scope_mode:
+                    cached_data = self._collect_project_scoped_data()
+                else:
+                    cached_data = self._recopilar_datos_archivo()
 
             RulesFrameWindow._session_cache = {
                 "data": cached_data,
@@ -1128,6 +1400,14 @@ class RulesFrameWindow(QMainWindow):
                 "f1_idx": f1_idx,
                 "f2_idx": f2_idx
             }
+
+            # Login_Frame consulta esta copia al recibir ``closed``. En caso de
+            # "No guardar", contiene exactamente el último estado aceptado; no
+            # las modificaciones descartadas que aún puedan quedar en widgets.
+            if self.project_scope_mode and isinstance(cached_data, dict):
+                self._project_rules_result = json.loads(
+                    json.dumps(cached_data, ensure_ascii=False)
+                )
 
             self.closed.emit()
             event.accept()

@@ -1,4 +1,5 @@
 import os
+import json
 from copy import deepcopy
 
 from PyQt5.QtCore import QSettings, Qt, pyqtSignal
@@ -40,6 +41,8 @@ from ..core.commands.edit_project_commands import (
 
 from ..utils.paths import resource_path, projects_dir
 from ..persistence.project_repository import ProjectRepository, ProjectRepositoryError
+from ..application.project_session import ProjectSession
+from ..application.services.rule_requirement_service import RuleRequirementService
 
 
 class CollapsibleSection(QWidget):
@@ -149,7 +152,7 @@ class Drawing_Frame(QMainWindow):
 
     closed = pyqtSignal()
 
-    def __init__(self, rules=None, parent=None):
+    def __init__(self, rules=None, session=None, parent=None):
         super().__init__(parent)
 
         self.setAttribute(Qt.WA_DeleteOnClose, True)
@@ -158,7 +161,12 @@ class Drawing_Frame(QMainWindow):
 
         self.rules = deepcopy(rules) if isinstance(rules, dict) else {}
         self.project_repository = ProjectRepository()
+        self.rule_requirement_service = RuleRequirementService()
+        self.session = session if isinstance(session, ProjectSession) else None
         self.current_project_path = None
+        # Snapshot lógico del último estado persistido/aceptado. Se utiliza
+        # para detectar cambios reales al cerrar o reemplazar el proyecto.
+        self._clean_project_snapshot = None
 
         # Factores disponibles según el archivo de reglas cargado.
         lista_factores = self.rules.get("factores", [])
@@ -214,6 +222,10 @@ class Drawing_Frame(QMainWindow):
             7000
         )
 
+        # El editor recién abierto parte de un estado limpio.
+        self._capture_clean_project_snapshot()
+        self._update_window_title()
+
 
     def create_options_menu(self):
         menubar = self.menuBar()
@@ -242,10 +254,16 @@ class Drawing_Frame(QMainWindow):
 
         menu.addSeparator()
 
-        act_save = menu.addAction("Guardar proyecto...")
-        act_save.triggered.connect(self._save_project_dialog)
+        self.act_save_project = menu.addAction("Guardar")
+        self.act_save_project.setShortcut("Ctrl+S")
+        self.act_save_project.triggered.connect(self._save_current_project)
+
+        self.act_save_project_as = menu.addAction("Guardar como...")
+        self.act_save_project_as.setShortcut("Ctrl+Shift+S")
+        self.act_save_project_as.triggered.connect(self._save_project_as_dialog)
 
         act_open = menu.addAction("Abrir proyecto...")
+        act_open.setShortcut("Ctrl+O")
         act_open.triggered.connect(self._open_project_dialog)
 
     def create_input_box(self):
@@ -1420,41 +1438,181 @@ class Drawing_Frame(QMainWindow):
 #/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 
+    def _derive_required_rules(self):
+        """Deriva el alcance real de reglas del proyecto actual.
 
-    def _save_project_dialog(self):
-        """Guarda el proyecto mediante ProjectRepository.
-
-        El JSON queda en /projects y el plano base, si existe, se copia a una
-        carpeta de assets propia del proyecto. También se incorpora un snapshot
-        de la biblioteca de reglas asociada a la sesión actual.
+        Las interfases se recalculan antes de obtener A|B / B|A. No se persisten
+        objetos de interfase: solo se guarda la lista de relaciones requeridas
+        como metadata para poder reabrir proyectos completos directamente.
         """
         try:
-            projects_dir_path = projects_dir(create=True)
+            self.view.refresh_intersections(
+                immediate=True,
+                reason="drawing_frame_required_rules"
+            )
+        except Exception:
+            pass
 
-            dialog = QInputDialog(self)
-            dialog.setWindowTitle("Guardar Proyecto")
-            dialog.setLabelText("Nombre del proyecto (se guardará en /projects):")
-            dialog.setInputMode(QInputDialog.TextInput)
+        try:
+            factors = list(self.view.factor_registry.all())
+        except Exception:
+            factors = []
 
-            ok = dialog.exec_()
-            nombre = dialog.textValue().strip()
-            if not ok or not nombre:
-                return
+        active_factor_ids = {
+            int(model.factor_id)
+            for model in factors
+            if getattr(model, "factor_id", None) is not None
+        }
 
-            if not nombre.lower().endswith(".json"):
-                nombre += ".json"
+        try:
+            required = self.rule_requirement_service.required_rule_keys(
+                self.view.factor_registry,
+                self.view.intersection_registry,
+                active_factor_ids,
+            )
+        except Exception as exc:
+            print(f"[DrawingFrame] No se pudieron derivar reglas requeridas: {exc}")
+            required = set()
 
-            final_path = str(projects_dir_path / nombre)
+        return factors, set(required)
 
-            if os.path.exists(final_path):
-                reply = self._show_styled_question(
-                    "Sobrescribir",
-                    f"El proyecto '{nombre}' ya existe.\n¿Desea sobrescribirlo?"
-                )
-                if reply != QMessageBox.Yes:
-                    return
 
-            project_data = self.view.get_scene_data()
+    def _update_project_session(self):
+        """Sincroniza el proyecto guardado/abierto con ProjectSession."""
+        if self.session is None or not self.current_project_path:
+            return
+
+        factors, required = self._derive_required_rules()
+
+        self.session.update_project_state(
+            self.current_project_path,
+            factors=factors,
+            valid=True,
+        )
+
+        missing = self.rule_requirement_service.missing_rule_keys(
+            required,
+            self.rules,
+        )
+
+        self.session.update_rule_coverage(
+            required,
+            missing,
+            scope_known=True,
+        )
+
+
+    def _normalize_scene_data_for_document_state(self, scene_data):
+        """
+        Devuelve una copia estable del contenido persistente de la escena.
+
+        ``EditablePathItem.setEditable(True)`` eleva temporalmente el Z de la
+        figura seleccionada para dibujarla por encima del resto. Ese cambio es
+        puramente visual y no debe contarse como modificación del proyecto ni
+        quedar persistido accidentalmente.
+        """
+        data = deepcopy(scene_data) if isinstance(scene_data, dict) else {}
+
+        items = data.get("items", [])
+        if isinstance(items, list):
+            for item_data in items:
+                if isinstance(item_data, dict):
+                    # El Z actual puede cambiar solo por seleccionar/editar una
+                    # figura. No forma parte del estado documental del proyecto.
+                    item_data.pop("z_value", None)
+
+        return data
+
+
+    def _current_document_snapshot(self) -> str:
+        """
+        Devuelve una representación estable del contenido editable actual.
+
+        Incluye:
+        - geometría y datos de factores serializados por DrawingView;
+        - referencia actual al plano base.
+
+        No incluye estado puramente visual como zoom, selección, docks,
+        herramienta activa ni elevación Z temporal de la figura seleccionada.
+        """
+        try:
+            scene_data = self._normalize_scene_data_for_document_state(
+                self.view.get_scene_data()
+            )
+        except Exception:
+            scene_data = {}
+
+        bg_path = getattr(self.view, "file_path", None)
+        if bg_path:
+            try:
+                bg_path = os.path.normcase(os.path.abspath(str(bg_path)))
+            except Exception:
+                bg_path = str(bg_path)
+        else:
+            bg_path = None
+
+        payload = {
+            "scene": scene_data,
+            "background_path": bg_path,
+        }
+
+        return json.dumps(
+            payload,
+            sort_keys=True,
+            ensure_ascii=False,
+            separators=(",", ":"),
+            default=str,
+        )
+
+
+    def _capture_clean_project_snapshot(self):
+        """Marca el estado actual como último estado persistido/aceptado."""
+        self._clean_project_snapshot = self._current_document_snapshot()
+
+        try:
+            self.undo_stack.setClean()
+        except Exception:
+            pass
+
+
+    def _has_unsaved_changes(self) -> bool:
+        """Indica si el contenido actual difiere del último estado limpio."""
+        if self._clean_project_snapshot is None:
+            return True
+
+        try:
+            return self._current_document_snapshot() != self._clean_project_snapshot
+        except Exception:
+            # Ante una comparación imposible, es más seguro advertir al usuario.
+            return True
+
+
+    def _update_window_title(self):
+        """Actualiza el título según el proyecto actualmente asociado."""
+        if self.current_project_path:
+            name = os.path.basename(self.current_project_path)
+            self.setWindowTitle(f"Editor de Proyecto - {name}")
+        else:
+            self.setWindowTitle("Editor de Proyecto")
+
+
+    def _save_project_to_path(self, final_path: str, *, show_success: bool = True) -> bool:
+        """
+        Persiste el proyecto actual en ``final_path``.
+
+        Devuelve True únicamente si la persistencia terminó correctamente.
+        Esta función concentra la lógica común de Guardar y Guardar como.
+        """
+        try:
+            project_data = self._normalize_scene_data_for_document_state(
+                self.view.get_scene_data()
+            )
+
+            # Guardamos únicamente el alcance derivado de cobertura, no las
+            # interfases. Esto permite reconstruir el estado requerido al reabrir.
+            _, required_rules = self._derive_required_rules()
+            project_data["required_rules"] = sorted(required_rules)
+
             saved_data = self.project_repository.save(
                 final_path,
                 project_data,
@@ -1464,22 +1622,167 @@ class Drawing_Frame(QMainWindow):
 
             self.current_project_path = final_path
 
-            # Después de guardar, trabajar sobre la copia autocontenida del plano
-            # evita depender del archivo de origen seleccionado inicialmente.
-            saved_bg = self.project_repository.resolve_background_path(final_path, saved_data)
+            # Trabajar sobre la copia autocontenida del plano evita depender
+            # del archivo de origen seleccionado inicialmente.
+            saved_bg = self.project_repository.resolve_background_path(
+                final_path,
+                saved_data,
+            )
             if saved_bg is not None:
                 self.view.file_path = str(saved_bg)
 
-            self._show_styled_message_box("Éxito", f"Proyecto guardado en:\n{nombre}")
+            # El proyecto pasa a ser el proyecto activo de la sesión únicamente
+            # después de una persistencia válida.
+            self._update_project_session()
+
+            # Este estado es ahora la nueva línea base para detectar cambios.
+            self._capture_clean_project_snapshot()
+            self._update_window_title()
+
+            if show_success:
+                self._show_styled_message_box(
+                    "Éxito",
+                    f"Proyecto guardado correctamente en:\n{os.path.basename(final_path)}"
+                )
+
+            return True
 
         except ProjectRepositoryError as e:
             print(f"Error guardando: {e}")
-            self._show_styled_message_box("Error", f"No se pudo guardar:\n{e}", QMessageBox.Critical)
+            self._show_styled_message_box(
+                "Error",
+                f"No se pudo guardar:\n{e}",
+                QMessageBox.Critical,
+            )
+            return False
         except Exception as e:
             print(f"Error guardando: {e}")
             import traceback
             traceback.print_exc()
-            self._show_styled_message_box("Error", f"No se pudo guardar:\n{e}", QMessageBox.Critical)
+            self._show_styled_message_box(
+                "Error",
+                f"No se pudo guardar:\n{e}",
+                QMessageBox.Critical,
+            )
+            return False
+
+
+    def _save_current_project(self) -> bool:
+        """
+        Guardar estándar (Ctrl+S).
+
+        - Si el proyecto ya tiene ruta, sobrescribe ese archivo.
+        - Si todavía es un proyecto nuevo, delega en Guardar como.
+        """
+        if not self.current_project_path:
+            return self._save_project_as_dialog()
+
+        return self._save_project_to_path(
+            self.current_project_path,
+            show_success=True,
+        )
+
+
+    def _save_project_as_dialog(self) -> bool:
+        """Solicita un nuevo nombre y guarda el proyecto en /projects."""
+        try:
+            projects_dir_path = projects_dir(create=True)
+
+            dialog = QInputDialog(self)
+            dialog.setWindowTitle("Guardar proyecto como")
+            dialog.setLabelText("Nombre del proyecto (se guardará en /projects):")
+            dialog.setInputMode(QInputDialog.TextInput)
+
+            if self.current_project_path:
+                dialog.setTextValue(os.path.basename(self.current_project_path))
+
+            ok = dialog.exec_()
+            nombre = dialog.textValue().strip()
+
+            if not ok or not nombre:
+                return False
+
+            if not nombre.lower().endswith(".json"):
+                nombre += ".json"
+
+            final_path = str(projects_dir_path / nombre)
+
+            if os.path.exists(final_path):
+                # Si Guardar como apunta exactamente al archivo actual, no hace
+                # falta una confirmación adicional: equivale a Guardar.
+                same_as_current = False
+                if self.current_project_path:
+                    try:
+                        same_as_current = (
+                            os.path.abspath(final_path)
+                            == os.path.abspath(self.current_project_path)
+                        )
+                    except Exception:
+                        same_as_current = False
+
+                if not same_as_current:
+                    reply = self._show_styled_question(
+                        "Sobrescribir",
+                        f"El proyecto '{nombre}' ya existe.\n¿Desea sobrescribirlo?"
+                    )
+                    if reply != QMessageBox.Yes:
+                        return False
+
+            return self._save_project_to_path(final_path, show_success=True)
+
+        except Exception as e:
+            print(f"Error en Guardar como: {e}")
+            self._show_styled_message_box(
+                "Error",
+                f"No se pudo guardar el proyecto:\n{e}",
+                QMessageBox.Critical,
+            )
+            return False
+
+
+    # Alias temporal para llamadas antiguas internas, si quedara alguna.
+    def _save_project_dialog(self):
+        return self._save_project_as_dialog()
+
+
+    def _confirm_pending_changes(self) -> bool:
+        """
+        Resuelve cambios pendientes antes de cerrar o reemplazar el proyecto.
+
+        Devuelve True si la operación solicitada puede continuar y False si
+        debe cancelarse.
+        """
+        if not self._has_unsaved_changes():
+            return True
+
+        msg = QMessageBox(self)
+        msg.setIcon(QMessageBox.Question)
+        msg.setWindowTitle("Cambios sin guardar")
+        msg.setText(
+            "Hay cambios sin guardar en el proyecto.\n"
+            "¿Desea guardarlos antes de continuar?"
+        )
+
+        btn_save = msg.addButton("Guardar", QMessageBox.AcceptRole)
+        btn_discard = msg.addButton("No guardar", QMessageBox.DestructiveRole)
+        btn_cancel = msg.addButton("Cancelar", QMessageBox.RejectRole)
+
+        btn_discard.setObjectName("Danger")
+        btn_cancel.setObjectName("CancelButton")
+        msg.setDefaultButton(btn_save)
+        msg.exec_()
+
+        clicked = msg.clickedButton()
+
+        if clicked == btn_save:
+            # Si es nuevo se abrirá Guardar como. Si el usuario cancela dicho
+            # diálogo o el guardado falla, también se cancela el cierre/apertura.
+            return self._save_current_project()
+
+        if clicked == btn_discard:
+            return True
+
+        return False
 
 
     def _apply_rules_snapshot(self, rules_snapshot):
@@ -1511,6 +1814,10 @@ class Drawing_Frame(QMainWindow):
         if not path:
             return
 
+        # No reemplazar silenciosamente un documento con cambios pendientes.
+        if not self._confirm_pending_changes():
+            return
+
         try:
             project_data = self.project_repository.load(path)
 
@@ -1530,6 +1837,13 @@ class Drawing_Frame(QMainWindow):
                 self.undo_stack.clear()
             except Exception:
                 pass
+
+            # Actualizar sesión solo cuando la apertura y reconstrucción fueron
+            # exitosas. Un archivo rechazado mantiene intacto el proyecto activo.
+            self._update_project_session()
+
+            self._capture_clean_project_snapshot()
+            self._update_window_title()
 
             self._show_styled_message_box("Proyecto", "Proyecto cargado correctamente.")
 
@@ -1580,9 +1894,16 @@ class Drawing_Frame(QMainWindow):
         return QMessageBox.Yes if msg.clickedButton() == yes_btn else QMessageBox.No
 
     def closeEvent(self, event):
+        # Antes de cerrar, proteger cualquier cambio real del documento.
+        if not self._confirm_pending_changes():
+            event.ignore()
+            return
+
         self.settings.setValue("geometry", self.saveGeometry())
         self.settings.setValue("state", self.saveState())
-        self.hide(); self.closed.emit(); event.accept()
+
+        self.closed.emit()
+        event.accept()
 
     def _get_current_edge_value_from_input(self):
         """

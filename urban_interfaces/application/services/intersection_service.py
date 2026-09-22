@@ -68,7 +68,11 @@ class IntersectionService:
         -------
         list[ComputedIntersection]
         """
-        valid_items = self._filter_valid_items(items, scene=scene)
+        valid_items = self._filter_valid_items(
+            items,
+            factor_registry=factor_registry,
+            scene=scene,
+        )
         n = len(valid_items)
         if n < 2:
             return []
@@ -99,7 +103,30 @@ class IntersectionService:
     # ============================================================
     # 1) Filtrado de items válidos
     # ============================================================
-    def _filter_valid_items(self, items: Iterable[Any], scene=None) -> List[Any]:
+    def _filter_valid_items(
+        self,
+        items: Iterable[Any],
+        factor_registry: FactorRegistry,
+        scene=None,
+    ) -> List[Any]:
+        """
+        Filtra únicamente por pertenencia lógica al proyecto/escenario.
+
+        IMPORTANTE:
+        ``QGraphicsItem.isVisible()`` NO participa de esta decisión. La
+        visibilidad pertenece a la capa de presentación y puede cambiar por
+        filtros de Main_Frame. Ocultar una figura para analizar resultados no
+        debe borrar esa figura ni sus interfases del modelo lógico.
+
+        Una figura participa si:
+        - existe y sigue perteneciendo a la escena indicada;
+        - dispone de geometría;
+        - tiene un FactorModel asociado;
+        - el factor está lógicamente activo (alive=True).
+
+        De este modo:
+            filtro visual != participación en el cálculo.
+        """
         valid_items = []
 
         for s in items:
@@ -113,7 +140,28 @@ class IntersectionService:
                 if not hasattr(s, "path"):
                     continue
 
-                if not hasattr(s, "isVisible") or not s.isVisible():
+                # Resolver el FactorModel sin depender de la visibilidad Qt.
+                model = None
+
+                try:
+                    model = factor_registry.get_by_item(s)
+                except Exception:
+                    model = None
+
+                if model is None:
+                    try:
+                        fid = s.get_id() if hasattr(s, "get_id") else None
+                        if fid is not None:
+                            model = factor_registry.get(int(fid))
+                    except Exception:
+                        model = None
+
+                # Una figura sin modelo no puede formar una interfase válida.
+                if model is None:
+                    continue
+
+                # alive=False sí es estado lógico, por lo que deja de participar.
+                if not bool(getattr(model, "alive", True)):
                     continue
 
                 valid_items.append(s)

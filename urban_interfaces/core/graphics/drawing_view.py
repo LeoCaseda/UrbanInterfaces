@@ -55,6 +55,13 @@ class DrawingView(QGraphicsView):
 
         self._next_shape_id = 1
         self._intersection_visuals = []
+
+        # Filtro exclusivamente VISUAL de interfases por orden de superposición.
+        # 0 = mostrar todos los órdenes disponibles.
+        # 2, 3, ... = mostrar únicamente interfases de ese orden.
+        # Este valor nunca modifica IntersectionRegistry ni el cálculo lógico.
+        self._superposition_filter_level = 0
+
         self._intersection_timer = QTimer()
         self._intersection_timer.setSingleShot(True)
         self._intersection_timer.timeout.connect(self._delayed_show_intersections)
@@ -87,6 +94,21 @@ class DrawingView(QGraphicsView):
         self.draw_mode = "Polyline" if self.enable_drawing else "Select"
         # --- Modo selección solo-visual (Main_frame) ---
         self.read_only_select = (not self.enable_drawing)
+
+        # En Main_Frame el plano debe adaptarse automáticamente al tamaño
+        # disponible mientras el usuario no haya hecho zoom/pan manual.
+        self._auto_fit_background_on_resize = bool(self.read_only_select)
+        self._fitting_background = False
+
+        # Debounce para evitar llamar fitInView repetidamente durante
+        # una maximización/redimensión continua de la ventana.
+        self._background_resize_timer = QTimer(self)
+        self._background_resize_timer.setSingleShot(True)
+        self._background_resize_timer.setInterval(80)
+        self._background_resize_timer.timeout.connect(
+            lambda: self.fit_background_to_view(force=True)
+        )
+
         # --- Overlay para resaltar selección de figura (solo visual) ---
         self._selection_overlay = None
         # --- Overlay para resaltar selección de interseccion (solo visual) ---
@@ -371,6 +393,142 @@ class DrawingView(QGraphicsView):
         return QBrush(QColor(255, 0, 0, a), Qt.SolidPattern)
 
 
+    def _visible_factor_ids(self) -> set:
+        """
+        IDs de factores actualmente visibles en la capa gráfica.
+
+        Se usa únicamente para decidir qué interfases se muestran cuando hay
+        filtros visuales activos. No modifica FactorRegistry ni
+        IntersectionRegistry.
+        """
+        visible_ids = set()
+
+        for item in list(getattr(self, "shapes", [])):
+            try:
+                if item is None or not item.isVisible():
+                    continue
+
+                fid = item.get_id() if hasattr(item, "get_id") else None
+                if fid is None:
+                    continue
+
+                model = self.factor_registry.get(int(fid))
+                if model is None or not bool(getattr(model, "alive", True)):
+                    continue
+
+                visible_ids.add(int(fid))
+            except Exception:
+                continue
+
+        return visible_ids
+
+
+    def _intersection_matches_visual_filters(self, model, visible_factor_ids=None) -> bool:
+        """
+        Decide si una interfase debe MOSTRARSE.
+
+        La decisión visual combina:
+        1) filtros que ya ocultaron factores (componente / combinación / NIA);
+        2) filtro por orden exacto de superposición.
+
+        La interfase sigue existiendo en IntersectionRegistry aunque aquí
+        devuelva False.
+        """
+        if model is None:
+            return False
+
+        if visible_factor_ids is None:
+            visible_factor_ids = self._visible_factor_ids()
+
+        # Para reproducir el comportamiento visual esperado de los filtros de
+        # factores, una interfase se muestra solo si todos sus padres están
+        # visibles en ese momento.
+        try:
+            parent_ids = {int(fid) for fid in model.parent_ids}
+        except Exception:
+            return False
+
+        if not parent_ids.issubset(visible_factor_ids):
+            return False
+
+        # 0 significa "sin filtro de superposición".
+        try:
+            level = int(getattr(self, "_superposition_filter_level", 0) or 0)
+        except Exception:
+            level = 0
+
+        if level <= 0:
+            return True
+
+        try:
+            return int(model.order) == level
+        except Exception:
+            return False
+
+
+    def _apply_intersection_visual_filters(self):
+        """
+        Actualiza solo la visibilidad de los QGraphicsPathItem de interfases.
+
+        No recalcula geometría y, especialmente, NO toca
+        IntersectionRegistry. Esto mantiene separada la capa de análisis
+        visual del modelo lógico usado por la simulación.
+        """
+        visible_factor_ids = self._visible_factor_ids()
+
+        for visual in list(getattr(self, "_intersection_visuals", [])):
+            try:
+                iid = visual.data(0)
+                model = self.intersection_registry.get(iid) if isinstance(iid, str) else None
+
+                visual.setVisible(
+                    self._intersection_matches_visual_filters(
+                        model,
+                        visible_factor_ids=visible_factor_ids,
+                    )
+                )
+            except Exception:
+                try:
+                    visual.setVisible(False)
+                except Exception:
+                    pass
+
+        try:
+            self.scene.update()
+            self.viewport().update()
+        except Exception:
+            pass
+
+
+    def filter_by_superposition_level(self, level: int):
+        """
+        Filtro VISUAL por orden exacto de superposición.
+
+        level = 0:
+            muestra todos los órdenes compatibles con los demás filtros.
+
+        level = 2:
+            muestra únicamente interfases 2x.
+
+        level = 3:
+            muestra únicamente interfases 3x.
+
+        etc.
+
+        El filtro no elimina ni recalcula las interfases lógicas.
+        """
+        try:
+            level = int(level)
+        except Exception:
+            level = 0
+
+        if level < 0:
+            level = 0
+
+        self._superposition_filter_level = level
+        self._apply_intersection_visual_filters()
+
+
     def _delayed_show_intersections(self):
         """
         Recalcula intersecciones usando IntersectionService
@@ -524,6 +682,8 @@ class DrawingView(QGraphicsView):
         # ------------------------------------------------------------
         MIN_BOUNDS = 1.0
 
+        visible_factor_ids = self._visible_factor_ids()
+
         for r in results:
             try:
                 qpath = self._shapely_geom_to_qpath(r.geom)
@@ -549,6 +709,16 @@ class DrawingView(QGraphicsView):
                 visual_item.setFlag(QGraphicsPathItem.ItemIsFocusable, False)
 
                 visual_item.setData(0, r.model.intersection_id)
+
+                # La interfase visual se crea siempre. Los filtros solo cambian
+                # su visibilidad, de modo que al variar un filtro no sea
+                # necesario recalcular ni recrear el modelo lógico.
+                visual_item.setVisible(
+                    self._intersection_matches_visual_filters(
+                        r.model,
+                        visible_factor_ids=visible_factor_ids,
+                    )
+                )
 
                 area = 0.0
                 coef = 0.0
@@ -684,7 +854,26 @@ class DrawingView(QGraphicsView):
     def get_zoom_percent(self) -> float:
         return round(self.transform().m11() * 100.0, 1)
 
+    def _disable_background_autofit_for_manual_navigation(self):
+        """Preserva zoom/pan manual en Main_Frame frente a futuros resize."""
+        if getattr(self, "read_only_select", False):
+            self._auto_fit_background_on_resize = False
+
+    def enable_background_autofit(self, refit: bool = True):
+        """Reactiva el ajuste automático del plano en Main_Frame."""
+        if not getattr(self, "read_only_select", False):
+            return
+
+        self._auto_fit_background_on_resize = True
+
+        if refit and getattr(self, "_background_item", None) is not None:
+            QTimer.singleShot(
+                0,
+                lambda: self.fit_background_to_view(force=True)
+            )
+
     def zoom_to_percent(self, percent: float):
+        self._disable_background_autofit_for_manual_navigation()
         if percent < 10:
             percent = 10
         elif percent > 400:
@@ -694,16 +883,19 @@ class DrawingView(QGraphicsView):
         self.scale(scale, scale)
 
     def zoom_in_at_cursor(self):
+        self._disable_background_autofit_for_manual_navigation()
         self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
         self.scale(1.15, 1.15)
         self.zoomChanged.emit(self.get_zoom_percent())
 
     def zoom_out_at_cursor(self):
+        self._disable_background_autofit_for_manual_navigation()
         self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
         self.scale(1 / 1.15, 1 / 1.15)
         self.zoomChanged.emit(self.get_zoom_percent())
 
     def zoom_to_percent_at(self, percent: float):
+        self._disable_background_autofit_for_manual_navigation()
         percent = max(10.0, min(400.0, float(percent)))
         current_zoom = self.transform().m11()
         target_zoom = percent / 100.0
@@ -756,6 +948,11 @@ class DrawingView(QGraphicsView):
         self._background_item = item
         self.file_path = path
 
+        # Cada proyecto recién cargado en Main_Frame vuelve a modo
+        # "ajustar al contenedor" hasta que el usuario haga zoom/pan manual.
+        if getattr(self, "read_only_select", False):
+            self._auto_fit_background_on_resize = True
+
         # La escena debe tener el tamaño real de la imagen.
         self.scene.setSceneRect(item.boundingRect())
 
@@ -800,6 +997,10 @@ class DrawingView(QGraphicsView):
             QTimer.singleShot(100, self.fit_background_to_view)
             return
 
+        if getattr(self, "_fitting_background", False):
+            return
+
+        self._fitting_background = True
         try:
             self.resetTransform()
             self.scene.setSceneRect(item.boundingRect())
@@ -808,13 +1009,36 @@ class DrawingView(QGraphicsView):
             self._pending_background_fit = False
         except Exception:
             pass
+        finally:
+            self._fitting_background = False
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
 
-        # Si la imagen se cargó antes de que el viewport tenga tamaño real,
-        # la ajustamos apenas la vista reciba su tamaño definitivo.
-        if getattr(self, "_pending_background_fit", False):
+        # Drawing_Frame:
+        # solo completa el ajuste inicial pendiente; después respeta
+        # el zoom/pan del usuario como hasta ahora.
+        if not getattr(self, "read_only_select", False):
+            if getattr(self, "_pending_background_fit", False):
+                QTimer.singleShot(0, self.fit_background_to_view)
+            return
+
+        # Main_Frame:
+        # mientras permanezca en modo auto-fit, cada cambio de tamaño
+        # (incluida maximización/restauración) reajusta el plano al viewport.
+        if (
+            getattr(self, "_auto_fit_background_on_resize", False)
+            and getattr(self, "_background_item", None) is not None
+            and not getattr(self, "_fitting_background", False)
+        ):
+            try:
+                self._background_resize_timer.start()
+            except Exception:
+                QTimer.singleShot(
+                    80,
+                    lambda: self.fit_background_to_view(force=True)
+                )
+        elif getattr(self, "_pending_background_fit", False):
             QTimer.singleShot(0, self.fit_background_to_view)
 
     def set_pen_width(self, width: float):
@@ -933,6 +1157,7 @@ class DrawingView(QGraphicsView):
 
     def wheelEvent(self, event):
         if event.modifiers() & Qt.ControlModifier:
+            self._disable_background_autofit_for_manual_navigation()
             old_ta = self.transformationAnchor()
             old_ra = self.resizeAnchor()
             self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
@@ -1063,6 +1288,7 @@ class DrawingView(QGraphicsView):
 
     def mousePressEvent(self, event):
         if self.pan_mode and event.button() == Qt.LeftButton:
+            self._disable_background_autofit_for_manual_navigation()
             self._panning = True
             self._pan_last = event.pos()
             self.setCursor(Qt.ClosedHandCursor)
@@ -2728,7 +2954,8 @@ class DrawingView(QGraphicsView):
 
             item.setVisible(item_component == target)
 
-        self.show_intersections()
+        # Filtro de análisis: solo cambia lo mostrado; el registro lógico no se recalcula.
+        self._apply_intersection_visual_filters()
 
     def filter_by_multiple_indices(self, indices):
         """
@@ -2791,7 +3018,8 @@ class DrawingView(QGraphicsView):
 
             item.setVisible(comp_idx in idx_set)
 
-        self.show_intersections()
+        # Filtro de análisis: solo cambia lo mostrado; el registro lógico no se recalcula.
+        self._apply_intersection_visual_filters()
 
     def filter_by_nia_levels(self, niveles_activos: set):
         """
@@ -2847,6 +3075,6 @@ class DrawingView(QGraphicsView):
             # Mostrar u ocultar dependiendo de si su nivel está en los botones activos
             item.setVisible(nivel_entero in niveles_activos)
 
-        # Siempre hay que recalcular las intersecciones visuales al ocultar/mostrar cosas
-        self.show_intersections()
+        # Filtro de análisis: solo cambia lo mostrado; el registro lógico no se recalcula.
+        self._apply_intersection_visual_filters()
 

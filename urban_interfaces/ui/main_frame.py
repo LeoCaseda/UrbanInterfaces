@@ -99,12 +99,18 @@ class Main_Frame(QWidget):
     
     closed = pyqtSignal()
     
-    def __init__(self, rules=None, parent=None):
+    def __init__(self, rules=None, project_path=None, parent=None):
         super().__init__(parent)
         
         self.setAttribute(Qt.WA_DeleteOnClose, True)
         self.setStyle(QStyleFactory.create("Fusion"))
         self.setObjectName("MainFrame") 
+
+        self._rules_were_provided = bool(
+            isinstance(rules, dict)
+            and isinstance(rules.get("reglas"), dict)
+        )
+        self._startup_project_path = str(project_path) if project_path else None
 
         self.rules = rules or {"threshold": 4.0}
         self.reglas_calculo = self.generar_reglas_para_calculo()
@@ -481,8 +487,24 @@ class Main_Frame(QWidget):
 
         row_sup = QHBoxLayout()
         self.spin_super = QSpinBox()
-        self.spin_super.setRange(0, 32)
+
+        max_superposition = 9
+        try:
+            max_superposition = int(
+                getattr(self.view.intersection_service, "max_order", 9)
+            )
+        except Exception:
+            pass
+
+        self.spin_super.setRange(0, max_superposition)
         self.spin_super.setValue(0)
+        self.spin_super.setSpecialValueText("Todos")
+        self.spin_super.setToolTip(
+            "Todos: muestra todas las interfases.\n"
+            "2: muestra solo superposiciones exactas de 2 factores.\n"
+            "3: muestra solo superposiciones exactas de 3 factores, etc."
+        )
+
         row_sup.addWidget(self.spin_super)
         row_sup.addStretch(1)
         
@@ -522,7 +544,21 @@ class Main_Frame(QWidget):
         root.addWidget(splitter)
         self.setLayout(root)
         
-        self._try_autoload_rules()
+        # Cuando Main_Frame es abierto desde ProjectSession, las reglas del
+        # proyecto tienen prioridad sobre el último archivo global usado.
+        if not self._rules_were_provided:
+            self._try_autoload_rules()
+
+        # Ruta rápida: un proyecto completo se abre directamente al entrar a
+        # simulación, sin volver a pedirlo al usuario.
+        if self._startup_project_path:
+            QTimer.singleShot(
+                0,
+                lambda p=self._startup_project_path: self._load_project_from_path(
+                    p,
+                    show_success=False,
+                ),
+            )
 
     def _start_demo(self):
         """
@@ -1617,38 +1653,26 @@ class Main_Frame(QWidget):
             project_data = self._apply_snapshot_to_project_data(project_data)
 
             # ------------------------------------------------------------
-            # Gestionar imagen de fondo
+            # Guardar mediante ProjectRepository
             # ------------------------------------------------------------
-            bg_path_origen = getattr(self.view, "file_path", None)
-
-            if bg_path_origen and os.path.exists(bg_path_origen):
-                imagenes_central_dir = os.path.join(project_root, "imagenes")
-                os.makedirs(imagenes_central_dir, exist_ok=True)
-
-                nombre_img = os.path.basename(bg_path_origen)
-                destino_img = os.path.join(imagenes_central_dir, nombre_img)
-
-                if os.path.abspath(bg_path_origen) != os.path.abspath(destino_img):
-                    try:
-                        import shutil
-                        shutil.copy2(bg_path_origen, destino_img)
-                    except Exception as e:
-                        print(f"[save] Error copiando imagen: {e}")
-
-                ruta_relativa = os.path.relpath(
-                    destino_img,
-                    start=os.path.dirname(final_path)
-                )
-
-                project_data["background_image"] = ruta_relativa.replace("\\", "/")
-
-            # ------------------------------------------------------------
-            # Escribir JSON
-            # ------------------------------------------------------------
-            with open(final_path, "w", encoding="utf-8") as f:
-                json.dump(project_data, f, indent=4, ensure_ascii=False)
+            saved_data = self.project_repository.save(
+                final_path,
+                project_data,
+                background_source=getattr(self.view, "file_path", None),
+                rules=self.rules,
+            )
 
             self._current_project_path = final_path
+
+            # Trabajar sobre la copia autocontenida del plano,
+            # si el proyecto posee imagen base.
+            saved_bg = self.project_repository.resolve_background_path(
+                final_path,
+                saved_data
+            )
+
+            if saved_bg is not None:
+                self.view.file_path = str(saved_bg)
 
             QMessageBox.information(
                 self,
@@ -1797,103 +1821,91 @@ class Main_Frame(QWidget):
             pass
         
     def _on_load_project_clicked(self):
-        """
-        Carga un proyecto en la ventana de simulación.
-
-        La lectura y validación se delegan en ProjectRepository. El estado de
-        Main_Frame solo se modifica después de que el archivo haya superado la
-        validación sintáctica y estructural.
-
-        Reconstruye:
-        - imagen de fondo;
-        - figuras;
-        - FactorRegistry;
-        - IntersectionRegistry;
-        - SimulationEngine.
-        """
-        path, _ = QFileDialog.getOpenFileName(self, "Cargar Proyecto", "", "Proyecto (*.json)")
-
+        """Selecciona un proyecto y delega la carga en el flujo único."""
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Cargar Proyecto",
+            "",
+            "Proyecto (*.json)",
+        )
         if not path:
             return
 
-        # ------------------------------------------------------------
-        # 1. Leer y validar ANTES de tocar el estado actual.
-        # ------------------------------------------------------------
+        self._load_project_from_path(path, show_success=True)
+
+    def _load_project_from_path(self, path, *, show_success=True):
+        """Carga un proyecto ya conocido sin volver a solicitar su ruta.
+
+        Se utiliza tanto por el selector manual como por la ruta rápida enviada
+        desde Login_Frame. La validación ocurre antes de alterar la escena.
+        """
+        if not path:
+            return False
+
         try:
             project_data = self.project_repository.load(path)
         except ProjectRepositoryError as exc:
             QMessageBox.critical(
                 self,
                 "Error",
-                f"No se pudo abrir:\n{exc}"
+                f"No se pudo abrir:\n{exc}",
             )
-            return
+            return False
 
-        # ------------------------------------------------------------
-        # 2. Solo un proyecto válido llega a reconstruir Main_Frame.
-        # ------------------------------------------------------------
         try:
             if not hasattr(self, "view") or self.view is None:
                 QMessageBox.critical(
                     self,
                     "Error",
-                    "La vista no está inicializada."
+                    "La vista no está inicializada.",
                 )
-                return
+                return False
 
-            # Carpeta base del JSON para resolver recursos relativos.
+            # Los proyectos autocontenidos tienen prioridad sobre cualquier
+            # biblioteca global de reglas cargada anteriormente.
+            snapshot = project_data.get("rules")
+            if isinstance(snapshot, dict) and isinstance(snapshot.get("reglas"), dict):
+                self._apply_rules_data(snapshot)
+
             project_dir = self.project_repository.project_base_dir(path)
 
-            # Cargar escena completa.
             self.view.load_scene_from_data(
                 project_data,
-                project_base_dir=project_dir
+                project_base_dir=project_dir,
             )
 
-            # La ruta actual se actualiza recién después de una reconstrucción
-            # válida de la escena.
-            self._current_project_path = path
+            self._current_project_path = str(path)
 
-            # Recalcular intersecciones inmediatamente.
             try:
                 self.view.refresh_intersections(
                     immediate=True,
-                    reason="main_frame_load_project"
+                    reason="main_frame_load_project",
                 )
             except Exception:
                 pass
 
-            # Crear motor de simulación con los registros reconstruidos.
             self.simulation_engine = SimulationEngine(
                 self.view.factor_registry,
                 self.view.intersection_registry,
-                self.reglas_calculo
+                self.reglas_calculo,
             )
 
-            # Las intersecciones arrancan como condiciones iniciales derivadas
-            # de los factores cargados.
             self._reset_intersections_to_initial_from_parents()
-
-            # Guardamos el escenario inicial cargado.
             self._capture_scenario_snapshot()
 
             self.project_loaded = True
             self.current_tick = 0
 
-            # La estructura base mantiene los controles visibles, pero solo
-            # los habilita cuando existe un proyecto sobre el cual operar.
             self.btn_start.setEnabled(True)
             self.btn_reset.setEnabled(True)
             self.btn_stop.setEnabled(False)
             self.lbl_ticks.setText("Ticks: 0")
 
-            # Limpiar panel hasta que el usuario seleccione una figura/intersección.
             try:
                 self._update_properties_panel({})
             except Exception:
                 pass
 
-            # Contadores para verificar carga.
             try:
                 factor_count = len(self.view.factor_registry.all())
             except Exception:
@@ -1904,13 +1916,16 @@ class Main_Frame(QWidget):
             except Exception:
                 inter_count = 0
 
-            QMessageBox.information(
-                self,
-                "Éxito",
-                "Proyecto cargado correctamente.\n\n"
-                f"Factores cargados: {factor_count}\n"
-                f"Intersecciones detectadas: {inter_count}"
-            )
+            if show_success:
+                QMessageBox.information(
+                    self,
+                    "Éxito",
+                    "Proyecto cargado correctamente.\n\n"
+                    f"Factores cargados: {factor_count}\n"
+                    f"Intersecciones detectadas: {inter_count}",
+                )
+
+            return True
 
         except Exception as e:
             import traceback
@@ -1921,8 +1936,9 @@ class Main_Frame(QWidget):
             QMessageBox.critical(
                 self,
                 "Error",
-                f"El proyecto pasó la validación, pero no pudo reconstruirse:\n{e}"
+                f"El proyecto pasó la validación, pero no pudo reconstruirse:\n{e}",
             )
+            return False
 
     def _on_change_image_clicked(self):
         """Carga la imagen de fondo seleccionando un archivo local."""
@@ -1937,20 +1953,14 @@ class Main_Frame(QWidget):
             
     def _on_factor_filter_changed(self, text):
         """
-        Llamado cuando el usuario cambia el valor del combo de factores.
+        Aplica un filtro exclusivamente visual por componente.
+
+        No recalcula ni modifica IntersectionRegistry.
         """
         self._clear_active_selection(reason="factor_filter_changed")
 
         if hasattr(self, "view") and self.view:
             self.view.filter_by_component(text)
-
-            try:
-                self.view.refresh_intersections(
-                    immediate=True,
-                    reason="main_frame_filter_component"
-                )
-            except Exception:
-                pass
 
     def _on_combo_buttons_changed(self):
         """
@@ -1997,37 +2007,31 @@ class Main_Frame(QWidget):
 
     def _on_superposition_ok_clicked(self):
         """
-        Aplica el filtro por nivel de superposición.
+        Muestra únicamente interfases del orden exacto seleccionado.
 
-        Por ahora limpia la selección activa y deja preparado el lugar
-        para implementar la lógica real del filtro.
+        0 / "Todos" no aplica filtro de superposición.
+        El filtro es exclusivamente visual: no modifica IntersectionRegistry
+        ni los factores que participan de la simulación.
         """
         self._clear_active_selection(reason="superposition_ok")
 
-        nivel = self.spin_super.value()
+        nivel = int(self.spin_super.value())
 
-        # Pendiente: implementar lógica real de filtrado por superposición.
-        # Ejemplo futuro:
-        # if hasattr(self, "view") and self.view:
-        #     self.view.filter_by_superposition_level(nivel)
-
-        print(f"[superposición] Nivel seleccionado: {nivel}")
+        if hasattr(self, "view") and self.view:
+            self.view.filter_by_superposition_level(nivel)
 
 
     def _on_superposition_cancel_clicked(self):
         """
-        Cancela o resetea el filtro por superposición.
+        Quita el filtro visual por nivel de superposición.
         """
         self._clear_active_selection(reason="superposition_cancel")
 
         self.spin_super.setValue(0)
 
-        # Pendiente: resetear filtro real de superposición cuando exista.
-        # Ejemplo futuro:
-        # if hasattr(self, "view") and self.view:
-        #     self.view.filter_by_superposition_level(0)
-
-        print("[superposición] Filtro cancelado")
+        if hasattr(self, "view") and self.view:
+            self.view.filter_by_superposition_level(0)
+    
 
     def _clear_active_selection(self, reason: str = ""):
         """
@@ -2152,53 +2156,59 @@ class Main_Frame(QWidget):
         if path:
             self._load_rules_from_path(path)
 
-    def _load_rules_from_path(self, path):
-        """Lógica central de carga (usada por autoloader y botón manual)."""
+    def _apply_rules_data(self, data):
+        """Aplica en memoria una biblioteca ya validada de reglas."""
+        if not isinstance(data, dict):
+            return False
+        if "factores" not in data or "reglas" not in data:
+            print("El JSON no tiene el formato de reglas correcto.")
+            return False
+        if not isinstance(data.get("factores"), list) or not isinstance(data.get("reglas"), dict):
+            print("El JSON no tiene el formato de reglas correcto.")
+            return False
+
+        self.rules_data = data
+        self.factor_names = data["factores"]
+
+        self.rules = data
+        self.reglas_calculo = self.generar_reglas_para_calculo()
+
+        self.allowed_factors_strings = data.get("factores", [])
+        meta_raw = data.get("metadata_categorias", {})
+        self.categories_map = {int(k): v for k, v in meta_raw.items()}
+
+        if hasattr(self, "view") and self.view is not None:
+            self.view.current_factors = self.allowed_factors_strings
+            self.view.categories_map = self.categories_map
+
+        self.cmb_factor.blockSignals(True)
         try:
-            with open(path, 'r', encoding='utf-8') as f:
-                data = json.load(f)
-
-            if "factores" not in data or "reglas" not in data:
-                # Si falla, no mostramos error crítico, solo print para no molestar al inicio
-                print("El archivo JSON no tiene el formato de reglas correcto.")
-                return
-
-            # Guardar datos
-            self.rules_data = data
-            self.factor_names = data["factores"]
-
-            # Actualizar reglas activas del Main_Frame
-            self.rules = data
-            self.reglas_calculo = self.generar_reglas_para_calculo()
-            
-            self.allowed_factors_strings = data.get("factores", [])
-            meta_raw = data.get("metadata_categorias", {})
-            self.categories_map = {int(k): v for k, v in meta_raw.items()}
-
-            # Sincronizar reglas/categorías con la vista
-            if hasattr(self, "view") and self.view is not None:
-                self.view.current_factors = self.allowed_factors_strings
-                self.view.categories_map = self.categories_map
-            # --------------------------------------------------------------
-
-            # 1. Actualizar Combo de Factores (Ahora sí lo habilitamos)
-            self.cmb_factor.blockSignals(True)
             self.cmb_factor.clear()
             self.cmb_factor.addItem("Seleccione un factor")
             self.cmb_factor.addItems(self.factor_names)
             self.cmb_factor.setEnabled(True)
+        finally:
             self.cmb_factor.blockSignals(False)
 
-            self._update_combo_buttons_labels(self.factor_names)
+        self._update_combo_buttons_labels(self.factor_names)
 
-            # La carga del proyecto ya está disponible desde el inicio.
-            # Cargar reglas actualiza filtros y catálogo, pero no habilita/deshabilita
-            # la posibilidad de abrir un proyecto.
-            
+        try:
+            self.chart.threshold = float(self.rules.get("threshold", 4.0))
+            self.chart.draw_bars()
+        except Exception:
+            pass
 
+        return True
+
+    def _load_rules_from_path(self, path):
+        """Carga una biblioteca externa y delega su aplicación en memoria."""
+        try:
+            with open(path, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+            return self._apply_rules_data(data)
         except Exception as e:
             print(f"Error cargando reglas: {e}")
-            # No usar QMessageBox aquí si es autoload, para que sea silencioso
+            return False
 
     def _update_combo_buttons_labels(self, factor_list):
         """

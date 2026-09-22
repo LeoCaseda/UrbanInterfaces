@@ -179,6 +179,15 @@ class ProjectRepository:
                 "Proyecto incompatible o incompleto: el snapshot de reglas del proyecto no es válido."
             )
 
+        # Metadata opcional incorporada en 3.6 para poder recuperar de forma
+        # directa el alcance de cobertura sin persistir las interfases derivadas.
+        if "required_rules" in data:
+            required_rules = data.get("required_rules")
+            if not isinstance(required_rules, list) or not all(isinstance(x, str) for x in required_rules):
+                raise ProjectRepositoryError(
+                    "Proyecto incompatible o incompleto: el campo 'required_rules' debe ser una lista de textos."
+                )
+
         # Validaciones de coherencia básicas. No se intenta validar aquí toda la
         # semántica gráfica, pero sí evitar estados claramente parciales.
         for index, item in enumerate(items):
@@ -209,6 +218,36 @@ class ProjectRepository:
             return (major, minor) >= (2, 1)
         except (TypeError, ValueError):
             return True
+
+
+    def update_rules_snapshot(
+        self,
+        project_path: str | os.PathLike,
+        rules: Dict[str, Any],
+        *,
+        required_rules: Optional[list[str] | set[str] | tuple[str, ...]] = None,
+    ) -> Dict[str, Any]:
+        """Actualiza únicamente el snapshot de reglas de un proyecto existente.
+
+        No reconstruye la escena ni toca los assets. Se usa desde el flujo de
+        integración cuando el usuario configura reglas después de haber guardado
+        el proyecto.
+        """
+        path = self._normalize_project_path(project_path, require_exists=True)
+        data = self.load(path)
+
+        if not isinstance(rules, dict):
+            raise ProjectRepositoryError("Las reglas del proyecto deben ser un diccionario.")
+
+        data = deepcopy(data)
+        data["rules"] = deepcopy(rules)
+
+        if required_rules is not None:
+            normalized = sorted({str(x).strip() for x in required_rules if str(x).strip()})
+            data["required_rules"] = normalized
+
+        self._atomic_write_json(path, data)
+        return data
 
     def assets_dir_for(self, project_path: str | os.PathLike, *, create: bool = False) -> Path:
         path = self._normalize_project_path(project_path)
