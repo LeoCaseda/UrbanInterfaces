@@ -10,9 +10,11 @@ from PyQt5.QtWidgets import (
     QMessageBox,
     QApplication,
     QStyleFactory,
+    QHBoxLayout, QFrame, QScrollArea, QSizePolicy,
+    QStyle, QStyleOptionButton, QStylePainter,
 )
-from PyQt5.QtCore import Qt, pyqtSignal, QTimer
-from PyQt5.QtGui import QIcon
+from PyQt5.QtCore import Qt, pyqtSignal, QTimer, QEvent, QPointF, QRectF
+from PyQt5.QtGui import QIcon, QPixmap, QPainter, QPen, QColor, QPainterPath, QLinearGradient
 
 from .main_frame import Main_Frame
 from .drawing_frame import Drawing_Frame
@@ -24,67 +26,349 @@ from ..persistence.project_repository import ProjectRepository, ProjectRepositor
 from ..utils.paths import resource_path
 
 
+def _home_label(text, name):
+    label = QLabel(text)
+    label.setObjectName(name)
+    label.setTextFormat(Qt.PlainText)
+    return label
+
+
+def _home_icon(kind, color, size=26):
+    """Iconos vectoriales locales: no requieren fuentes ni paquetes extra."""
+    pixmap = QPixmap(size * 2, size * 2)
+    pixmap.setDevicePixelRatio(2)
+    pixmap.fill(Qt.transparent)
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.Antialiasing)
+    painter.scale(size / 24.0, size / 24.0)
+    painter.setPen(QPen(QColor(color), 1.65, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+    painter.setBrush(Qt.NoBrush)
+    path = QPainterPath()
+    if kind == "pencil":
+        path.moveTo(3, 17)
+        for x, y in [(3, 21), (7, 20), (21, 6), (17, 2), (3, 17)]:
+            path.lineTo(x, y)
+        path.moveTo(14, 5)
+        path.lineTo(18, 9)
+    elif kind == "folder":
+        path.moveTo(2, 6)
+        for x, y in [(9, 6), (11, 9), (22, 9), (22, 21), (2, 21), (2, 6)]:
+            path.lineTo(x, y)
+    elif kind == "rules":
+        for y, x in [(5, 7), (12, 16), (19, 10)]:
+            painter.drawLine(QPointF(2, y), QPointF(x - 3, y))
+            painter.drawLine(QPointF(x + 3, y), QPointF(22, y))
+            painter.drawEllipse(QPointF(x, y), 2.6, 2.6)
+    elif kind == "play":
+        path.moveTo(5, 2)
+        path.lineTo(21, 12)
+        path.lineTo(5, 22)
+        path.closeSubpath()
+    elif kind == "lock":
+        painter.drawRoundedRect(QRectF(5, 10, 14, 11), 1, 1)
+        path.moveTo(8, 10)
+        path.lineTo(8, 7)
+        path.cubicTo(8, 1, 16, 1, 16, 7)
+        path.lineTo(16, 10)
+    elif kind == "brand":
+        painter.drawRect(QRectF(2, 2, 13, 13))
+        painter.drawRect(QRectF(9, 9, 13, 13))
+    else:
+        path.moveTo(9, 6)
+        path.lineTo(15, 12)
+        path.lineTo(9, 18)
+    painter.drawPath(path)
+    painter.end()
+    return pixmap
+
+
+class _HomeActionButton(QPushButton):
+    """QPushButton real; conserva text(), clicked y la navegación por teclado."""
+
+    def __init__(self, title, description, icon, primary=False):
+        super().__init__(title)
+        self.setObjectName("HomeAction")
+        self.setProperty("primary", primary)
+        self.setAccessibleName(title)
+        self.setAccessibleDescription(description)
+        self.setFixedHeight(74)
+        self.setFocusPolicy(Qt.StrongFocus)
+        self._icon_kind = icon
+        self._primary = primary
+
+        row = QHBoxLayout(self)
+        row.setContentsMargins(16, 9, 14, 9)
+        row.setSpacing(14)
+        self._icon_label = QLabel()
+        self._icon_label.setFixedSize(26, 26)
+        row.addWidget(self._icon_label)
+        text_column = QVBoxLayout()
+        text_column.setContentsMargins(0, 0, 0, 0)
+        text_column.setSpacing(3)
+        self._title_label = _home_label(title, "HomeActionTitle")
+        self._description_label = _home_label(description, "HomeActionDescription")
+        text_column.addWidget(self._title_label)
+        text_column.addWidget(self._description_label)
+        row.addLayout(text_column, 1)
+        self._end_label = QLabel()
+        self._end_label.setFixedSize(18, 18)
+        row.addWidget(self._end_label)
+        for label in self.findChildren(QLabel):
+            label.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self._refresh_icons()
+
+    def _refresh_icons(self):
+        enabled = self.isEnabled()
+        color = ("#ffffff" if self._primary else "#bfdbfe") if enabled else "#94a3b8"
+        self._icon_label.setPixmap(_home_icon(self._icon_kind, color))
+        self._end_label.setPixmap(_home_icon("arrow" if enabled else "lock", color, 18))
+        self.setCursor(Qt.PointingHandCursor if enabled else Qt.ArrowCursor)
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.EnabledChange and hasattr(self, "_end_label"):
+            self._refresh_icons()
+
+    def paintEvent(self, event):
+        # QSS dibuja el botón; las etiquetas hijas dibujan título y descripción.
+        option = QStyleOptionButton()
+        self.initStyleOption(option)
+        option.text = ""
+        option.icon = QIcon()
+        painter = QStylePainter(self)
+        painter.drawControl(QStyle.CE_PushButton, option)
+
+
+class _HomeCadCanvas(QWidget):
+    """Ilustración decorativa: no representa el proyecto ni una simulación real."""
+
+    def __init__(self):
+        super().__init__()
+        self.setObjectName("HomeCadCanvas")
+        self.setAccessibleName("Ilustración conceptual del modelo de interfases")
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        self._background = QPixmap(str(resource_path("images", "login_cad_background.png")))
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(28, 26, 28, 22)
+        layout.setSpacing(7)
+        layout.addWidget(_home_label("MODELO DE INTERFASES", "HomeCanvasTitle"))
+        layout.addWidget(_home_label("Territorio · Factores · Interacciones", "HomeCanvasSubtitle"))
+        layout.addStretch(1)
+        caption = _home_label("Esquema conceptual", "HomeCanvasCaption")
+        caption.setAlignment(Qt.AlignRight)
+        layout.addWidget(caption)
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        painter.setRenderHint(QPainter.SmoothPixmapTransform)
+        painter.fillRect(self.rect(), QColor("#0b1220"))
+        if not self._background.isNull():
+            # Mantener proporciones al redimensionar; nunca estirar la imagen.
+            w, h = self.width(), self.height()
+            iw, ih = self._background.width(), self._background.height()
+            scale = max(w / iw, h / ih)
+            sw, sh = w / scale, h / scale
+            source = QRectF((iw - sw) / 2, (ih - sh) / 2, sw, sh)
+            painter.drawPixmap(QRectF(self.rect()), self._background, source)
+        else:
+            # Respaldo sencillo si no se copió el recurso gráfico.
+            painter.setPen(QPen(QColor("#1e293b"), 1))
+            for x in range(0, self.width(), 24):
+                painter.drawLine(x, 0, x, self.height())
+            for y in range(0, self.height(), 24):
+                painter.drawLine(0, y, self.width(), y)
+            for dx, dy, color in [(0.15, 0.3, "#60a5fa"), (0.4, 0.45, "#2dd4bf"), (0.3, 0.65, "#fbbf24")]:
+                fill = QColor(color)
+                fill.setAlpha(20)
+                painter.setBrush(fill)
+                painter.setPen(QPen(QColor(color), 1.4))
+                painter.drawRect(QRectF(self.width() * dx, self.height() * dy, self.width() * 0.34, self.height() * 0.2))
+        top = QLinearGradient(0, 0, 0, 155)
+        top.setColorAt(0, QColor(11, 18, 32, 235))
+        top.setColorAt(1, QColor(11, 18, 32, 0))
+        painter.fillRect(QRectF(0, 0, self.width(), 155), top)
+        bottom = QLinearGradient(0, self.height() - 85, 0, self.height())
+        bottom.setColorAt(0, QColor(11, 18, 32, 0))
+        bottom.setColorAt(1, QColor(11, 18, 32, 225))
+        painter.fillRect(QRectF(0, self.height() - 85, self.width(), 85), bottom)
+        painter.setPen(QPen(QColor("#334155"), 1))
+        painter.drawLine(0, 0, 0, self.height())
+
+
+
 class Login_Frame(QWidget):
     loggedIn = pyqtSignal()
 
     def __init__(self, habilitada: bool = False):
         super().__init__()
         self.setObjectName("LoginFrame")
-        self.setWindowTitle("Inicio del Proyecto de Simulación")
-        self.setFixedSize(440, 400)
+        self.setWindowTitle("Interfases | Proyecto de Simulación Ambiental")
+        self.setMinimumSize(920, 580)
+        self.resize(1200, 740)
+        
+        screen = QApplication.primaryScreen()
+        if screen is not None:
+            available = screen.availableGeometry()
+            self.resize(min(1200, max(920, available.width() - 40)),
+                        min(740, max(580, available.height() - 60)))
 
-        # Se conserva por compatibilidad con main.py. El flujo real depende de
-        # ProjectSession, no de este flag heredado.
+        # Compatibilidad con main.py: el flujo real sigue en ProjectSession.
         self.habilitada = bool(habilitada)
-
         self.rules = {}
         self.session = ProjectSession()
         self.rule_requirement_service = RuleRequirementService()
         self.project_repository = ProjectRepository()
         self._child_windows = set()
 
-        layout = QVBoxLayout(self)
-        layout.setAlignment(Qt.AlignCenter)
-        layout.setContentsMargins(30, 30, 30, 30)
-
-        lbl_titulo = QLabel("Proyecto de Simulación Ambiental")
-        lbl_titulo.setAlignment(Qt.AlignCenter)
-        lbl_titulo.setObjectName("Title")
-
         icon_path = resource_path("images", "logo_interfases.ico")
         if icon_path.exists():
             self.setWindowIcon(QIcon(str(icon_path)))
 
-        # Flujo de construcción: proyecto -> reglas -> simulación.
-        # Flujo de reutilización: abrir proyecto completo -> simular.
-        self.btn_crear = QPushButton("Crear / Editar Proyecto")
-        self.btn_crear.setObjectName("PrimaryLarge")
+        root = QVBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
 
-        self.btn_abrir = QPushButton("Abrir Proyecto Existente")
-        self.btn_abrir.setObjectName("PrimaryLarge")
+        header = QFrame()
+        header.setObjectName("HomeHeader")
+        header.setFixedHeight(58)
+        header_row = QHBoxLayout(header)
+        header_row.setContentsMargins(24, 0, 24, 0)
+        header_row.setSpacing(15)
+        brand_icon = QLabel()
+        brand_icon.setPixmap(_home_icon("brand", "#3b82f6", 27))
+        header_row.addWidget(brand_icon)
+        header_row.addWidget(_home_label("INTERFASES", "HomeBrand"))
+        header_row.addWidget(_home_label("│", "HomeHeaderSeparator"))
+        header_row.addWidget(_home_label("Simulación ambiental", "HomeHeaderSubtitle"))
+        header_row.addStretch(1)
+        header_row.addWidget(_home_label("INICIO", "HomeEyebrow"))
+        root.addWidget(header)
 
-        self.btn_cargar = QPushButton("Cargar / Configurar Reglas")
-        self.btn_cargar.setObjectName("PrimaryLarge")
+        body = QHBoxLayout()
+        body.setContentsMargins(0, 0, 0, 0)
+        body.setSpacing(0)
+        # El scroll conserva el acceso a las cuatro acciones con escalas altas.
+        sidebar = QScrollArea()
+        sidebar.setObjectName("HomeSidebar")
+        sidebar.setFrameShape(QFrame.NoFrame)
+        sidebar.setWidgetResizable(True)
+        sidebar.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        sidebar.setFixedWidth(452)
+        panel = QFrame()
+        panel.setObjectName("HomeActionsPanel")
+        sidebar.setWidget(panel)
+        column = QVBoxLayout(panel)
+        column.setContentsMargins(28, 24, 28, 24)
+        column.setSpacing(0)
+        column.addWidget(_home_label("ESPACIO DE TRABAJO", "HomeEyebrow"))
+        column.addSpacing(12)
+        title = _home_label("Proyecto de\nSimulación Ambiental", "HomeTitle")
+        column.addWidget(title)
+        column.addSpacing(10)
+        intro = _home_label("Creá un proyecto o continuá uno existente.", "HomeIntro")
+        intro.setWordWrap(True)
+        column.addWidget(intro)
+        column.addSpacing(24)
 
-        self.btn_simular = QPushButton("Simular Proyecto")
-        self.btn_simular.setObjectName("PrimaryLarge")
+        # Mismos nombres, textos, orden y conexiones que la versión actual.
+        self.btn_crear = _HomeActionButton(
+            "Crear / Editar Proyecto", "Dibujar y organizar el escenario", "pencil", True)
+        self.btn_abrir = _HomeActionButton(
+            "Abrir Proyecto Existente", "Continuar un proyecto guardado", "folder")
+        self.btn_cargar = _HomeActionButton(
+            "Cargar / Configurar Reglas", "Configurar las relaciones requeridas", "rules")
+        self.btn_simular = _HomeActionButton(
+            "Simular Proyecto", "Explorar la evolución del modelo", "play")
+        buttons = [self.btn_crear, self.btn_abrir, self.btn_cargar, self.btn_simular]
+        for index, button in enumerate(buttons):
+            if index:
+                column.addSpacing(10)
+            column.addWidget(button)
+        for first, second in zip(buttons, buttons[1:]):
+            QWidget.setTabOrder(first, second)
 
-        layout.addWidget(lbl_titulo)
-        layout.addSpacing(24)
-        layout.addWidget(self.btn_crear)
-        layout.addSpacing(8)
-        layout.addWidget(self.btn_abrir)
-        layout.addSpacing(8)
-        layout.addWidget(self.btn_cargar)
-        layout.addSpacing(8)
-        layout.addWidget(self.btn_simular)
+        column.addSpacing(18)
+        status = QFrame()
+        status.setObjectName("HomeStatePanel")
+        status_column = QVBoxLayout(status)
+        status_column.setContentsMargins(0, 14, 0, 0)
+        status_column.setSpacing(4)
+        self.lbl_estado_inicio = _home_label("", "HomeStateTitle")
+        self.lbl_ayuda_inicio = _home_label("", "HomeStateHelp")
+        self.lbl_ayuda_inicio.setWordWrap(True)
+        self.lbl_ayuda_inicio.setMinimumHeight(32)
+        status_column.addWidget(self.lbl_estado_inicio)
+        status_column.addWidget(self.lbl_ayuda_inicio)
+        column.addWidget(status)
+        column.addStretch(1)
+        body.addWidget(sidebar)
+        self.cad_canvas = _HomeCadCanvas()
+        body.addWidget(self.cad_canvas, 1)
+        root.addLayout(body, 1)
+
+        footer = QFrame()
+        footer.setObjectName("HomeFooter")
+        footer.setFixedHeight(32)
+        footer_row = QHBoxLayout(footer)
+        footer_row.setContentsMargins(24, 0, 24, 0)
+        footer_row.setSpacing(10)
+        footer_row.addWidget(_home_label("●", "HomeStatusDot"))
+        footer_row.addWidget(_home_label("Entorno de simulación ambiental", "HomeFooterLabel"))
+        footer_row.addStretch(1)
+        self.lbl_proyecto_inicio = _home_label("Sin proyecto activo", "HomeFooterLabel")
+        self.lbl_proyecto_inicio.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        self.lbl_proyecto_inicio.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        footer_row.addWidget(self.lbl_proyecto_inicio, 1)
+        root.addWidget(footer)
 
         self.btn_crear.clicked.connect(self.crear_proyecto)
         self.btn_abrir.clicked.connect(self.abrir_proyecto_existente)
         self.btn_cargar.clicked.connect(self.cargar_reglas)
         self.btn_simular.clicked.connect(self.simular_proyecto)
-
         self.actualizar_disponibilidad_modulos()
+        
+        self.showMaximized()
+
+
+    def keyPressEvent(self, event):
+        if event.key() == Qt.Key.Key_Escape:
+            if self.isFullScreen():
+                self.showNormal()  # Vuelve al tamaño original (1200x740 o el calculado)
+            else:
+                self.showFullScreen()  # Si ya estaba normal, vuelve a pantalla completa (opcional)
+        else:
+            super().keyPressEvent(event)
+            
+    
+    def _actualizar_resumen_inicio(self):
+        """Solo presenta el estado; no altera reglas, sesión ni habilitaciones."""
+        if not self.session.project_valid:
+            title = "Sin proyecto activo"
+            help_text = "Creá o abrí un proyecto para continuar."
+        elif not self.session.has_factors:
+            title = "Proyecto sin factores"
+            help_text = "Agregá factores desde Crear / Editar Proyecto."
+        elif not self.session.rule_scope_known:
+            title = "Proyecto pendiente de actualizar"
+            help_text = "Abrilo en Crear / Editar Proyecto y volvé a guardarlo."
+        elif self.session.can_open_simulator():
+            title = "Listo para simular"
+            help_text = "El proyecto tiene las reglas requeridas completas."
+        elif self.session.missing_rules:
+            count = len(self.session.missing_rules)
+            title = "Reglas pendientes"
+            help_text = ("Falta 1 relación requerida. Completala en Reglas." if count == 1
+                         else f"Faltan {count} relaciones requeridas. Completalas en Reglas.")
+        else:
+            title = "Proyecto preparado"
+            help_text = "Configurá las reglas para habilitar la simulación."
+        self.lbl_estado_inicio.setText(title)
+        self.lbl_ayuda_inicio.setText(help_text)
+        path = self.session.current_project_path
+        self.lbl_proyecto_inicio.setText(os.path.basename(str(path)) if path else "Sin proyecto activo")
+        self.lbl_proyecto_inicio.setToolTip(str(path) if path else "")
+
 
     # ------------------------------------------------------------------
     # Estado / disponibilidad del flujo
@@ -94,6 +378,7 @@ class Login_Frame(QWidget):
         self.btn_abrir.setEnabled(True)
         self.btn_cargar.setEnabled(self.session.can_edit_rules())
         self.btn_simular.setEnabled(self.session.can_open_simulator())
+        self._actualizar_resumen_inicio()
 
         if not self.session.project_valid:
             self.btn_cargar.setToolTip(

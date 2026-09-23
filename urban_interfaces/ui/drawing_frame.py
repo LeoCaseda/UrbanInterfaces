@@ -798,6 +798,15 @@ class Drawing_Frame(QMainWindow):
             except Exception:
                 pass
 
+            # Si estamos en modo de creación Freehand, el panel ya no debe
+            # representar los parámetros de la figura previamente seleccionada,
+            # sino los valores por defecto con los que nacerá la próxima figura.
+            try:
+                if self.cmb_tool.currentText() == "Forma libre":
+                    self._restore_freehand_controls_from_defaults()
+            except Exception:
+                pass
+
             try:
                 self._update_dock_visibility(self.cmb_tool.currentText())
             except Exception:
@@ -1048,6 +1057,16 @@ class Drawing_Frame(QMainWindow):
 
         target_mode = mode_map.get(tool_name, "Select")
         self.view.set_draw_mode(target_mode)
+
+        # La herramienta Forma libre crea figuras nuevas. Por lo tanto, al
+        # entrar en este modo el panel debe mostrar los defaults de creación
+        # (min_step, RDP y Chaikin), no los valores de la figura que estaba
+        # seleccionada previamente.
+        if tool_name == "Forma libre":
+            try:
+                self._restore_freehand_controls_from_defaults()
+            except Exception:
+                pass
 
         # ------------------------------------------------------------
         # 5. Actualizar visibilidad del panel derecho
@@ -2027,6 +2046,59 @@ class Drawing_Frame(QMainWindow):
         )
 
         return resp == QMessageBox.Yes
+
+    def _restore_freehand_controls_from_defaults(self):
+        """
+        Sincroniza el panel Freehand con los parámetros por defecto de creación.
+
+        Se utiliza al pasar desde la edición/selección de una figura existente
+        a la herramienta ``Forma libre``. De esta manera el panel representa
+        exactamente los valores con los que se creará la próxima figura y no
+        conserva visualmente parámetros pertenecientes a la selección anterior.
+        """
+        widgets = [
+            getattr(self, "spin_min", None),
+            getattr(self, "spin_rdp", None),
+            getattr(self, "spin_chaikin", None),
+            getattr(self, "cmb_freehand_preset", None),
+        ]
+
+        for w in widgets:
+            if w is not None:
+                try:
+                    w.blockSignals(True)
+                except Exception:
+                    pass
+
+        try:
+            if hasattr(self, "spin_min"):
+                self.spin_min.setValue(
+                    float(getattr(self.view, "freehand_min_step_default", 2.0))
+                )
+
+            if hasattr(self, "spin_rdp"):
+                self.spin_rdp.setValue(
+                    float(getattr(self.view, "freehand_rdp_eps_default", 3.0))
+                )
+
+            if hasattr(self, "spin_chaikin"):
+                self.spin_chaikin.setValue(
+                    int(getattr(self.view, "freehand_chaikin_default", 0))
+                )
+
+        finally:
+            for w in widgets:
+                if w is not None:
+                    try:
+                        w.blockSignals(False)
+                    except Exception:
+                        pass
+
+        try:
+            self._sync_preset_combo_from_values()
+        except Exception:
+            pass
+
 
     def _restore_freehand_controls_from_item(self, item):
         """

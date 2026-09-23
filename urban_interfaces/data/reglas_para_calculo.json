@@ -13,83 +13,11 @@
                 "int": 1.0,
                 "prob": 1.0
             }
-        },
-        "3": {
-            "2": {
-                "type": "rules_v2",
-                "data": [
-                    [
-                        1,
-                        1,
-                        1
-                    ]
-                ],
-                "int": 1.0,
-                "prob": 1.0
-            }
-        },
-        "5": {
-            "4": {
-                "type": "rules_v2",
-                "data": [
-                    [
-                        1,
-                        1,
-                        1
-                    ]
-                ],
-                "int": 1.0,
-                "prob": 1.0
-            }
-        }
-    },
-    "3 - DENSIDAD EDILICIA|3 - DENSIDAD EDILICIA": {
-        "1": {
-            "5": {
-                "type": "rules_v2",
-                "data": [
-                    [
-                        1,
-                        1,
-                        1
-                    ]
-                ],
-                "int": 1.0,
-                "prob": 1.0
-            }
-        },
-        "5": {
-            "1": {
-                "type": "rules_v2",
-                "data": [
-                    [
-                        1,
-                        1,
-                        1
-                    ]
-                ],
-                "int": 1.0,
-                "prob": 1.0
-            }
         }
     },
     "2 - PARCELARIO|2 - PARCELARIO": {
         "2": {
             "3": {
-                "type": "rules_v2",
-                "data": [
-                    [
-                        1,
-                        1,
-                        1
-                    ]
-                ],
-                "int": 1.0,
-                "prob": 1.0
-            }
-        },
-        "3": {
-            "2": {
                 "type": "rules_v2",
                 "data": [
                     [

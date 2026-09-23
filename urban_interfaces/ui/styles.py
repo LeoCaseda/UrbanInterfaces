@@ -230,3 +230,70 @@ QToolButton#InfoButton:hover {
     color: #ffffff;
 }
 """
+
+# Inicio CAD: selectores exclusivos de LoginFrame. Las demás ventanas siguen
+# usando exactamente la hoja global anterior y las mismas variables de gráficos.
+GLOBAL_STYLESHEET += """
+QWidget#LoginFrame { background-color: #0f172a; }
+QWidget#LoginFrame QLabel { background: transparent; font-family: "Segoe UI"; }
+QWidget#LoginFrame QFrame#HomeHeader {
+    background-color: #0b1220; border: none; border-bottom: 1px solid #334155;
+}
+QWidget#LoginFrame QLabel#HomeBrand {
+    color: #e2e8f0; font-size: 20px; font-weight: 600; letter-spacing: 2px;
+}
+QWidget#LoginFrame QLabel#HomeHeaderSeparator { color: #475569; font-size: 22px; }
+QWidget#LoginFrame QLabel#HomeHeaderSubtitle { color: #94a3b8; font-size: 13px; }
+QWidget#LoginFrame QLabel#HomeEyebrow {
+    color: #94a3b8; font-size: 10px; font-weight: 500; letter-spacing: 1.4px;
+}
+QWidget#LoginFrame QScrollArea#HomeSidebar {
+    background-color: #0f172a; border: none;
+}
+QWidget#LoginFrame QFrame#HomeActionsPanel { background-color: #0f172a; border: none; }
+QWidget#LoginFrame QLabel#HomeTitle {
+    color: #f1f5f9; font-size: 30px; font-weight: 700;
+}
+QWidget#LoginFrame QLabel#HomeIntro {
+    color: #94a3b8; font-size: 12px; font-weight: 400;
+}
+QWidget#LoginFrame QPushButton#HomeAction {
+    background-color: #1e293b; border: 1px solid #475569;
+    border-radius: 5px; padding: 0px;
+}
+QWidget#LoginFrame QPushButton#HomeAction:hover { background-color: #27364a; border-color: #60a5fa; }
+QWidget#LoginFrame QPushButton#HomeAction:pressed { background-color: #111827; border-color: #93c5fd; }
+QWidget#LoginFrame QPushButton#HomeAction:focus { border: 2px solid #93c5fd; }
+QWidget#LoginFrame QPushButton#HomeAction[primary="true"] { background-color: #2563eb; border-color: #3b82f6; }
+QWidget#LoginFrame QPushButton#HomeAction[primary="true"]:hover { background-color: #1d4ed8; border-color: #60a5fa; }
+QWidget#LoginFrame QPushButton#HomeAction[primary="true"]:pressed { background-color: #1e40af; }
+QWidget#LoginFrame QPushButton#HomeAction[primary="true"]:focus { border: 2px solid #bfdbfe; }
+QWidget#LoginFrame QPushButton#HomeAction:disabled {
+    background-color: #152032; border: 1px solid #334155;
+}
+QWidget#LoginFrame QLabel#HomeActionTitle {
+    color: #e2e8f0; font-size: 15px; font-weight: 600;
+}
+QWidget#LoginFrame QLabel#HomeActionDescription {
+    color: #94a3b8; font-size: 12px; font-weight: 400;
+}
+QWidget#LoginFrame QPushButton[primary="true"] QLabel#HomeActionTitle { color: #ffffff; }
+QWidget#LoginFrame QPushButton[primary="true"] QLabel#HomeActionDescription { color: #dbeafe; }
+QWidget#LoginFrame QLabel#HomeActionTitle:disabled { color: #94a3b8; }
+QWidget#LoginFrame QLabel#HomeActionDescription:disabled { color: #94a3b8; }
+QWidget#LoginFrame QFrame#HomeStatePanel {
+    background: transparent; border: none; border-top: 1px solid #334155;
+}
+QWidget#LoginFrame QLabel#HomeStateTitle { color: #e2e8f0; font-size: 12px; font-weight: 600; }
+QWidget#LoginFrame QLabel#HomeStateHelp { color: #94a3b8; font-size: 11px; }
+QWidget#LoginFrame QLabel#HomeCanvasTitle {
+    color: #e2e8f0; font-size: 11px; font-weight: 500; letter-spacing: 2.5px;
+}
+QWidget#LoginFrame QLabel#HomeCanvasSubtitle { color: #94a3b8; font-size: 12px; }
+QWidget#LoginFrame QLabel#HomeCanvasCaption { color: #94a3b8; font-size: 10px; }
+QWidget#LoginFrame QFrame#HomeFooter {
+    background-color: #0b1220; border: none; border-top: 1px solid #334155;
+}
+QWidget#LoginFrame QLabel#HomeFooterLabel { color: #94a3b8; font-size: 10px; }
+QWidget#LoginFrame QLabel#HomeStatusDot { color: #3b82f6; font-size: 12px; }
+"""
