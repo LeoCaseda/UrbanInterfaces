@@ -8,18 +8,14 @@ from PyQt5.QtWidgets import (
     QSizePolicy, QScrollArea, QCheckBox, QSlider, QStyleOptionSlider, QStyle, QWidget
 )
 
-# Importá tu clase de validación (como en tu Tkinter)
-try:
-    from ...utils.validacion import Validacion
-except Exception:
-    Validacion = None  # si no está disponible, aviso al usuario al guardar
-    
-    
-try:
-    from ...utils.component_catalog import get_default_factors_strings, get_default_factors_dict
-except ImportError:
-    get_default_factors_strings = lambda: []
-    get_default_factors_dict = lambda: {}
+# Dependencias internas de la estructura H2 organizada.
+# factor_dialog.py vive en urban_interfaces/ui/dialogs/, mientras que
+# Validacion y el catálogo fijo pertenecen a urban_interfaces/utils/.
+from ...utils.validacion import Validacion
+from ...utils.component_catalog import (
+    get_default_factors_strings,
+    get_default_factors_dict,
+)
 
 
 class Card(QFrame):
@@ -92,11 +88,13 @@ class FactorDialog(QDialog):
         self.categories_map = categories_map if categories_map else {}
         
         if not self.allowed_factors_strings:
-            from ...utils.component_catalog import get_default_factors_strings, get_default_factors_dict
+            # Si DrawingView no entrega un catálogo explícito, usar el catálogo
+            # fijo centralizado de 32 componentes. No se importan módulos legacy
+            # de la antigua carpeta ``data``.
             self.allowed_factors_strings = get_default_factors_strings()
             self.categories_map = get_default_factors_dict()
         # --- Ventana ---
-        self.setWindowTitle("Editar datos del factor" if self.edit_mode else "Ingreso de datos del factor")
+        self.setWindowTitle("Editar datos del factor" if self.edit_mode else "Ingreso de datos de interface")
         self.setWindowFlag(Qt.WindowCloseButtonHint, True)  # mostramos la X, pero la bloqueamos en closeEvent
         self.resize(500, 700) 
         self.setMinimumWidth(450)
@@ -110,7 +108,7 @@ class FactorDialog(QDialog):
         title = QLabel(
             "Editar datos del factor"
             if self.edit_mode
-            else "Ingreso de datos del factor"
+            else "Ingreso de datos de interface"
         )
         title.setObjectName("Title")
 
@@ -169,36 +167,38 @@ class FactorDialog(QDialog):
         self.nombre_factor.setPlaceholderText("Ej: Equipamiento barrial")
         self.nombre_factor.setToolTip("Nombre descriptivo del factor")
 
-        # Rango recomendado (ajustable fácilmente)
-        rng_min, rng_max, step = 0.0, 7.00, 0.1
+        # Dominios definidos por la especificación técnica del motor v1.1.
+        # Propiedades del modelo: 1.0 .. 7.0.
+        # Coeficientes relativos: 0.0 .. 2.0, con 1.0 como valor neutro.
+        step = 0.1
 
-        def mk_spin(tooltip):
-            w = SelectAllDoubleSpinBox()  # <-- en vez de QDoubleSpinBox()
-            w.setRange(rng_min, rng_max)
+        def mk_spin(tooltip, min_value, max_value, default_value):
+            w = SelectAllDoubleSpinBox()
+            w.setRange(float(min_value), float(max_value))
             w.setSingleStep(step)
             w.setDecimals(2)
+            w.setValue(float(default_value))
             w.setToolTip(tooltip)
             w.setButtonSymbols(QDoubleSpinBox.NoButtons)
             w.setAlignment(Qt.AlignRight)
-            w.setFocusPolicy(Qt.StrongFocus)  # Tab o clic dan foco y seleccionan 0.00
-            # (opcional) para evitar cambios mientras tipeás, si quieres:
-            # w.setKeyboardTracking(False)
+            w.setFocusPolicy(Qt.StrongFocus)
             return w
 
 
-        self.masa_critica        = mk_spin("Masa crítica (0–7)")
-        self.diversidad          = mk_spin("Diversidad (0–7)")
-        self.orden               = mk_spin("Orden (0–7)")
-        self.entropia            = mk_spin("Entropia (0–7)")    
-        self.calidad             = mk_spin("Calidad (0–7)")
-        self.coef_crecimiento    = mk_spin("Coeficiente de crecimiento (0–7)")
-        self.coef_mantenimiento  = mk_spin("Coeficiente de mantenimiento (0–7)")
+        self.masa_critica = mk_spin("Masa crítica (1–7)", 1.0, 7.0, 1.0)
+        self.diversidad = mk_spin("Diversidad (1–7)", 1.0, 7.0, 1.0)
+        self.orden = mk_spin("Orden (1–7)", 1.0, 7.0, 1.0)
+        self.entropia = mk_spin("Entropía (1–7)", 1.0, 7.0, 1.0)
+        self.calidad = mk_spin("Calidad (1–7)", 1.0, 7.0, 1.0)
 
-        # 1.0 representa el valor neutro de referencia para los coeficientes.
-        # Mantener este valor por defecto evita que un factor nuevo arranque
-        # artificialmente con tendencia decreciente.
-        self.coef_crecimiento.setValue(1.0)
-        self.coef_mantenimiento.setValue(1.0)
+        self.coef_crecimiento = mk_spin(
+            "Coeficiente relativo de crecimiento (0–2; 1 = neutro)",
+            0.0, 2.0, 1.0
+        )
+        self.coef_mantenimiento = mk_spin(
+            "Coeficiente relativo de mantenimiento (0–2; 1 = neutro)",
+            0.0, 2.0, 1.0
+        )
 
         self.tipo_rol = QComboBox()
         self.tipo_rol.addItems(["Gestor", "Transmisor", "Productor"])
@@ -349,18 +349,7 @@ class FactorDialog(QDialog):
         root.setSpacing(14)
 
         root.addLayout(header)
-
-        # El formulario puede superar la altura disponible en pantallas chicas.
-        # Se aloja la tarjeta en un área desplazable para garantizar acceso a
-        # todos los campos sin modificar el tamaño lógico del diálogo.
-        scroll = QScrollArea(self)
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.NoFrame)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        scroll.setWidget(card)
-        self.form_scroll = scroll
-
-        root.addWidget(scroll)
+        root.addWidget(card)
         root.addLayout(buttons)
 
         # Atajo: Ctrl+S
@@ -842,56 +831,26 @@ class FactorDialog(QDialog):
         try:
             props = self._collect_data()
 
-            # El componente es obligatorio y debe provenir del catálogo
-            # seleccionable. Esto evita guardar un factor sin componente válido
-            # si el catálogo no pudo cargarse o quedó vacío.
-            componente = str(props.get("componente", "")).strip()
-            if not componente or componente.startswith("(") or componente.startswith("---"):
+            # Validación centralizada según la especificación del motor v1.1.
+            v = Validacion()
+            validation_result = v.validar_campos(
+                str(props["nombre_factor"]),
+                str(props["diversidad"]),
+                str(props["masa_critica"]),
+                str(props["orden"]),
+                str(props["entropia"]),
+                str(props["calidad"]),
+                str(props["coef_crecimiento"]),
+                str(props["coef_mantenimiento"]),
+            )
+
+            if validation_result is not True:
                 self._show_styled_message_box(
                     "Error de Validación",
-                    "Debe seleccionar un componente válido para el factor.",
+                    validation_result,
                     QMessageBox.Warning
                 )
                 return
-
-            # Compatibilidad con Validacion:
-            # validar_campos(nombre, diversidad, masa, orden, entropia,
-            #                calidad, coef_crec, coef_mant)
-            #
-            # Si el validador no está disponible, se bloquea el guardado:
-            # el diseño exige que los datos sean validados antes de crear
-            # o modificar el FactorModel.
-            if Validacion is None:
-                self._show_styled_message_box(
-                    "Validación no disponible",
-                    "No se pudo cargar el módulo de validación. "
-                    "No es posible guardar el factor hasta resolver este problema.",
-                    QMessageBox.Critical
-                )
-                return
-            else:
-                v = Validacion()
-                # 1. Llamamos a la validación
-                validation_result = v.validar_campos(
-                    str(props["nombre_factor"]),
-                    str(props["diversidad"]),
-                    str(props["masa_critica"]),
-                    str(props["orden"]),
-                    str(props["entropia"]),
-                    str(props["calidad"]),
-                    str(props["coef_crecimiento"]),
-                    str(props["coef_mantenimiento"]),
-                )
-                
-                # 2. Comprobamos el resultado. Si NO es True, es un string de error.
-                if validation_result is not True:
-                    # 3. Mostramos el error con NUESTRO estilo
-                    self._show_styled_message_box(
-                        "Error de Validación",
-                        validation_result,  # <-- El mensaje de error de la clase Validacion
-                        QMessageBox.Warning
-                    )
-                    return # Detenemos el guardado
 
             # ── Mensaje de éxito con botón OK bien visible ──
             msg = QMessageBox(self)

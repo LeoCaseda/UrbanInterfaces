@@ -1,42 +1,62 @@
 class Validacion:
-    
-    def validar_campos(self, nombre_factor, diversidad, masa_critica, orden, entropia, calidad, coef_crecimiento, coef_mantenimiento):
+
+    def validar_campos(
+        self,
+        nombre_factor,
+        diversidad,
+        masa_critica,
+        orden,
+        entropia,
+        calidad,
+        coef_crecimiento,
+        coef_mantenimiento,
+    ):
         """
-        Valida que todos los campos del formulario.
-        Retorna True si es válido, o un string con el mensaje de error si no lo es.
+        Valida los campos principales del factor según la especificación
+        técnica y matemática del motor v1.1.
+
+        - Propiedades: 1.0 .. 7.0
+        - Coeficientes: 0.0 .. 2.0, con 1.0 como valor neutro
         """
-        
-        # Verificación de campos vacíos
+
         if not nombre_factor.strip():
             return "El nombre del factor no puede estar vacío."
-        if not diversidad.strip():
-            return "La diversidad no puede estar vacía."
-        if not masa_critica.strip():
-            return "La masa crítica no puede estar vacía."
-        if not orden.strip():
-            return "El orden no puede estar vacío."
-        if not entropia.strip():
-            return "La entropia no puede estar vacía."
-        if not calidad.strip():
-            return "La calidad no puede estar vacía."
-        if not coef_crecimiento.strip():
-            return "El coeficiente de crecimiento no puede estar vacío."
-        if not coef_mantenimiento.strip():
-            return "El coeficiente de mantenimiento no puede estar vacío."
 
-        # Verificación de que los valores numéricos sean válidos
+        campos = {
+            "Diversidad": diversidad,
+            "Masa crítica": masa_critica,
+            "Orden": orden,
+            "Entropía": entropia,
+            "Calidad": calidad,
+            "Coeficiente de crecimiento": coef_crecimiento,
+            "Coeficiente de mantenimiento": coef_mantenimiento,
+        }
+
+        for label, raw in campos.items():
+            if not str(raw).strip():
+                return f"{label} no puede estar vacío."
+
         try:
-            float(diversidad)
-            float(masa_critica)
-            float(orden)
-            float(entropia)
-            float(calidad)
-            float(coef_crecimiento)
-            float(coef_mantenimiento)
-        except ValueError:
-            return "Todos los valores numéricos (diversidad, orden, etc.) deben ser válidos."
+            prop_values = {
+                "Diversidad": float(diversidad),
+                "Masa crítica": float(masa_critica),
+                "Orden": float(orden),
+                "Entropía": float(entropia),
+                "Calidad": float(calidad),
+            }
+            coef_values = {
+                "Coeficiente de crecimiento": float(coef_crecimiento),
+                "Coeficiente de mantenimiento": float(coef_mantenimiento),
+            }
+        except (TypeError, ValueError):
+            return "Todos los valores numéricos deben ser válidos."
 
-        # NOTA: Quité la validación .isalpha() porque "Equipamiento barrial" 
-        # (tu ejemplo) fallaría. La validación de "no vacío" es la más importante.
+        for label, value in prop_values.items():
+            if not 1.0 <= value <= 7.0:
+                return f"{label} debe estar entre 1.0 y 7.0."
 
-        return True # Si todo está bien, retorna True
+        for label, value in coef_values.items():
+            if not 0.0 <= value <= 2.0:
+                return f"{label} debe estar entre 0.0 y 2.0."
+
+        return True

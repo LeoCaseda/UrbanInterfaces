@@ -1,14 +1,14 @@
 from dataclasses import dataclass
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-from .factor_model import FactorModel, PROP_KEYS
+from .factor_model import FactorModel, PROP_KEYS, MODEL_VALUE_MIN, role_weight
 
 
 def zero_props_dict() -> Dict[str, float]:
     """
-    Devuelve las propiedades principales inicializadas en 0.
+    Devuelve un estado mínimo válido para las propiedades del modelo.
     """
-    return {k: 0.0 for k in PROP_KEYS}
+    return {k: MODEL_VALUE_MIN for k in PROP_KEYS}
 
 
 def coerce_props_dict(raw=None, default: float = 0.0) -> Dict[str, float]:
@@ -29,19 +29,18 @@ def coerce_props_dict(raw=None, default: float = 0.0) -> Dict[str, float]:
     return out
 
 
-def average_parent_props(parent_models: List[FactorModel]) -> Dict[str, float]:
+def weighted_parent_props(parent_models: List[FactorModel]) -> Dict[str, float]:
     """
-    Calcula las propiedades iniciales de la intersección como promedio
-    de las propiedades actuales de sus factores padres.
+    Calcula las propiedades iniciales de una interfase mediante el promedio
+    ponderado por rol definido en la especificación matemática v1.1.
 
-    Esto es más coherente que iniciar la intersección en cero, porque
-    una interfase surge de factores existentes.
+    Gestor = 3, Productor = 2, Transmisor = 1.
     """
     if not parent_models:
         return zero_props_dict()
 
-    total = zero_props_dict()
-    count = 0
+    totals = {k: 0.0 for k in PROP_KEYS}
+    total_weight = 0.0
 
     for model in parent_models:
         raw_props = None
@@ -51,20 +50,23 @@ def average_parent_props(parent_models: List[FactorModel]) -> Dict[str, float]:
         elif isinstance(getattr(model, "prev_props", None), dict):
             raw_props = model.prev_props
 
-        props = coerce_props_dict(raw_props, default=0.0)
+        props = coerce_props_dict(raw_props, default=MODEL_VALUE_MIN)
+        weight = role_weight(model)
 
         for k in PROP_KEYS:
-            total[k] += float(props.get(k, 0.0))
+            totals[k] += float(props.get(k, MODEL_VALUE_MIN)) * weight
 
-        count += 1
+        total_weight += weight
 
-    if count <= 0:
+    if total_weight <= 0.0:
         return zero_props_dict()
 
-    for k in PROP_KEYS:
-        total[k] = total[k] / count
+    return {k: totals[k] / total_weight for k in PROP_KEYS}
 
-    return total
+
+# Alias conservado por compatibilidad con código previo.
+def average_parent_props(parent_models: List[FactorModel]) -> Dict[str, float]:
+    return weighted_parent_props(parent_models)
 
 
 def component_index_from_string(component_str: str) -> Optional[int]:
@@ -171,10 +173,10 @@ class IntersectionModel:
         self.coef_valoracion = float(self.coef_valoracion or 0.0)
         self.iteration = int(self.iteration or 0)
 
-        self.props = coerce_props_dict(self.props, default=0.0)
+        self.props = coerce_props_dict(self.props, default=MODEL_VALUE_MIN)
         self.prev_props = coerce_props_dict(
             self.prev_props if self.prev_props is not None else self.props,
-            default=0.0
+            default=MODEL_VALUE_MIN
         )
 
         if not isinstance(self.trends, list) or len(self.trends) != 5:
@@ -212,7 +214,7 @@ class IntersectionModel:
 
         coef_val = sum(coefs) / len(coefs) if coefs else 0.0
 
-        initial_props = average_parent_props(parent_models)
+        initial_props = weighted_parent_props(parent_models)
 
         return IntersectionModel(
             key=key,

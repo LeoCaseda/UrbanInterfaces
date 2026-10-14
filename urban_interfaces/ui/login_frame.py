@@ -205,13 +205,26 @@ class Login_Frame(QWidget):
         self.setObjectName("LoginFrame")
         self.setWindowTitle("Interfases | Proyecto de Simulación Ambiental")
         self.setMinimumSize(920, 580)
-        self.resize(1200, 740)
-        
+
         screen = QApplication.primaryScreen()
+
         if screen is not None:
             available = screen.availableGeometry()
-            self.resize(min(1200, max(920, available.width() - 40)),
-                        min(740, max(580, available.height() - 60)))
+
+            # Hacemos que el tamaño normal/restaurado sea prácticamente
+            # igual al área útil de la pantalla.
+            self.resize(
+                available.width(),
+                available.height()
+            )
+
+            self.move(
+                available.left(),
+                available.top()
+            )
+        else:
+            # Respaldo por si Qt no puede obtener la pantalla.
+            self.resize(1200, 740)
 
         # Compatibilidad con main.py: el flujo real sigue en ProjectSession.
         self.habilitada = bool(habilitada)
@@ -332,11 +345,18 @@ class Login_Frame(QWidget):
 
 
     def keyPressEvent(self, event):
-        if event.key() == Qt.Key.Key_Escape:
+        if event.key() == Qt.Key_F11:
             if self.isFullScreen():
-                self.showNormal()  # Vuelve al tamaño original (1200x740 o el calculado)
+                self.showMaximized()
             else:
-                self.showFullScreen()  # Si ya estaba normal, vuelve a pantalla completa (opcional)
+                self.showFullScreen()
+
+        elif event.key() == Qt.Key_Escape:
+            if self.isFullScreen():
+                self.showMaximized()
+            else:
+                super().keyPressEvent(event)
+
         else:
             super().keyPressEvent(event)
             
@@ -694,7 +714,8 @@ class Login_Frame(QWidget):
             win.setAttribute(Qt.WA_DeleteOnClose, True)
             win.closed.connect(self._on_child_closed)
             self._child_windows.add(win)
-            win.show()
+            # La interfaz de simulación se abre maximizada.
+            win.showMaximized()
             win.raise_()
             win.activateWindow()
         except Exception as e:

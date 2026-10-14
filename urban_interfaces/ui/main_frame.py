@@ -4,13 +4,14 @@ from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import (
     QWidget, QLabel, QPushButton, QLineEdit, QVBoxLayout, QHBoxLayout, QSplitter,
     QFrame, QSizePolicy, QComboBox, QGroupBox, QGridLayout, QSpacerItem, QSpinBox,
-    QStyleFactory, QFileDialog, QMessageBox, QScrollArea, QInputDialog
+    QStyleFactory, QFileDialog, QMessageBox, QScrollArea, QInputDialog, QDialog, QPlainTextEdit
 )
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
 import matplotlib.pyplot as plt 
 from ..core.graphics.drawing_view import DrawingView
 from ..simulation.simulation_engine import SimulationEngine
+from ..core.models.factor_model import role_weight
 from ..persistence.project_repository import ProjectRepository, ProjectRepositoryError
 from .dialogs.custom_file_dialog import CustomFileSelector as QFileDialog
 import json
@@ -99,18 +100,12 @@ class Main_Frame(QWidget):
     
     closed = pyqtSignal()
     
-    def __init__(self, rules=None, project_path=None, parent=None):
+    def __init__(self, rules=None, parent=None, project_path=None):
         super().__init__(parent)
         
         self.setAttribute(Qt.WA_DeleteOnClose, True)
         self.setStyle(QStyleFactory.create("Fusion"))
         self.setObjectName("MainFrame") 
-
-        self._rules_were_provided = bool(
-            isinstance(rules, dict)
-            and isinstance(rules.get("reglas"), dict)
-        )
-        self._startup_project_path = str(project_path) if project_path else None
 
         self.rules = rules or {"threshold": 4.0}
         self.reglas_calculo = self.generar_reglas_para_calculo()
@@ -129,6 +124,12 @@ class Main_Frame(QWidget):
         # Ruta del proyecto cargado actualmente.
         # Sirve para sugerir nombre al guardar.
         self._current_project_path = None
+
+        # Si Main_Frame fue abierta desde Login_Frame con un proyecto concreto,
+        # se carga de forma diferida cuando toda la interfaz ya está construida.
+        self._initial_project_path = (
+            os.fspath(project_path) if project_path else None
+        )
   
         # --- Extraer factores y categorías de las reglas ---
         self.allowed_factors_strings = self.rules.get("factores", [])
@@ -148,8 +149,13 @@ class Main_Frame(QWidget):
         icon_path = resource_path("images", "logo_interfases.ico")
         if icon_path.exists():
             self.setWindowIcon(QIcon(str(icon_path)))
-        self.resize(1366, 720)         
-        self.setMinimumSize(1024, 600) 
+        self.resize(1366, 720)
+        self.setMinimumSize(1024, 600)
+
+        # Main_Frame debe abrirse maximizada desde el primer momento.
+        # El resize anterior queda como tamaño de respaldo.
+        self._initial_show_pending = True
+        self.setWindowState(self.windowState() | Qt.WindowMaximized)
 
         splitter = QSplitter(Qt.Horizontal, self)
 
@@ -379,10 +385,18 @@ class Main_Frame(QWidget):
         self.btn_reset = QPushButton("Reiniciar")
         self.btn_reset.setObjectName("Ghost")
         self.btn_reset.setEnabled(False)  # Se habilita cuando existe un proyecto cargado
+
+        self.btn_diagnostics = QPushButton("Diagnóstico")
+        self.btn_diagnostics.setObjectName("Ghost")
+        self.btn_diagnostics.setToolTip(
+            "Ver métricas de la corrida actual: clamps, configuración y últimos eventos."
+        )
+        self.btn_diagnostics.setEnabled(False)
         
         row_sim.addWidget(self.btn_start)
         row_sim.addWidget(self.btn_stop)
         row_sim.addWidget(self.btn_reset)
+        row_sim.addWidget(self.btn_diagnostics)
         lyt_center.addLayout(row_sim)
 
         self.timer = QTimer(self)
@@ -390,6 +404,7 @@ class Main_Frame(QWidget):
         self.btn_start.clicked.connect(self._start_demo)
         self.btn_stop.clicked.connect(self._stop_demo)
         self.btn_reset.clicked.connect(self._reset_demo)
+        self.btn_diagnostics.clicked.connect(self._show_simulation_diagnostics)
         # ---------------------------------------------------------------
  
 
@@ -504,7 +519,6 @@ class Main_Frame(QWidget):
             "2: muestra solo superposiciones exactas de 2 factores.\n"
             "3: muestra solo superposiciones exactas de 3 factores, etc."
         )
-
         row_sup.addWidget(self.spin_super)
         row_sup.addStretch(1)
         
@@ -544,20 +558,19 @@ class Main_Frame(QWidget):
         root.addWidget(splitter)
         self.setLayout(root)
         
-        # Cuando Main_Frame es abierto desde ProjectSession, las reglas del
-        # proyecto tienen prioridad sobre el último archivo global usado.
-        if not self._rules_were_provided:
-            self._try_autoload_rules()
+        self._try_autoload_rules()
 
-        # Ruta rápida: un proyecto completo se abre directamente al entrar a
-        # simulación, sin volver a pedirlo al usuario.
-        if self._startup_project_path:
+        # Si el flujo de inicio ya indicó qué proyecto simular, lo abrimos
+        # automáticamente. QTimer garantiza que la vista, los paneles y el
+        # splitter ya existan cuando se reconstruya la escena.
+        if self._initial_project_path:
+            initial_path = self._initial_project_path
             QTimer.singleShot(
                 0,
-                lambda p=self._startup_project_path: self._load_project_from_path(
+                lambda p=initial_path: self._load_project_from_path(
                     p,
-                    show_success=False,
-                ),
+                    show_success=False
+                )
             )
 
     def _start_demo(self):
@@ -639,89 +652,269 @@ class Main_Frame(QWidget):
 
     
     def _tick_progress(self):
-        if not self.isVisible() or not hasattr(self, 'chart') or self.chart is None:
+        if not self.isVisible() or not hasattr(self, "chart") or self.chart is None:
             self.timer.stop()
             return
 
         try:
-            # 1. Aumentar el contador de Ticks
-            if hasattr(self, 'current_tick'):
-                self.current_tick += 1
-                self.lbl_ticks.setText(f"Ticks: {self.current_tick}")
-
-            # 2. OBTENER LOS DATOS DE LA FIGURA SELECCIONADA
-            valores_reales = [0.0, 0.0, 0.0, 0.0, 0.0]
-            nia = 0.0
-            
-            # Leemos el ID actual que está en el recuadro "ID:" del panel izquierdo
-            str_id = self.ed_id.text().strip()
-            
-            if str_id and hasattr(self, 'view'):
-                # Caso 1: Es una intersección
-                if str_id.startswith("I:") and hasattr(self.view, 'intersection_registry'):
-                    model = self.view.intersection_registry.get(str_id)
-                    if model and isinstance(getattr(model, 'props', None), dict):
-                        valores_reales = [
-                            float(model.props.get("masa_critica", 0.0)),
-                            float(model.props.get("diversidad", 0.0)),
-                            float(model.props.get("orden", 0.0)),
-                            float(model.props.get("calidad", 0.0)),
-                            float(model.props.get("entropia", 0.0))
-                        ]
-                        nia = sum(valores_reales) / 5.0
-                        
-                        # Actualizar los recuadros de texto en vivo
-                        self.ed_mc.setText(f"{valores_reales[0]:.1f}")
-                        self.ed_di.setText(f"{valores_reales[1]:.1f}")
-                        self.ed_or.setText(f"{valores_reales[2]:.1f}")
-                        self.ed_ca.setText(f"{valores_reales[3]:.1f}")
-                        self.ed_eam.setText(f"{valores_reales[4]:.1f}")
-                # Caso 2: Es un factor
-                elif hasattr(self.view, 'factor_registry'):
-                    try:
-                        factor_id = int(str_id)
-                        # Buscamos la figura exacta en el registro
-                        model = self.view.factor_registry.get(factor_id)
-                        
-                        # Si el modelo existe y sigue "vivo"
-                        if model and getattr(model, 'alive', True):
-                            # Extraemos sus 5 propiedades previas
-                            valores_reales = [
-                                float(model.prev_props.get("masa_critica", 0.0)),
-                                float(model.prev_props.get("diversidad", 0.0)),
-                                float(model.prev_props.get("orden", 0.0)),
-                                float(model.prev_props.get("calidad", 0.0)),
-                                float(model.prev_props.get("entropia", 0.0))
-                            ]
-                            
-                            # Calculamos el NIA específico de esta figura
-                            nia = sum(valores_reales) / 5.0
-                            
-                            # Actualizar los recuadros de texto en vivo
-                            self.ed_mc.setText(f"{valores_reales[0]:.1f}")
-                            self.ed_di.setText(f"{valores_reales[1]:.1f}")
-                            self.ed_or.setText(f"{valores_reales[2]:.1f}")
-                            self.ed_ca.setText(f"{valores_reales[3]:.1f}")
-                            self.ed_eam.setText(f"{valores_reales[4]:.1f}")
-                            
-                    except ValueError:
-                        pass # El ID no era un número válido
-            
-            # 3. Ejecutar un paso del motor de simulación
             if getattr(self, "simulation_engine", None) is None:
                 self.timer.stop()
                 self.btn_start.setEnabled(True)
                 self.btn_stop.setEnabled(False)
-                return  
-            
+                return
+
+            # 1. Ejecutar primero el tick completo t -> t+1.
+            # El motor realiza snapshot global, commit simultáneo y luego
+            # recalcula las interfases con los factores ya actualizados.
             self.simulation_engine.run_step_internal_only()
 
-            # 4. ACTUALIZAR EL GRÁFICO Y EL NIA
+            # 2. Sincronizar el contador visible con la iteración real del motor.
+            self.current_tick = int(getattr(self.simulation_engine, "iteracion", 0))
+            self.lbl_ticks.setText(f"Ticks: {self.current_tick}")
+
+            # 3. Leer DESPUÉS del tick los valores actuales de la selección.
+            valores_reales = [1.0, 1.0, 1.0, 1.0, 1.0]
+            nia = 0.0
+            str_id = self.ed_id.text().strip()
+
+            if str_id and hasattr(self, "view"):
+                model = None
+
+                if str_id.startswith("I:") and hasattr(self.view, "intersection_registry"):
+                    model = self.view.intersection_registry.get(str_id)
+                elif hasattr(self.view, "factor_registry"):
+                    try:
+                        model = self.view.factor_registry.get(int(str_id))
+                    except (TypeError, ValueError):
+                        model = None
+
+                if model is not None and isinstance(getattr(model, "props", None), dict):
+                    props = model.props
+                    valores_reales = [
+                        float(props.get("masa_critica", 1.0)),
+                        float(props.get("diversidad", 1.0)),
+                        float(props.get("orden", 1.0)),
+                        float(props.get("calidad", 1.0)),
+                        float(props.get("entropia", 1.0)),
+                    ]
+                    nia = sum(valores_reales) / 5.0
+
+                    self.ed_mc.setText(f"{valores_reales[0]:.1f}")
+                    self.ed_di.setText(f"{valores_reales[1]:.1f}")
+                    self.ed_or.setText(f"{valores_reales[2]:.1f}")
+                    self.ed_ca.setText(f"{valores_reales[3]:.1f}")
+                    self.ed_eam.setText(f"{valores_reales[4]:.1f}")
+
+                    if not str_id.startswith("I:"):
+                        try:
+                            model.compute_intelligence()
+                            self.ed_en.setText(
+                                f"{float(getattr(model, 'evaluacion_social', 0.0)):.2f}"
+                            )
+                        except Exception:
+                            pass
+
             self.chart.set_values(valores_reales)
             self.lbl_nia.setText(f"NIA: {nia:.2f}")
 
+        except ValueError as exc:
+            self.timer.stop()
+            self.btn_start.setEnabled(True)
+            self.btn_stop.setEnabled(False)
+            QMessageBox.warning(
+                self,
+                "Escenario incompatible",
+                str(exc)
+            )
         except RuntimeError:
             self.timer.stop()
+
+
+
+    def _show_simulation_diagnostics(self):
+        """
+        Muestra el diagnóstico de la corrida actual en un diálogo propio.
+
+        Se evita QMessageBox.setDetailedText() porque, con algunos estilos de
+        Qt/Windows, el panel desplegable de "Show Details..." puede no
+        redimensionarse correctamente y quedar visualmente oculto.
+        """
+        engine = getattr(self, "simulation_engine", None)
+
+        if engine is None:
+            QMessageBox.information(
+                self,
+                "Diagnóstico de simulación",
+                "No hay una simulación inicializada para diagnosticar."
+            )
+            return
+
+        try:
+            diagnostics = engine.get_diagnostics()
+        except Exception as exc:
+            QMessageBox.warning(
+                self,
+                "Diagnóstico de simulación",
+                f"No se pudo obtener el diagnóstico de la simulación:\n{exc}"
+            )
+            return
+
+        prop_labels = {
+            "masa_critica": "MC",
+            "diversidad": "DI",
+            "orden": "OR",
+            "entropia": "EN",
+            "calidad": "CA",
+        }
+
+        ticks = int(diagnostics.get("iterations", getattr(engine, "iteracion", 0)))
+        clamps_total = int(diagnostics.get("clamp_events_total", 0))
+        clamps_factors = int(diagnostics.get("clamp_events_factors", 0))
+        clamps_intersections = int(diagnostics.get("clamp_events_intersections", 0))
+        clamps_by_prop = diagnostics.get("clamp_by_property", {}) or {}
+
+        seed = diagnostics.get("seed", getattr(engine, "seed", None))
+        seed_text = "no fijada" if seed is None else str(seed)
+
+        average_emitters = bool(
+            diagnostics.get(
+                "average_external_by_emitters",
+                getattr(engine, "average_external_by_emitters", False),
+            )
+        )
+        impact_mode = (
+            "promedio por emisores activos"
+            if average_emitters
+            else "suma bruta"
+        )
+
+        border_factor = float(
+            diagnostics.get("border_factor", getattr(engine, "border_factor", 1.0))
+        )
+        threshold = float(
+            diagnostics.get("trend_threshold", getattr(engine, "threshold", 0.1))
+        )
+
+        per_tick = (clamps_total / ticks) if ticks > 0 else 0.0
+
+        summary_lines = [
+            f"Ticks ejecutados: {ticks}",
+            "",
+            "CLAMPS",
+            f"Total: {clamps_total}",
+            f"Factores: {clamps_factors}",
+            f"Interfases: {clamps_intersections}",
+            f"Promedio por tick: {per_tick:.3f}",
+            "",
+            "Por propiedad:",
+        ]
+
+        for prop in ("masa_critica", "diversidad", "orden", "entropia", "calidad"):
+            summary_lines.append(
+                f"  {prop_labels[prop]}: {int(clamps_by_prop.get(prop, 0))}"
+            )
+
+        summary_lines.extend(
+            [
+                "",
+                "CONFIGURACIÓN",
+                f"Semilla: {seed_text}",
+                f"Impactos externos: {impact_mode}",
+                f"Factor de borde: {border_factor:.2f}",
+                f"Umbral de tendencia: {threshold:.2f}",
+            ]
+        )
+
+        events = diagnostics.get("recent_clamp_events", []) or []
+        detail_lines = []
+
+        if events:
+            # Más recientes primero. El motor conserva como máximo 100 eventos;
+            # aquí se muestran los últimos 20 para mantener legibilidad.
+            for event in reversed(events[-20:]):
+                iteration = event.get("iteration", "?")
+                entity_kind = event.get("entity_kind", "")
+                entity_id = event.get("entity_id", "?")
+                prop = prop_labels.get(event.get("property"), event.get("property", "?"))
+
+                try:
+                    raw = float(event.get("raw_value"))
+                    clamped = float(event.get("clamped_value"))
+                    value_text = f"{raw:.3f} → {clamped:.3f}"
+                except Exception:
+                    value_text = "valor no disponible"
+
+                entity_text = (
+                    f"Factor {entity_id}"
+                    if entity_kind == "factor"
+                    else f"Interfase {entity_id}"
+                    if entity_kind == "intersection"
+                    else str(entity_id)
+                )
+
+                detail_lines.append(
+                    f"Tick {iteration} | {entity_text} | {prop} | {value_text}"
+                )
+        else:
+            detail_lines.append("No se registraron eventos de clamp en la corrida actual.")
+
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Diagnóstico de simulación")
+        dialog.setModal(True)
+        dialog.resize(600, 610)
+        dialog.setMinimumSize(520, 500)
+
+        layout = QVBoxLayout(dialog)
+        layout.setContentsMargins(18, 18, 18, 16)
+        layout.setSpacing(12)
+
+        title = QLabel("DIAGNÓSTICO DE SIMULACIÓN")
+        title.setAlignment(Qt.AlignCenter)
+        title.setStyleSheet(
+            "font-size: 18px; font-weight: 700; color: #e2e8f0;"
+        )
+        layout.addWidget(title)
+
+        summary = QLabel("\n".join(summary_lines))
+        summary.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        summary.setStyleSheet(
+            "color: #e2e8f0; font-size: 13px; padding: 4px 2px;"
+        )
+        layout.addWidget(summary)
+
+        events_title = QLabel("ÚLTIMOS EVENTOS DE CLAMP")
+        events_title.setStyleSheet(
+            "font-size: 13px; font-weight: 700; color: #93c5fd;"
+        )
+        layout.addWidget(events_title)
+
+        details = QPlainTextEdit(dialog)
+        details.setReadOnly(True)
+        details.setPlainText("\n".join(detail_lines))
+        details.setMinimumHeight(125)
+        details.setStyleSheet(
+            "QPlainTextEdit {"
+            " background-color: #0b1220;"
+            " color: #e2e8f0;"
+            " border: 1px solid #334155;"
+            " border-radius: 7px;"
+            " padding: 8px;"
+            " font-family: Consolas;"
+            " font-size: 12px;"
+            "}"
+        )
+        layout.addWidget(details, 1)
+
+        button_row = QHBoxLayout()
+        button_row.addStretch(1)
+        btn_close = QPushButton("Cerrar")
+        btn_close.setMinimumWidth(100)
+        btn_close.clicked.connect(dialog.accept)
+        button_row.addWidget(btn_close)
+        layout.addLayout(button_row)
+
+        dialog.exec_()
+
   
   
     def _load_factors_from_json(self):
@@ -762,6 +955,68 @@ class Main_Frame(QWidget):
             print(f"Error leyendo factores: {e}")
             return []
         
+    def _fit_loaded_project_to_window(self):
+        """
+        Reajusta el plano base al tamaño actual del área central.
+
+        Se utiliza cuando Main_Frame termina de mostrarse/maximizarse y
+        después de reconstruir un proyecto. DrawingView conserva la proporción
+        del plano mediante Qt.KeepAspectRatio.
+
+        Si el usuario luego realiza zoom o pan manual, DrawingView puede
+        desactivar su autoajuste para respetar esa navegación.
+        """
+        view = getattr(self, "view", None)
+
+        if view is None:
+            return
+
+        try:
+            if getattr(view, "_background_item", None) is None:
+                return
+        except Exception:
+            pass
+
+        # API de la versión actual de DrawingView.
+        try:
+            view.enable_background_autofit(refit=True)
+            return
+        except Exception:
+            pass
+
+        # Fallback defensivo para una versión anterior de DrawingView.
+        try:
+            view.fit_background_to_view(force=True)
+        except Exception:
+            pass
+
+
+    def showEvent(self, event):
+        """
+        Abre Main_Frame maximizada y ajusta el proyecto al viewport definitivo.
+
+        Se hacen dos ajustes diferidos porque Qt puede necesitar más de un
+        ciclo de eventos para distribuir definitivamente splitter, paneles
+        laterales y área central al maximizar la ventana.
+        """
+        super().showEvent(event)
+
+        if getattr(self, "_initial_show_pending", False):
+            self._initial_show_pending = False
+
+            if not self.isMaximized():
+                QTimer.singleShot(0, self.showMaximized)
+
+            QTimer.singleShot(
+                0,
+                self._fit_loaded_project_to_window
+            )
+            QTimer.singleShot(
+                120,
+                self._fit_loaded_project_to_window
+            )
+
+
     def closeEvent(self, event):
         """Limpia recursos ANTES de cerrar."""
         if hasattr(self, 'timer') and self.timer.isActive():
@@ -875,7 +1130,7 @@ class Main_Frame(QWidget):
             return None
 
 
-    def _read_float_field(self, field, label: str, min_value=0.0, max_value=7.0):
+    def _read_float_field(self, field, label: str, min_value=1.0, max_value=7.0):
         """
         Lee un número desde un QLineEdit y valida rango.
         """
@@ -934,14 +1189,14 @@ class Main_Frame(QWidget):
                 self.ed_crecim,
                 "Coef. Crecim.",
                 min_value=0.0,
-                max_value=7.0
+                max_value=2.0
             )
 
             coef_mant = self._read_float_field(
                 self.ed_manten,
                 "Coef. Manten.",
                 min_value=0.0,
-                max_value=7.0
+                max_value=2.0
             )
 
         except ValueError as e:
@@ -1087,19 +1342,22 @@ class Main_Frame(QWidget):
         out = {}
 
         for k in self._scenario_prop_keys():
-            out[k] = self._safe_float(raw_props.get(k, 0.0), 0.0)
+            out[k] = self._safe_float(raw_props.get(k, 1.0), 1.0)
 
         return out
 
 
     def _average_parent_props_for_intersection(self, inter_model):
         """
-        Calcula las propiedades iniciales de una intersección como promedio
-        de las propiedades actuales de sus factores padres.
+        Calcula las propiedades iniciales de una interfase mediante el
+        promedio ponderado por rol definido por el motor v1.1.
+
+        Se conserva el nombre histórico del método para no romper llamadas
+        existentes.
         """
         keys = self._scenario_prop_keys()
-        total = {k: 0.0 for k in keys}
-        count = 0
+        totals = {k: 0.0 for k in keys}
+        total_weight = 0.0
 
         try:
             parent_ids = list(getattr(inter_model, "parent_ids", []))
@@ -1116,19 +1374,20 @@ class Main_Frame(QWidget):
                 continue
 
             props = getattr(parent, "props", None)
-
             if not isinstance(props, dict):
                 props = getattr(parent, "prev_props", {}) or {}
 
+            weight = role_weight(parent)
+
             for k in keys:
-                total[k] += self._safe_float(props.get(k, 0.0), 0.0)
+                totals[k] += self._safe_float(props.get(k, 1.0), 1.0) * weight
 
-            count += 1
+            total_weight += weight
 
-        if count <= 0:
-            return {k: 0.0 for k in keys}
+        if total_weight <= 0.0:
+            return {k: 1.0 for k in keys}
 
-        return {k: total[k] / count for k in keys}
+        return {k: totals[k] / total_weight for k in keys}
 
 
     def _reset_intersections_to_initial_from_parents(self):
@@ -1343,11 +1602,16 @@ class Main_Frame(QWidget):
             self.simulation_engine = SimulationEngine(
                 self.view.factor_registry,
                 self.view.intersection_registry,
-                self.reglas_calculo
+                self.reglas_calculo,
+                seed=None
             )
+            if hasattr(self, "btn_diagnostics"):
+                self.btn_diagnostics.setEnabled(True)
         except Exception as e:
             print(f"[main_frame] No se pudo reconstruir SimulationEngine: {e}")
             self.simulation_engine = None
+            if hasattr(self, "btn_diagnostics"):
+                self.btn_diagnostics.setEnabled(False)
 
 
     def _panel_data_from_factor_model(self, model):
@@ -1562,8 +1826,8 @@ class Main_Frame(QWidget):
 
     def _save_initial_conditions_project_dialog(self):
         """
-        Guarda un JSON de proyecto con las condiciones iniciales del
-        último escenario aplicado.
+        Guarda un proyecto con las condiciones iniciales del último escenario
+        aplicado.
 
         No guarda:
         - tick actual;
@@ -1573,10 +1837,13 @@ class Main_Frame(QWidget):
 
         Guarda:
         - geometría del proyecto;
-        - imagen asociada;
+        - plano base autocontenido dentro de <proyecto>_assets;
         - factores con props iniciales del escenario aplicado;
         - coeficientes iniciales;
-        - tendencias iniciales.
+        - tendencias iniciales;
+        - snapshot de reglas asociado al proyecto.
+
+        La persistencia se delega completamente en ProjectRepository.
         """
         if not getattr(self, "project_loaded", False):
             QMessageBox.warning(
@@ -1645,15 +1912,14 @@ class Main_Frame(QWidget):
                     return
 
             # ------------------------------------------------------------
-            # Obtener datos actuales de escena
+            # Obtener estado actual y sustituir datos dinámicos por
+            # condiciones iniciales del escenario.
             # ------------------------------------------------------------
             project_data = self.view.get_scene_data()
-
-            # Reemplazar datos dinámicos por condiciones iniciales.
             project_data = self._apply_snapshot_to_project_data(project_data)
 
             # ------------------------------------------------------------
-            # Guardar mediante ProjectRepository
+            # Persistencia autocontenida mediante ProjectRepository.
             # ------------------------------------------------------------
             saved_data = self.project_repository.save(
                 final_path,
@@ -1664,15 +1930,17 @@ class Main_Frame(QWidget):
 
             self._current_project_path = final_path
 
-            # Trabajar sobre la copia autocontenida del plano,
-            # si el proyecto posee imagen base.
-            saved_bg = self.project_repository.resolve_background_path(
-                final_path,
-                saved_data
-            )
-
-            if saved_bg is not None:
-                self.view.file_path = str(saved_bg)
+            # ProjectRepository puede copiar el plano a un asset propio.
+            # Mantener DrawingView apuntando al recurso realmente persistido.
+            try:
+                resolved_bg = self.project_repository.resolve_background_path(
+                    final_path,
+                    saved_data,
+                )
+                if resolved_bg is not None:
+                    self.view.file_path = str(resolved_bg)
+            except Exception:
+                pass
 
             QMessageBox.information(
                 self,
@@ -1681,6 +1949,13 @@ class Main_Frame(QWidget):
                 "Se guardaron las condiciones iniciales del escenario aplicado,\n"
                 "no el estado avanzado de la simulación.\n\n"
                 f"Archivo:\n{final_path}"
+            )
+
+        except ProjectRepositoryError as exc:
+            QMessageBox.critical(
+                self,
+                "Error",
+                f"No se pudo guardar el proyecto:\n{exc}"
             )
 
         except Exception as e:
@@ -1694,7 +1969,7 @@ class Main_Frame(QWidget):
                 "Error",
                 f"No se pudo guardar el proyecto:\n{e}"
             )
-    
+
     def _update_properties_panel(self, props):
         """ Actualiza los campos al hacer clic en una figura. """
         if not props:
@@ -1820,92 +2095,172 @@ class Main_Frame(QWidget):
         except Exception:
             pass
         
-    def _on_load_project_clicked(self):
-        """Selecciona un proyecto y delega la carga en el flujo único."""
-        path, _ = QFileDialog.getOpenFileName(
-            self,
-            "Cargar Proyecto",
-            "",
-            "Proyecto (*.json)",
-        )
-        if not path:
-            return
-
-        self._load_project_from_path(path, show_success=True)
-
     def _load_project_from_path(self, path, *, show_success=True):
-        """Carga un proyecto ya conocido sin volver a solicitar su ruta.
+        """
+        Carga un proyecto concreto en Main_Frame.
 
-        Se utiliza tanto por el selector manual como por la ruta rápida enviada
-        desde Login_Frame. La validación ocurre antes de alterar la escena.
+        Esta función concentra la lógica real de carga para que pueda usarse
+        tanto desde:
+        - el botón "Cargar Proyecto";
+        - el flujo de Login_Frame mediante project_path.
+
+        La lectura y validación se delegan en ProjectRepository. El estado de
+        Main_Frame solo se modifica después de que el archivo haya superado la
+        validación sintáctica y estructural.
         """
         if not path:
             return False
 
+        path = os.fspath(path)
+
+        # ------------------------------------------------------------
+        # 1. Leer y validar ANTES de tocar el estado actual.
+        # ------------------------------------------------------------
         try:
             project_data = self.project_repository.load(path)
         except ProjectRepositoryError as exc:
             QMessageBox.critical(
                 self,
                 "Error",
-                f"No se pudo abrir:\n{exc}",
+                f"No se pudo abrir:\n{exc}"
             )
             return False
 
+        # ------------------------------------------------------------
+        # 2. Solo un proyecto válido llega a reconstruir Main_Frame.
+        # ------------------------------------------------------------
         try:
             if not hasattr(self, "view") or self.view is None:
                 QMessageBox.critical(
                     self,
                     "Error",
-                    "La vista no está inicializada.",
+                    "La vista no está inicializada."
                 )
                 return False
 
-            # Los proyectos autocontenidos tienen prioridad sobre cualquier
-            # biblioteca global de reglas cargada anteriormente.
-            snapshot = project_data.get("rules")
-            if isinstance(snapshot, dict) and isinstance(snapshot.get("reglas"), dict):
-                self._apply_rules_data(snapshot)
+            # --------------------------------------------------------
+            # 2.a Reglas autocontenidas del proyecto.
+            #
+            # En formato 2.1 el proyecto guarda su propio snapshot de
+            # reglas. Si existe, debe tener prioridad sobre las reglas
+            # externas/autocargadas para que el proyecto sea realmente
+            # reproducible.
+            # --------------------------------------------------------
+            project_rules = project_data.get("rules")
 
+            if isinstance(project_rules, dict) and project_rules:
+                self.rules = project_rules
+                self.rules_data = project_rules
+                self.reglas_calculo = self.generar_reglas_para_calculo()
+
+                self.allowed_factors_strings = project_rules.get(
+                    "factores",
+                    self.allowed_factors_strings
+                )
+
+                meta_raw = project_rules.get("metadata_categorias", {})
+                try:
+                    self.categories_map = {
+                        int(k): v for k, v in meta_raw.items()
+                    }
+                except Exception:
+                    self.categories_map = {}
+
+                # Sincronizar catálogo/reglas con DrawingView.
+                try:
+                    self.view.current_factors = self.allowed_factors_strings
+                    self.view.categories_map = self.categories_map
+                except Exception:
+                    pass
+
+                # Sincronizar controles de Main_Frame.
+                try:
+                    self.factor_names = list(self.allowed_factors_strings)
+
+                    self.cmb_factor.blockSignals(True)
+                    self.cmb_factor.clear()
+                    self.cmb_factor.addItem("Seleccione un factor")
+                    self.cmb_factor.addItems(self.factor_names)
+                    self.cmb_factor.setEnabled(True)
+                    self.cmb_factor.blockSignals(False)
+
+                    self._update_combo_buttons_labels(self.factor_names)
+                except Exception:
+                    pass
+
+            # Carpeta base del JSON para resolver recursos relativos.
             project_dir = self.project_repository.project_base_dir(path)
 
+            # Cargar escena completa.
             self.view.load_scene_from_data(
                 project_data,
-                project_base_dir=project_dir,
+                project_base_dir=project_dir
             )
 
-            self._current_project_path = str(path)
+            # Main_Frame abre maximizada. Una vez reconstruida la escena,
+            # reajustamos el plano al tamaño real del viewport.
+            QTimer.singleShot(
+                0,
+                self._fit_loaded_project_to_window
+            )
+            QTimer.singleShot(
+                120,
+                self._fit_loaded_project_to_window
+            )
 
+            # La ruta actual se actualiza recién después de una reconstrucción
+            # válida de la escena.
+            self._current_project_path = path
+
+            # Actualizar título con el proyecto activo.
             try:
-                self.view.refresh_intersections(
-                    immediate=True,
-                    reason="main_frame_load_project",
+                self.setWindowTitle(
+                    f"Interfaz de Simulación - {os.path.basename(path)}"
                 )
             except Exception:
                 pass
 
+            # Recalcular intersecciones inmediatamente.
+            try:
+                self.view.refresh_intersections(
+                    immediate=True,
+                    reason="main_frame_load_project"
+                )
+            except Exception:
+                pass
+
+            # Crear motor de simulación con los registros reconstruidos.
             self.simulation_engine = SimulationEngine(
                 self.view.factor_registry,
                 self.view.intersection_registry,
                 self.reglas_calculo,
+                seed=None
             )
 
+            # Las intersecciones arrancan como condiciones iniciales derivadas
+            # de los factores cargados.
             self._reset_intersections_to_initial_from_parents()
+
+            # Guardamos el escenario inicial cargado.
             self._capture_scenario_snapshot()
 
             self.project_loaded = True
             self.current_tick = 0
 
+            # Controles disponibles porque ya existe un proyecto operativo.
             self.btn_start.setEnabled(True)
             self.btn_reset.setEnabled(True)
             self.btn_stop.setEnabled(False)
+            self.btn_diagnostics.setEnabled(True)
             self.lbl_ticks.setText("Ticks: 0")
 
+            # Limpiar panel hasta que el usuario seleccione una figura/intersección.
             try:
                 self._update_properties_panel({})
             except Exception:
                 pass
 
+            # Contadores para verificar carga.
             try:
                 factor_count = len(self.view.factor_registry.all())
             except Exception:
@@ -1922,7 +2277,7 @@ class Main_Frame(QWidget):
                     "Éxito",
                     "Proyecto cargado correctamente.\n\n"
                     f"Factores cargados: {factor_count}\n"
-                    f"Intersecciones detectadas: {inter_count}",
+                    f"Intersecciones detectadas: {inter_count}"
                 )
 
             return True
@@ -1936,9 +2291,30 @@ class Main_Frame(QWidget):
             QMessageBox.critical(
                 self,
                 "Error",
-                f"El proyecto pasó la validación, pero no pudo reconstruirse:\n{e}",
+                f"El proyecto pasó la validación, pero no pudo reconstruirse:\n{e}"
             )
             return False
+
+
+    def _on_load_project_clicked(self):
+        """
+        Abre el selector de archivos y delega la carga real en
+        _load_project_from_path().
+        """
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Cargar Proyecto",
+            "",
+            "Proyecto (*.json)"
+        )
+
+        if not path:
+            return
+
+        self._load_project_from_path(
+            path,
+            show_success=True
+        )
 
     def _on_change_image_clicked(self):
         """Carga la imagen de fondo seleccionando un archivo local."""
@@ -2031,7 +2407,7 @@ class Main_Frame(QWidget):
 
         if hasattr(self, "view") and self.view:
             self.view.filter_by_superposition_level(0)
-    
+
 
     def _clear_active_selection(self, reason: str = ""):
         """
@@ -2156,59 +2532,53 @@ class Main_Frame(QWidget):
         if path:
             self._load_rules_from_path(path)
 
-    def _apply_rules_data(self, data):
-        """Aplica en memoria una biblioteca ya validada de reglas."""
-        if not isinstance(data, dict):
-            return False
-        if "factores" not in data or "reglas" not in data:
-            print("El JSON no tiene el formato de reglas correcto.")
-            return False
-        if not isinstance(data.get("factores"), list) or not isinstance(data.get("reglas"), dict):
-            print("El JSON no tiene el formato de reglas correcto.")
-            return False
-
-        self.rules_data = data
-        self.factor_names = data["factores"]
-
-        self.rules = data
-        self.reglas_calculo = self.generar_reglas_para_calculo()
-
-        self.allowed_factors_strings = data.get("factores", [])
-        meta_raw = data.get("metadata_categorias", {})
-        self.categories_map = {int(k): v for k, v in meta_raw.items()}
-
-        if hasattr(self, "view") and self.view is not None:
-            self.view.current_factors = self.allowed_factors_strings
-            self.view.categories_map = self.categories_map
-
-        self.cmb_factor.blockSignals(True)
+    def _load_rules_from_path(self, path):
+        """Lógica central de carga (usada por autoloader y botón manual)."""
         try:
+            with open(path, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+
+            if "factores" not in data or "reglas" not in data:
+                # Si falla, no mostramos error crítico, solo print para no molestar al inicio
+                print("El archivo JSON no tiene el formato de reglas correcto.")
+                return
+
+            # Guardar datos
+            self.rules_data = data
+            self.factor_names = data["factores"]
+
+            # Actualizar reglas activas del Main_Frame
+            self.rules = data
+            self.reglas_calculo = self.generar_reglas_para_calculo()
+            
+            self.allowed_factors_strings = data.get("factores", [])
+            meta_raw = data.get("metadata_categorias", {})
+            self.categories_map = {int(k): v for k, v in meta_raw.items()}
+
+            # Sincronizar reglas/categorías con la vista
+            if hasattr(self, "view") and self.view is not None:
+                self.view.current_factors = self.allowed_factors_strings
+                self.view.categories_map = self.categories_map
+            # --------------------------------------------------------------
+
+            # 1. Actualizar Combo de Factores (Ahora sí lo habilitamos)
+            self.cmb_factor.blockSignals(True)
             self.cmb_factor.clear()
             self.cmb_factor.addItem("Seleccione un factor")
             self.cmb_factor.addItems(self.factor_names)
             self.cmb_factor.setEnabled(True)
-        finally:
             self.cmb_factor.blockSignals(False)
 
-        self._update_combo_buttons_labels(self.factor_names)
+            self._update_combo_buttons_labels(self.factor_names)
 
-        try:
-            self.chart.threshold = float(self.rules.get("threshold", 4.0))
-            self.chart.draw_bars()
-        except Exception:
-            pass
+            # La carga del proyecto ya está disponible desde el inicio.
+            # Cargar reglas actualiza filtros y catálogo, pero no habilita/deshabilita
+            # la posibilidad de abrir un proyecto.
+            
 
-        return True
-
-    def _load_rules_from_path(self, path):
-        """Carga una biblioteca externa y delega su aplicación en memoria."""
-        try:
-            with open(path, 'r', encoding='utf-8') as f:
-                data = json.load(f)
-            return self._apply_rules_data(data)
         except Exception as e:
             print(f"Error cargando reglas: {e}")
-            return False
+            # No usar QMessageBox aquí si es autoload, para que sea silencioso
 
     def _update_combo_buttons_labels(self, factor_list):
         """

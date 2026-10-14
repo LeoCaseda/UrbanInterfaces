@@ -1,5 +1,5 @@
 {
-    "1 - TRAZADO|1 - TRAZADO": {
+    "22 - EQUIPAMIENTO|22 - EQUIPAMIENTO": {
         "1": {
             "2": {
                 "type": "rules_v2",
@@ -8,25 +8,91 @@
                         1,
                         1,
                         1
+                    ],
+                    "AND",
+                    [
+                        1,
+                        1,
+                        -1
                     ]
                 ],
-                "int": 1.0,
+                "int": 0.2,
                 "prob": 1.0
             }
         }
     },
-    "2 - PARCELARIO|2 - PARCELARIO": {
-        "2": {
-            "3": {
+    "24 - USO DEL SUELO|22 - EQUIPAMIENTO": {
+        "1": {
+            "1": {
+                "type": "rules_v2",
+                "data": [
+                    [
+                        1,
+                        1,
+                        0
+                    ]
+                ],
+                "int": 0.1,
+                "prob": 1.0
+            }
+        }
+    },
+    "30 - CONFORT AMBIENTAL|30 - CONFORT AMBIENTAL": {
+        "1": {
+            "2": {
                 "type": "rules_v2",
                 "data": [
                     [
                         1,
                         1,
                         1
+                    ],
+                    "AND",
+                    [
+                        1,
+                        1,
+                        -1
                     ]
                 ],
-                "int": 1.0,
+                "int": 0.2,
+                "prob": 1.0
+            }
+        }
+    },
+    "24 - USO DEL SUELO|24 - USO DEL SUELO": {
+        "1": {
+            "2": {
+                "type": "rules_v2",
+                "data": [
+                    [
+                        1,
+                        1,
+                        1
+                    ],
+                    "AND",
+                    [
+                        1,
+                        1,
+                        -1
+                    ]
+                ],
+                "int": 0.2,
+                "prob": 1.0
+            }
+        }
+    },
+    "30 - CONFORT AMBIENTAL|22 - EQUIPAMIENTO": {
+        "1": {
+            "1": {
+                "type": "rules_v2",
+                "data": [
+                    [
+                        1,
+                        1,
+                        0
+                    ]
+                ],
+                "int": 0.5,
                 "prob": 1.0
             }
         }
