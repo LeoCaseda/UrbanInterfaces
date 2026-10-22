@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Diversidad - Valor del Suelo</title>
+    <style>
+        body { font-family: sans-serif; margin: 30px; background: #fdfdfd; }
+        .dim-box { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #ccc; }
+        .res-box { font-weight: bold; color: #c0392b; margin-top: 15px; font-size: 1.2em; }
+        .ref-box { background: #f9f9f9; border: 1px solid #ddd; padding: 10px; margin-top: 10px; font-size: 0.85em; color: #555; }
+        input { padding: 5px; width: 60px; margin: 2px; }
+    </style>
+</head>
+<body>
+    <h1>Factor 8: Valor del Suelo</h1>
+
+    <div class="dim-box">
+        <h3>1. Estratos de Valor (Peso: 0.50)</h3>
+        <p><small>Ingrese el precio por m² o la categoría de valor (1-10) en 6 puntos de muestreo.</small></p>
+        <input type="number" id="est1"><input type="number" id="est2"><input type="number" id="est3">
+        <input type="number" id="est4"><input type="number" id="est5"><input type="number" id="est6">
+    </div>
+
+    <div class="dim-box">
+        <h3>2. Gradiente Espacial (Peso: 0.30)</h3>
+        <p><small>Ingrese el nivel de cambio de valor entre puntos adyacentes (escala 1-10).</small></p>
+        <input type="number" id="grad1"><input type="number" id="grad2"><input type="number" id="grad3">
+        <input type="number" id="grad4"><input type="number" id="grad5"><input type="number" id="grad6">
+        <div class="ref-box">
+            <strong>¿Qué ingresar?:</strong> Evalúe la brusquedad del cambio: <em>1 = Transición suave/homogénea; 10 = Cambio abrupto/fractura urbana (ej. muro, barrera, límite de barrio).</em>
+        </div>
+    </div>
+
+    <div class="dim-box">
+        <h3>3. Especialización de Usos (Peso: 0.20)</h3>
+        <p><small>Ingrese el grado de especialización económica del suelo (escala 1-10).</small></p>
+        <input type="number" id="esp1"><input type="number" id="esp2"><input type="number" id="esp3">
+        <input type="number" id="esp4"><input type="number" id="esp5"><input type="number" id="esp6">
+        <div class="ref-box">
+            <strong>¿Qué ingresar?:</strong> Mida la relación valor-uso: <em>1 = Uso mixto/difuso (residencial baja densidad); 10 = Alta especialización (distrito comercial exclusivo, puerto, industria, áreas corporativas).</em>
+        </div>
+    </div>
+
+    <button onclick="calcularSuelo()" style="padding:15px 30px; cursor:pointer;">Calcular DI Valor Suelo</button>
+    <div id="res-suelo"></div>
+
+    <script>
+        function shannon(arr) {
+            let total = arr.reduce((a, b) => a + b, 0);
+            if (total === 0) return 0;
+            let h = 0;
+            arr.forEach(val => { if (val > 0) { let p = val / total; h -= p * Math.log(p); }});
+            return h;
+        }
+        function normalizar(h, n) {
+            let hMax = Math.log(n);
+            let rel = hMax > 0 ? (h / hMax) : 0;
+            return 1 + (Math.min(rel, 1) * 6);
+        }
+        function calcularSuelo() {
+            let est = [document.getElementById('est1').value, document.getElementById('est2').value, document.getElementById('est3').value, document.getElementById('est4').value, document.getElementById('est5').value, document.getElementById('est6').value].map(Number);
+            let grad = [document.getElementById('grad1').value, document.getElementById('grad2').value, document.getElementById('grad3').value, document.getElementById('grad4').value, document.getElementById('grad5').value, document.getElementById('grad6').value].map(Number);
+            let esp = [document.getElementById('esp1').value, document.getElementById('esp2').value, document.getElementById('esp3').value, document.getElementById('esp4').value, document.getElementById('esp5').value, document.getElementById('esp6').value].map(Number);
+
+            let vEst = normalizar(shannon(est), 6);
+            let vGrad = normalizar(shannon(grad), 6);
+            let vEsp = normalizar(shannon(esp), 6);
+
+            let final = (0.50 * vEst) + (0.30 * vGrad) + (0.20 * vEsp);
+
+            document.getElementById('res-suelo').innerHTML = `
+                <p>Normalización (1-7): Estratos ${vEst.toFixed(2)} | Gradiente ${vGrad.toFixed(2)} | Especialización ${vEsp.toFixed(2)}</p>
+                <div class="res-box">DI VALOR SUELO: ${final.toFixed(2)} / 7.00</div>
+            `;
+        }
+    </script>
+</body>
+</html>

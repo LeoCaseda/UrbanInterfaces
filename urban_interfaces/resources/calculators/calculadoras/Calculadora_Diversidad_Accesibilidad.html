@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Diversidad - Accesibilidad Integral</title>
+    <style>
+        body { font-family: sans-serif; margin: 30px; background: #fdfdfd; }
+        .dim-box { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #ccc; }
+        .res-box { font-weight: bold; color: #16a085; margin-top: 15px; font-size: 1.2em; }
+        input { padding: 5px; width: 60px; margin: 2px; }
+    </style>
+</head>
+<body>
+    <h1>Factor 31: Accesibilidad Integral</h1>
+
+    <div class="dim-box">
+        <h3>1. Conectividad Estructural (Peso: 0.40)</h3>
+        <p><small>Puntaje (1-10) en los 6 sectores de estudio:</small></p>
+        <input type="number" id="con1"><input type="number" id="con2"><input type="number" id="con3">
+        <input type="number" id="con4"><input type="number" id="con5"><input type="number" id="con6">
+    </div>
+
+    <div class="dim-box">
+        <h3>2. Capital de Oportunidades (Peso: 0.35)</h3>
+        <p><small>Presencia de comercios, equipamiento y verde (1-10):</small></p>
+        <input type="number" id="cap1"><input type="number" id="cap2"><input type="number" id="cap3">
+        <input type="number" id="cap4"><input type="number" id="cap5"><input type="number" id="cap6">
+    </div>
+
+    <div class="dim-box">
+        <h3>3. Integración de Redes (Peso: 0.25)</h3>
+        <p><small>Cobertura de servicios, infra y transporte (1-10):</small></p>
+        <input type="number" id="red1"><input type="number" id="red2"><input type="number" id="red3">
+        <input type="number" id="red4"><input type="number" id="red5"><input type="number" id="red6">
+    </div>
+
+    <button onclick="calcularAccesibilidad()" style="padding:15px 30px; cursor:pointer;">Calcular DI Accesibilidad</button>
+    <div id="res-acc"></div>
+
+    <script>
+        function shannon(arr) {
+            let total = arr.reduce((a, b) => a + b, 0);
+            if (total === 0) return 0;
+            let h = 0;
+            arr.forEach(val => { if (val > 0) { let p = val / total; h -= p * Math.log(p); }});
+            return h;
+        }
+        function normalizar(h, n) {
+            let hMax = Math.log(n);
+            let rel = hMax > 0 ? (h / hMax) : 0;
+            return 1 + (Math.min(rel, 1) * 6);
+        }
+        function calcularAccesibilidad() {
+            let con = [document.getElementById('con1').value, document.getElementById('con2').value, document.getElementById('con3').value, document.getElementById('con4').value, document.getElementById('con5').value, document.getElementById('con6').value].map(Number);
+            let cap = [document.getElementById('cap1').value, document.getElementById('cap2').value, document.getElementById('cap3').value, document.getElementById('cap4').value, document.getElementById('cap5').value, document.getElementById('cap6').value].map(Number);
+            let red = [document.getElementById('red1').value, document.getElementById('red2').value, document.getElementById('red3').value, document.getElementById('red4').value, document.getElementById('red5').value, document.getElementById('red6').value].map(Number);
+
+            let vCon = normalizar(shannon(con), 6);
+            let vCap = normalizar(shannon(cap), 6);
+            let vRed = normalizar(shannon(red), 6);
+
+            let final = (0.40 * vCon) + (0.35 * vCap) + (0.25 * vRed);
+
+            document.getElementById('res-acc').innerHTML = `
+                <p>Normalización (1-7): Estructural ${vCon.toFixed(2)} | Oportunidades ${vCap.toFixed(2)} | Redes ${vRed.toFixed(2)}</p>
+                <div class="res-box">DI ACCESIBILIDAD INTEGRAL: ${final.toFixed(2)} / 7.00</div>
+            `;
+        }
+    </script>
+</body>
+</html>

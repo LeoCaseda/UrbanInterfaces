@@ -2,8 +2,8 @@ import os
 import json
 from copy import deepcopy
 
-from PyQt5.QtCore import QSettings, Qt, pyqtSignal
-from PyQt5.QtGui import QIcon
+from PyQt5.QtCore import QSettings, Qt, QUrl, pyqtSignal
+from PyQt5.QtGui import QDesktopServices, QIcon
 from PyQt5.QtWidgets import (
     QAction,
     QActionGroup,
@@ -16,6 +16,7 @@ from PyQt5.QtWidgets import (
     QLineEdit,
     QMainWindow,
     QMessageBox,
+    QMenu,
     QPushButton,
     QSlider,
     QSpinBox,
@@ -24,6 +25,7 @@ from PyQt5.QtWidgets import (
     QUndoStack,
     QVBoxLayout,
     QWidget,
+    QWidgetAction,
     QScrollArea,
     QFrame,
     QSizePolicy,
@@ -39,7 +41,7 @@ from ..core.commands.edit_project_commands import (
     ChangeSmoothingCommand,
 )
 
-from ..utils.paths import resource_path, projects_dir
+from ..utils.paths import calculators_index_path, resource_path, projects_dir
 from ..persistence.project_repository import ProjectRepository, ProjectRepositoryError
 from ..application.project_session import ProjectSession
 from ..application.services.rule_requirement_service import RuleRequirementService
@@ -187,6 +189,7 @@ class Drawing_Frame(QMainWindow):
         self._current_selected_shape = None
 
         self.view.selectedShapeChanged.connect(self._on_selected_shape_changed)
+        self.view.copyBufferChanged.connect(self._update_copy_paste_actions)
         self.setCentralWidget(self.view)
 
         self.undo_stack = QUndoStack(self)
@@ -206,6 +209,13 @@ class Drawing_Frame(QMainWindow):
         self.create_docks()
         self.create_statusbar()
         self.create_input_box()
+
+        # El valor mostrado en el panel es la fuente de verdad al iniciar una
+        # figura nueva. DrawingView conserva su estado interno como fallback.
+        try:
+            self.view.set_edge_value_provider(self._get_current_edge_value_from_input)
+        except Exception:
+            pass
 
         # Herramienta inicial.
         self._apply_tool("Selección", source="init")
@@ -239,10 +249,41 @@ class Drawing_Frame(QMainWindow):
         edit_menu.addAction(self.act_undo)
         edit_menu.addAction(self.act_redo)
 
+        edit_menu.addSeparator()
+
+        self.act_copy_factor = edit_menu.addAction("Copiar factor")
+        self.act_copy_factor.setShortcut("Ctrl+C")
+        self.act_copy_factor.setToolTip("Copiar la figura seleccionada y sus datos de factor.")
+        self.act_copy_factor.triggered.connect(self._copy_selected_factor)
+
+        paste_menu = edit_menu.addMenu("Pegar factor")
+
+        self.act_paste_same = paste_menu.addAction("En el mismo lugar")
+        self.act_paste_same.setShortcut("Ctrl+V")
+        self.act_paste_same.setToolTip(
+            "Crear una copia exactamente superpuesta al factor original."
+        )
+        self.act_paste_same.triggered.connect(self._paste_factor_same_place)
+
+        self.act_paste_point = paste_menu.addAction("En un punto...")
+        self.act_paste_point.setShortcut("Ctrl+Shift+V")
+        self.act_paste_point.setToolTip(
+            "Elegir con un clic el punto donde se ubicará el centro de la copia."
+        )
+        self.act_paste_point.triggered.connect(self._paste_factor_at_point)
+
+        # Hasta copiar un factor no hay nada que pegar.
+        self.act_copy_factor.setEnabled(False)
+        self.act_paste_same.setEnabled(False)
+        self.act_paste_point.setEnabled(False)
+
         menu = menubar.addMenu("Opciones")
 
         act_show_props = menu.addAction("Mostrar Propiedades")
         act_show_props.triggered.connect(self._show_properties_dock)
+
+        act_show_layers = menu.addAction("Administrar capas")
+        act_show_layers.triggered.connect(self._show_layers_dock)
 
         act_show_edge_value = menu.addAction("Mostrar Valor numérico borde")
         act_show_edge_value.triggered.connect(self._show_edge_value_dock)
@@ -265,6 +306,177 @@ class Drawing_Frame(QMainWindow):
         act_open = menu.addAction("Abrir proyecto...")
         act_open.setShortcut("Ctrl+O")
         act_open.triggered.connect(self._open_project_dialog)
+
+        # Herramienta auxiliar global: las calculadoras se mantienen abiertas
+        # en paralelo mientras el especialista dibuja y carga datos de factores.
+        self.act_calculators = menubar.addAction("Calculadoras")
+        self.act_calculators.setShortcut("Ctrl+K")
+        self.act_calculators.setToolTip(
+            "Abrir las calculadoras del Modelo de Interfases para estimar propiedades."
+        )
+        self.act_calculators.setStatusTip(
+            "Abrir las calculadoras del Modelo de Interfases en el navegador predeterminado."
+        )
+        self.act_calculators.triggered.connect(self._open_calculators)
+
+    # ------------------------------------------------------------------
+    # Copiar / pegar factores
+    # ------------------------------------------------------------------
+    def _update_copy_paste_actions(self):
+        """Sincroniza el estado habilitado de las acciones de copiar/pegar."""
+        has_selection = getattr(self, "_current_selected_shape", None) is not None
+
+        try:
+            has_buffer = bool(self.view.has_factor_copy_buffer())
+        except Exception:
+            has_buffer = False
+
+        if hasattr(self, "act_copy_factor"):
+            self.act_copy_factor.setEnabled(has_selection)
+        if hasattr(self, "act_paste_same"):
+            self.act_paste_same.setEnabled(has_buffer)
+        if hasattr(self, "act_paste_point"):
+            self.act_paste_point.setEnabled(has_buffer)
+
+    def _copy_selected_factor(self):
+        """Copia el factor seleccionado al portapapeles interno del editor."""
+        try:
+            info = self.view.copy_selected_factor()
+        except Exception as e:
+            print(f"[copy factor] Error: {e}")
+            info = None
+
+        if not info:
+            self._show_styled_message_box(
+                "Copiar factor",
+                "Seleccione primero un factor válido para copiarlo.",
+                QMessageBox.Warning,
+            )
+            self._update_copy_paste_actions()
+            return
+
+        self._update_copy_paste_actions()
+
+        nombre = str(info.get("name", "") or "").strip()
+        fid = info.get("source_id", "")
+        detail = f"ID {fid}"
+        if nombre:
+            detail += f" · {nombre}"
+
+        try:
+            self.statusBar().showMessage(
+                f"Factor copiado: {detail}. Use Ctrl+V o Editar > Pegar factor.",
+                4500,
+            )
+        except Exception:
+            pass
+
+    def _prepare_selection_tool_for_paste(self):
+        """Evita que el pegado compita con Polilínea, Freehand, Pincel o Pan."""
+        try:
+            self._apply_tool("Selección", source="internal")
+        except Exception:
+            try:
+                self.view.set_pan_mode(False)
+                self.view.set_segment_paint_mode(False)
+                self.view.set_draw_mode("Select")
+            except Exception:
+                pass
+
+    def _paste_factor_same_place(self):
+        """Pega una copia exactamente en la posición del factor copiado."""
+        if not self.view.has_factor_copy_buffer():
+            self._show_styled_message_box(
+                "Pegar factor",
+                "Primero copie un factor con Ctrl+C.",
+                QMessageBox.Warning,
+            )
+            return
+
+        self._prepare_selection_tool_for_paste()
+
+        try:
+            pasted = self.view.paste_copied_factor(target_scene_pos=None)
+        except Exception as e:
+            print(f"[paste factor] Error: {e}")
+            pasted = None
+
+        if pasted is not None:
+            try:
+                self.statusBar().showMessage(
+                    "Factor pegado en el mismo lugar. Se creó un nuevo ID.",
+                    3500,
+                )
+            except Exception:
+                pass
+
+        self._update_copy_paste_actions()
+
+    def _paste_factor_at_point(self):
+        """Activa el modo de un clic para ubicar la copia en otro punto."""
+        if not self.view.has_factor_copy_buffer():
+            self._show_styled_message_box(
+                "Pegar factor",
+                "Primero copie un factor con Ctrl+C.",
+                QMessageBox.Warning,
+            )
+            return
+
+        self._prepare_selection_tool_for_paste()
+
+        try:
+            ok = self.view.begin_paste_at_point()
+        except Exception as e:
+            print(f"[paste factor point] Error: {e}")
+            ok = False
+
+        if not ok:
+            return
+
+        try:
+            self.statusBar().showMessage(
+                "Pegar en un punto: haga clic donde desea ubicar el centro de la copia. Esc o clic derecho cancela.",
+            )
+        except Exception:
+            pass
+
+    def _open_calculators(self):
+        """
+        Abre el menú local de calculadoras del Modelo de Interfases.
+
+        Se usa el navegador predeterminado para conservar los HTML/JavaScript
+        originales y permitir que la herramienta permanezca abierta en paralelo
+        con DrawingFrame, sin sumar QtWebEngine a la distribución de Nuitka.
+        """
+        index_path = calculators_index_path()
+
+        if not index_path.exists():
+            self._show_styled_message_box(
+                "Calculadoras no disponibles",
+                "No se encontró el menú de calculadoras dentro de los recursos "
+                "de la aplicación.",
+                QMessageBox.Warning
+            )
+            return
+
+        opened = QDesktopServices.openUrl(QUrl.fromLocalFile(str(index_path)))
+
+        if not opened:
+            self._show_styled_message_box(
+                "No se pudieron abrir las calculadoras",
+                "No fue posible abrir el navegador predeterminado del sistema.",
+                QMessageBox.Warning
+            )
+            return
+
+        try:
+            self.statusBar().showMessage(
+                "Calculadoras abiertas en el navegador predeterminado.",
+                3500
+            )
+        except Exception:
+            pass
+
 
     def create_input_box(self):
         """Crea el panel lateral para definir y aplicar valores de borde."""
@@ -425,6 +637,10 @@ class Drawing_Frame(QMainWindow):
             tb_edit.addAction(self.act_undo)
             tb_edit.addAction(self.act_redo)
 
+        # Capas: control compacto inspirado en CAD. La lógica de capas sigue
+        # viviendo en DrawingView; aquí solo cambiamos su presentación.
+        self._create_layers_toolbar()
+
         # Shortcuts
         self.act_select.setShortcut("V")
         self.act_poly.setShortcut("P")
@@ -535,6 +751,371 @@ class Drawing_Frame(QMainWindow):
 
         self.props_dock.setWidget(scroll)
         self.addDockWidget(Qt.RightDockWidgetArea, self.props_dock)
+
+    # ------------------------------------------------------------------
+    # Capas: control compacto de barra + menú desplegable
+    # ------------------------------------------------------------------
+    def _create_layers_toolbar(self):
+        """
+        Crea un control compacto de capas en la barra superior.
+
+        Las capas siguen siendo automáticas y derivadas del componente; este
+        control reemplaza al dock lateral para no quitar espacio al lienzo.
+        """
+        self.tb_layers = QToolBar("Capas", self)
+        self.tb_layers.setMovable(True)
+        self.tb_layers.setObjectName("ToolbarCapas")
+        self.addToolBar(Qt.TopToolBarArea, self.tb_layers)
+
+        self.layers_menu = QMenu(self)
+        self.layers_menu.setObjectName("LayersMenu")
+
+        self.layers_button = QToolButton(self)
+        self.layers_button.setObjectName("LayersButton")
+        self.layers_button.setText("Capas")
+        self.layers_button.setToolTip("Administrar visibilidad de capas por componente")
+        self.layers_button.setPopupMode(QToolButton.InstantPopup)
+        self.layers_button.setMenu(self.layers_menu)
+        self.layers_button.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+        self.layers_button.setMinimumWidth(92)
+        self.tb_layers.addWidget(self.layers_button)
+
+        self.layers_quick_toggle = QToolButton(self)
+        self.layers_quick_toggle.setObjectName("LayersQuickToggle")
+        self.layers_quick_toggle.setText("◉")
+        self.layers_quick_toggle.setFixedWidth(34)
+        self.layers_quick_toggle.setToolTip("Todas las capas visibles")
+        self.layers_quick_toggle.clicked.connect(self._toggle_all_layers_quick)
+        self.tb_layers.addWidget(self.layers_quick_toggle)
+
+        try:
+            self.view.layersChanged.connect(self._on_layers_changed)
+        except Exception:
+            pass
+
+        self._refresh_layers_menu()
+
+    def _clear_layout(self, layout):
+        """Elimina widgets/layouts hijos de un layout creado dinámicamente."""
+        if layout is None:
+            return
+        while layout.count():
+            child = layout.takeAt(0)
+            widget = child.widget()
+            if widget is not None:
+                widget.deleteLater()
+            sublayout = child.layout()
+            if sublayout is not None:
+                self._clear_layout(sublayout)
+
+    def _on_layers_changed(self):
+        """
+        Mantiene sincronizado el control de capas sin reconstruir un QMenu que
+        ya está abierto.
+
+        Vaciar/recrear acciones durante aboutToShow o mientras el popup está
+        visible puede provocar que Qt cierre el menú inmediatamente. Cuando el
+        menú está abierto, los propios controles ya reflejan la interacción;
+        solo actualizamos el resumen de la barra. Al estar cerrado se puede
+        reconstruir con seguridad.
+        """
+        try:
+            layers = list(self.view.get_layers())
+        except Exception:
+            layers = []
+
+        try:
+            if hasattr(self, "layers_menu") and self.layers_menu.isVisible():
+                # El popup ya está abierto: no lo destruimos/recreamos porque
+                # Qt podría cerrarlo. Sincronizamos sus controles in-place.
+                self._sync_open_layers_popup(layers)
+                self._update_layers_toolbar_status(layers)
+                return
+        except Exception:
+            pass
+
+        self._refresh_layers_menu()
+
+    def _refresh_layers_menu(self):
+        """Reconstruye el popup compacto a partir del estado real de capas."""
+        if not hasattr(self, "layers_menu"):
+            return
+
+        try:
+            layers = list(self.view.get_layers())
+        except Exception:
+            layers = []
+
+        self.layers_menu.clear()
+
+        # Referencias a los controles del popup abierto. Permiten refrescar
+        # checks/resumen sin reconstruir el QMenu mientras está visible.
+        self._layers_popup_checkboxes = {}
+        self._layers_popup_summary = None
+
+        # Un único QWidgetAction permite un panel compacto con scroll y botones.
+        panel_action = QWidgetAction(self.layers_menu)
+        panel = QWidget()
+        panel.setObjectName("LayersPopupPanel")
+        panel.setMinimumWidth(390)
+        panel.setMaximumWidth(460)
+
+        outer = QVBoxLayout(panel)
+        outer.setContentsMargins(10, 9, 10, 9)
+        outer.setSpacing(7)
+
+        header = QHBoxLayout()
+        header.setContentsMargins(0, 0, 0, 0)
+        title = QLabel("Capas del proyecto")
+        title.setStyleSheet("font-weight: 700;")
+        header.addWidget(title, 1)
+
+        total = len(layers)
+        visible_count = sum(1 for layer in layers if bool(layer.get("visible", True)))
+        summary = QLabel(f"{visible_count}/{total} visibles" if total else "Sin capas")
+        summary.setObjectName("Subtitle")
+        self._layers_popup_summary = summary
+        header.addWidget(summary, 0, Qt.AlignRight | Qt.AlignVCenter)
+        outer.addLayout(header)
+
+        if layers:
+            rows_widget = QWidget()
+            rows_layout = QVBoxLayout(rows_widget)
+            rows_layout.setContentsMargins(0, 0, 0, 0)
+            rows_layout.setSpacing(3)
+
+            for layer in layers:
+                key = str(layer.get("key", ""))
+                label_text = str(layer.get("label", "Sin componente"))
+                count = int(layer.get("count", 0) or 0)
+                visible = bool(layer.get("visible", True))
+                special = bool(layer.get("special", False))
+
+                row = QWidget()
+                row.setObjectName("LayerRow")
+                row_layout = QHBoxLayout(row)
+                row_layout.setContentsMargins(4, 3, 4, 3)
+                row_layout.setSpacing(7)
+
+                chk = QCheckBox()
+                chk.setChecked(visible)
+                chk.setToolTip(
+                    "Mostrar u ocultar esta capa. Ocultarla no elimina factores ni altera la simulación."
+                )
+                chk.stateChanged.connect(
+                    lambda state, k=key: self.view.set_layer_visible(
+                        k, state == Qt.Checked
+                    )
+                )
+                self._layers_popup_checkboxes[key] = chk
+
+                lbl = QLabel(label_text)
+                lbl.setToolTip(
+                    "Capa derivada de interfases. Su visibilidad es independiente de las capas de factores."
+                    if special else label_text
+                )
+                if special:
+                    lbl.setStyleSheet("font-weight: 700;")
+                lbl.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+
+                count_lbl = QLabel(str(count))
+                count_lbl.setAlignment(Qt.AlignCenter)
+                count_lbl.setMinimumWidth(24)
+                count_lbl.setToolTip(f"{count} factor(es) en esta capa")
+
+                btn_delete = QToolButton()
+                btn_delete.setText("✕")
+                btn_delete.setAutoRaise(True)
+                btn_delete.setToolTip("Eliminar esta capa y todos sus factores")
+                btn_delete.setVisible(not special)
+                if not special:
+                    btn_delete.clicked.connect(
+                        lambda checked=False, k=key, name=label_text, n=count:
+                            self._delete_layer_requested(k, name, n)
+                    )
+
+                row_layout.addWidget(chk, 0, Qt.AlignVCenter)
+                row_layout.addWidget(lbl, 1, Qt.AlignVCenter)
+                row_layout.addWidget(count_lbl, 0, Qt.AlignVCenter)
+                row_layout.addWidget(btn_delete, 0, Qt.AlignVCenter)
+                rows_layout.addWidget(row)
+
+            scroll = QScrollArea()
+            scroll.setWidgetResizable(True)
+            scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+            scroll.setFrameShape(QFrame.NoFrame)
+            scroll.setWidget(rows_widget)
+            # Hasta 7 capas sin crecer indefinidamente; luego aparece scroll.
+            scroll.setFixedHeight(min(252, max(44, len(layers) * 35 + 4)))
+            outer.addWidget(scroll)
+        else:
+            empty = QLabel("No hay capas. Se crearán automáticamente al guardar el primer factor.")
+            empty.setWordWrap(True)
+            empty.setObjectName("Subtitle")
+            outer.addWidget(empty)
+
+        buttons = QHBoxLayout()
+        buttons.setContentsMargins(0, 2, 0, 0)
+        buttons.setSpacing(6)
+
+        btn_show = QPushButton("Mostrar todas")
+        btn_hide = QPushButton("Ocultar todas")
+        btn_only_inter = QPushButton("Solo interfases")
+        btn_show.setObjectName("Ghost")
+        btn_hide.setObjectName("Ghost")
+        btn_only_inter.setObjectName("Ghost")
+        btn_show.setEnabled(bool(layers))
+        btn_hide.setEnabled(bool(layers))
+        btn_only_inter.setEnabled(True)
+        btn_show.clicked.connect(lambda: self.view.set_all_layers_visible(True))
+        btn_hide.clicked.connect(lambda: self.view.set_all_layers_visible(False))
+        btn_only_inter.clicked.connect(self.view.show_only_intersections)
+        buttons.addWidget(btn_show)
+        buttons.addWidget(btn_hide)
+        buttons.addWidget(btn_only_inter)
+        outer.addLayout(buttons)
+
+        hint = QLabel("Interfases: celeste → azul según cantidad de factores superpuestos")
+        hint.setObjectName("Subtitle")
+        hint.setWordWrap(True)
+        outer.addWidget(hint)
+
+        panel_action.setDefaultWidget(panel)
+        self.layers_menu.addAction(panel_action)
+
+        self._update_layers_toolbar_status(layers)
+
+    def _sync_open_layers_popup(self, layers=None):
+        """
+        Sincroniza el contenido de un popup de capas que ya está abierto.
+
+        No reconstruye el QMenu: solo actualiza checks y resumen, evitando el
+        cierre instantáneo que puede provocar clear()/addAction() en caliente.
+        """
+        if layers is None:
+            try:
+                layers = list(self.view.get_layers())
+            except Exception:
+                layers = []
+
+        state_by_key = {
+            str(layer.get("key", "")): bool(layer.get("visible", True))
+            for layer in layers
+        }
+
+        checks = getattr(self, "_layers_popup_checkboxes", {}) or {}
+        for key, chk in list(checks.items()):
+            if chk is None or key not in state_by_key:
+                continue
+            wanted = state_by_key[key]
+            try:
+                if chk.isChecked() != wanted:
+                    chk.blockSignals(True)
+                    chk.setChecked(wanted)
+                    chk.blockSignals(False)
+            except RuntimeError:
+                pass
+            except Exception:
+                try:
+                    chk.blockSignals(False)
+                except Exception:
+                    pass
+
+        summary = getattr(self, "_layers_popup_summary", None)
+        if summary is not None:
+            total = len(layers)
+            visible_count = sum(
+                1 for layer in layers if bool(layer.get("visible", True))
+            )
+            try:
+                summary.setText(
+                    f"{visible_count}/{total} visibles" if total else "Sin capas"
+                )
+            except RuntimeError:
+                pass
+
+    def _update_layers_toolbar_status(self, layers=None):
+        if layers is None:
+            try:
+                layers = list(self.view.get_layers())
+            except Exception:
+                layers = []
+
+        total = len(layers)
+        visible_count = sum(1 for layer in layers if bool(layer.get("visible", True)))
+
+        if total == 0:
+            symbol = "○"
+            tooltip = "No hay capas en el proyecto"
+            label = "Capas"
+        elif visible_count == total:
+            symbol = "◉"
+            tooltip = f"Todas las capas visibles ({total}/{total})"
+            label = f"Capas ({total})"
+        elif visible_count == 0:
+            symbol = "○"
+            tooltip = f"Todas las capas ocultas (0/{total})"
+            label = f"Capas ({total})"
+        else:
+            symbol = "◐"
+            tooltip = f"{visible_count} de {total} capas visibles"
+            label = f"Capas ({visible_count}/{total})"
+
+        if hasattr(self, "layers_quick_toggle"):
+            self.layers_quick_toggle.setText(symbol)
+            self.layers_quick_toggle.setToolTip(
+                tooltip + ". Clic: " +
+                ("ocultar todas" if total and visible_count == total else "mostrar todas")
+            )
+            self.layers_quick_toggle.setEnabled(bool(total))
+
+        if hasattr(self, "layers_button"):
+            self.layers_button.setText(label)
+            self.layers_button.setToolTip(tooltip + ". Abra para administrar capas.")
+
+    def _toggle_all_layers_quick(self):
+        try:
+            layers = list(self.view.get_layers())
+        except Exception:
+            layers = []
+
+        if not layers:
+            return
+
+        all_visible = all(bool(layer.get("visible", True)) for layer in layers)
+        self.view.set_all_layers_visible(not all_visible)
+
+    def _delete_layer_requested(self, layer_key, layer_name, factor_count):
+        # Cerrar el popup antes del diálogo modal evita superposición visual.
+        try:
+            self.layers_menu.close()
+        except Exception:
+            pass
+
+        msg = QMessageBox(self)
+        msg.setIcon(QMessageBox.Warning)
+        msg.setWindowTitle("Eliminar capa")
+        msg.setText(f"¿Eliminar la capa ‘{layer_name}’?")
+        msg.setInformativeText(
+            f"Se eliminarán también sus {factor_count} factor(es). "
+            "Esta operación puede deshacerse con Ctrl+Z."
+        )
+        msg.setStandardButtons(QMessageBox.Yes | QMessageBox.No)
+        msg.setDefaultButton(QMessageBox.No)
+
+        if msg.exec_() != QMessageBox.Yes:
+            return
+
+        removed = self.view.delete_layer(layer_key)
+
+        if removed:
+            try:
+                self.statusBar().showMessage(
+                    f"Capa eliminada: {layer_name} ({removed} factor(es)).",
+                    4000,
+                )
+            except Exception:
+                pass
 
     def _create_freehand_controls(self):
         """Crea el panel de opciones específicas para Forma libre."""
@@ -789,6 +1370,11 @@ class Drawing_Frame(QMainWindow):
         # Guardar selección actual para la interfaz.
         self._current_selected_shape = item
 
+        try:
+            self._update_copy_paste_actions()
+        except Exception:
+            pass
+
         # ------------------------------------------------------------
         # Si no hay figura seleccionada
         # ------------------------------------------------------------
@@ -977,6 +1563,15 @@ class Drawing_Frame(QMainWindow):
         - modo de dibujo de DrawingView;
         - modo pincel de segmentos.
         """
+        # Si el usuario estaba esperando elegir un punto de pegado y cambia de
+        # herramienta, la operación pendiente se cancela para evitar que el
+        # siguiente clic se interprete como un pegado inesperado.
+        try:
+            if getattr(self.view, "_paste_point_mode", False):
+                self.view.cancel_paste_at_point()
+        except Exception:
+            pass
+
         # ------------------------------------------------------------
         # 1. Validación previa para Pincel borde
         # ------------------------------------------------------------
@@ -1192,6 +1787,12 @@ class Drawing_Frame(QMainWindow):
 
         self.lbl_factor_props_1 = QLabel("MC: — · DI: — · OR: —")
         self.lbl_factor_props_2 = QLabel("EN: — · CA: —")
+        self.lbl_factor_nia = QLabel("NIA: —")
+        self.lbl_factor_nia.setObjectName("NIA_Label")
+        self.lbl_factor_nia.setAlignment(Qt.AlignCenter)
+        self.lbl_factor_nia.setToolTip(
+            "Nivel de Inteligencia Ambiental: promedio de MC, DI, OR, EN y CA."
+        )
 
         self.btn_edit_factor_data = QPushButton("Editar datos del factor")
         self.btn_edit_factor_data.setObjectName("Ghost")
@@ -1203,6 +1804,7 @@ class Drawing_Frame(QMainWindow):
         layout.addWidget(self.lbl_factor_componente)
         layout.addWidget(self.lbl_factor_props_1)
         layout.addWidget(self.lbl_factor_props_2)
+        layout.addWidget(self.lbl_factor_nia)
         layout.addWidget(self.btn_edit_factor_data)
 
         container.hide()
@@ -1221,6 +1823,7 @@ class Drawing_Frame(QMainWindow):
             self.lbl_factor_componente.setText("Componente: —")
             self.lbl_factor_props_1.setText("MC: — · DI: — · OR: —")
             self.lbl_factor_props_2.setText("EN: — · CA: —")
+            self.lbl_factor_nia.setText("NIA: —")
             return
 
         try:
@@ -1234,6 +1837,7 @@ class Drawing_Frame(QMainWindow):
             self.lbl_factor_componente.setText("Componente: —")
             self.lbl_factor_props_1.setText("MC: — · DI: — · OR: —")
             self.lbl_factor_props_2.setText("EN: — · CA: —")
+            self.lbl_factor_nia.setText("NIA: —")
             return
 
         props = getattr(model, "prev_props", None) or getattr(model, "props", {}) or {}
@@ -1264,6 +1868,16 @@ class Drawing_Frame(QMainWindow):
                 ca=float(props.get("calidad", 0.0)),
             )
         )
+
+        nia_values = [
+            float(props.get("masa_critica", 0.0)),
+            float(props.get("diversidad", 0.0)),
+            float(props.get("orden", 0.0)),
+            float(props.get("entropia", 0.0)),
+            float(props.get("calidad", 0.0)),
+        ]
+        nia = sum(nia_values) / len(nia_values)
+        self.lbl_factor_nia.setText(f"NIA: {nia:.2f}")
 
     def _edit_selected_factor_data(self):
         """
@@ -1443,6 +2057,12 @@ class Drawing_Frame(QMainWindow):
     def _show_properties_dock(self):
         self.props_dock.show()
         self.props_dock.raise_()
+
+    def _show_layers_dock(self):
+        """Compatibilidad del menú Opciones: abre el administrador compacto."""
+        if hasattr(self, "layers_button") and self.layers_button is not None:
+            self._refresh_layers_menu()
+            self.layers_button.showMenu()
 
     def _show_edge_value_dock(self):
         """
@@ -1844,6 +2464,10 @@ class Drawing_Frame(QMainWindow):
             # tienen esta clave y mantienen las reglas ya disponibles en sesión.
             if "rules" in project_data:
                 self._apply_rules_snapshot(project_data.get("rules", {}))
+
+            # La visibilidad de capas es estado de interfaz, no del documento.
+            # Al abrir otro proyecto todas sus capas comienzan visibles.
+            self.view.reset_layer_visibility(sync=False)
 
             self.view.load_scene_from_data(
                 project_data,

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Calculadora: Edificios Simbólicos</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f4f8; padding: 20px; }
+        .container { max-width: 800px; background: #fff; padding: 30px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        h2 { color: #2c3e50; border-bottom: 2px solid #8e44ad; }
+        .dimension { margin-bottom: 25px; padding: 15px; border: 1px solid #dee2e6; border-radius: 5px; }
+        .help { font-size: 0.85em; color: #555; margin-bottom: 10px; font-style: italic; }
+        input[type="number"] { width: 60px; padding: 5px; }
+        .result-box { margin-top: 30px; padding: 20px; background: #8e44ad; color: #fff; border-radius: 5px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Factor: Edificios Simbólicos - Diagnóstico</h2>
+    <p>Evalúe el impacto de los hitos arquitectónicos como estabilizadores de la memoria urbana.</p>
+
+    <div class="dimension">
+        <strong>1. Dimensión Física (Presencia/Conservación):</strong>
+        <p class="help">1 = Degradado/Desapercibido; 7 = Hito monumental/Estado impecable.</p>
+        Valor (1-7): <input type="number" id="fisica" min="1" max="7" value="4" oninput="calcular()">
+    </div>
+
+    <div class="dimension">
+        <strong>2. Dimensión Social (Convocatoria):</strong>
+        <p class="help">1 = Cerrado a la vida pública; 7 = Nodo de alta intensidad social.</p>
+        Valor (1-7): <input type="number" id="social" min="1" max="7" value="4" oninput="calcular()">
+    </div>
+
+    <div class="dimension">
+        <strong>3. Dimensión Simbólica (Consenso sobre Valor):</strong>
+        <p class="help">1 = Desconocido/Ajenidad; 7 = Símbolo de identidad colectiva indiscutible.</p>
+        Valor (1-7): <input type="number" id="simbolica" min="1" max="7" value="4" oninput="calcular()">
+    </div>
+
+    <div class="result-box">
+        <h3>Resultados:</h3>
+        <p>Orden (O): <span id="resOrden">4</span></p>
+        <p>Entropía (S): <span id="resEntropia">4</span></p>
+        <p id="diagnostico"></p>
+    </div>
+</div>
+
+<script>
+    function calcular() {
+        const f = parseInt(document.getElementById('fisica').value) || 0;
+        const s = parseInt(document.getElementById('social').value) || 0;
+        const si = parseInt(document.getElementById('simbolica').value) || 0;
+        const o = Math.round((f + s + si) / 3);
+        const entropia = 8 - o;
+
+        document.getElementById('resOrden').innerText = o;
+        document.getElementById('resEntropia').innerText = entropia;
+
+        const diag = (o <= 2) ? "Hito en riesgo: La alta entropía de abandono borra la memoria del lugar." : 
+                     (o <= 4) ? "Hito resiliente: El edificio actúa como anclaje identitario." : 
+                     "Canonización excesiva: El exceso de orden (edificios 'museificados') puede desconectarlos de la vida diaria.";
+        
+        document.getElementById('diagnostico').innerText = "Diagnóstico: " + diag;
+    }
+</script>
+</html>

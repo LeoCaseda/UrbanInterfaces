@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Calculadora Gravitacional: Equipamientos (Normalizada)</title>
+    <style>
+        body { font-family: 'Georgia', serif; background: #fdfdfd; padding: 20px; color: #333; }
+        .container { max-width: 1000px; margin: auto; background: white; padding: 25px; border-radius: 8px; border: 1px solid #ccc; }
+        h1 { text-align: center; color: #2c3e50; }
+        .grid-ui { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.8em; margin-bottom: 20px; }
+        th, td { border: 1px solid #ddd; padding: 6px; text-align: left; }
+        th { background: #34495e; color: white; }
+        .panel { background: #f9f9f9; padding: 15px; border: 1px solid #bdc3c7; border-radius: 5px; }
+        input, select { width: 100%; padding: 8px; margin: 5px 0 10px; border: 1px solid #ccc; }
+        button { background: #2980b9; color: white; border: none; padding: 15px; width: 100%; cursor: pointer; font-weight: bold; }
+        .result-bar { background: #2c3e50; color: #ecf0f1; padding: 15px; margin-top: 15px; text-align: center; border-radius: 4px; }
+        .res-highlight { font-size: 1.5em; color: #f1c40f; display: block; margin-top: 5px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>Panel de Cálculo: Peso Gravitacional y Campo de Influencia</h1>
+
+    <div class="grid-ui">
+        <div class="references">
+            <h3>Matriz de Fricción (k)</h3>
+            <table>
+                <tr><th>Tipo</th><th>Nivel</th><th>k</th></tr>
+                <tr><td>Jardín/Esc. Primaria</td><td>1</td><td>0.8</td></tr>
+                <tr><td>Esc. Secundaria</td><td>2</td><td>1.2</td></tr>
+                <tr><td>Centro Salud</td><td>1</td><td>0.9</td></tr>
+                <tr><td>Hospital/Sanatorio</td><td>3</td><td>1.8</td></tr>
+                <tr><td>Club/Gimnasio</td><td>1</td><td>0.9</td></tr>
+                <tr><td>Estadio/Poli</td><td>3</td><td>1.9</td></tr>
+                <tr><td>Biblioteca/Centro Cult.</td><td>2/3</td><td>1.2/1.7</td></tr>
+            </table>
+            <h3>Ponderación Masa Crítica (PG)</h3>
+            <table>
+                <tr><th>Factor</th><th>1 (Bajo)</th><th>3 (Medio)</th><th>5 (Alto)</th></tr>
+                <tr><td>Frecuencia (α)</td><td>Eventual</td><td>Semanal</td><td>Diario</td></tr>
+                <tr><td>Jerarquía (β)</td><td>Especializado</td><td>Apoyo</td><td>Esencial</td></tr>
+                <tr><td>Físico (γ)</td><td>Micro</td><td>Barrial</td><td>Gran Equip.</td></tr>
+            </table>
+        </div>
+
+        <div class="panel">
+            <h3>Paso 1: Cálculo de PG y Radio (Ri)</h3>
+            <label>Usuarios (U):</label><input type="number" id="U" placeholder="Nº personas">
+            <label>Sup. Edificada (V en m2):</label><input type="number" id="V" placeholder="m2">
+            <label>Constante k (ver tabla):</label><input type="number" id="k" step="0.1">
+            <div style="display:flex; gap:5px;">
+                <input type="number" id="alpha" placeholder="α" title="Frecuencia">
+                <input type="number" id="beta" placeholder="β" title="Jerarquía">
+                <input type="number" id="gamma" placeholder="γ" title="Magnitud">
+            </div>
+            <button onclick="calcGrav()">Calcular PG y Ri</button>
+            <div id="resGrav" class="result-bar">PG: - | Ri: -</div>
+
+            <h3>Paso 2: Intensidad de Campo (Φ)</h3>
+            <label>Distancia al centro (d en metros):</label>
+            <input type="number" id="dist">
+            <button onclick="calcPhi()" style="background:#27ae60;">Calcular Intensidad (Φ)</button>
+            <div id="resPhi" class="result-bar">Φ: - <span class="res-highlight" id="resNorm">Escala 1-7: -</span></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let pg = 0;
+    let ri = 0;
+
+    function calcGrav() {
+        const u = parseFloat(document.getElementById('U').value) || 0;
+        const v = parseFloat(document.getElementById('V').value) || 0;
+        const k = parseFloat(document.getElementById('k').value) || 0;
+        const a = parseFloat(document.getElementById('alpha').value) || 0;
+        const b = parseFloat(document.getElementById('beta').value) || 0;
+        const g = parseFloat(document.getElementById('gamma').value) || 0;
+
+        pg = a + b + g;
+        let ci = (u/100) + (v/1000);
+        ri = k * 100 * Math.sqrt(ci);
+
+        document.getElementById('resGrav').innerText = "PG: " + pg + " | Ri: " + ri.toFixed(0) + "m";
+    }
+
+    function calcPhi() {
+        const d = parseFloat(document.getElementById('dist').value) || 0;
+        let phi = 0;
+        let norm = 1;
+
+        if (d < ri && ri > 0) {
+            phi = (1 - (d / ri)) * pg;
+            // Normalización 1-7
+            // Max PG = 15. Min = 0.
+            norm = 1 + (phi / 15) * 6;
+        } else {
+            phi = 0;
+            norm = 1;
+        }
+        
+        document.getElementById('resPhi').innerHTML = "Φ: " + phi.toFixed(2) + 
+            "<span class='res-highlight' id='resNorm'>Escala 1-7: " + norm.toFixed(2) + "</span>";
+    }
+</script>
+</body>
+</html>

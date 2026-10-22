@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Calculadora Diagnóstica: Factor Población</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #f9f9f9; padding: 20px; line-height: 1.6; }
+        .container { max-width: 800px; background: #fff; padding: 30px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        h2 { color: #2c3e50; border-bottom: 2px solid #e67e22; }
+        .dimension { margin-bottom: 25px; padding: 15px; border: 1px solid #eee; border-radius: 5px; }
+        .help { font-size: 0.85em; color: #666; margin-bottom: 10px; font-style: italic; }
+        input[type="number"] { width: 60px; padding: 5px; }
+        .result-box { margin-top: 30px; padding: 20px; background: #2c3e50; color: #fff; border-radius: 5px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Factor: Población - Cálculo de Estado</h2>
+    <p>Asigne un valor (1-7) a cada dimensión para determinar el estado actual de la población en la interfase.</p>
+
+    <!-- Dimensión Física -->
+    <div class="dimension">
+        <strong>1. Dimensión Física (Densidad y Morfología):</strong>
+        <p class="help">Evalúa la concentración de individuos respecto al espacio edificado. 1 = Dispersión total o hacinamiento extremo (carencia de estructura); 7 = Optimización morfológica absoluta (densidad equilibrada).</p>
+        Valor (1-7): <input type="number" id="fisica" min="1" max="7" value="4" oninput="calcular()">
+    </div>
+
+    <!-- Dimensión Social -->
+    <div class="dimension">
+        <strong>2. Dimensión Social (Cohesión y Heterogeneidad):</strong>
+        <p class="help">Evalúa la integración de grupos. 1 = Fragmentación social o segregación; 7 = Estructura social consolidada y altamente funcional.</p>
+        Valor (1-7): <input type="number" id="social" min="1" max="7" value="4" oninput="calcular()">
+    </div>
+
+    <!-- Dimensión Simbólica -->
+    <div class="dimension">
+        <strong>3. Dimensión Simbólica (Identidad y Pertenencia):</strong>
+        <p class="help">Evalúa el sentido de pertenencia compartido. 1 = Anomia (ausencia de sentido); 7 = Identidad potente y unívoca.</p>
+        Valor (1-7): <input type="number" id="simbolica" min="1" max="7" value="4" oninput="calcular()">
+    </div>
+
+    <div class="result-box" id="resultados">
+        <h3>Resultados del Análisis:</h3>
+        <p>Orden (O): <span id="resOrden">4</span></p>
+        <p>Entropía (S): <span id="resEntropia">4</span></p>
+        <p id="diagnostico"></p>
+    </div>
+</div>
+
+<script>
+    function calcular() {
+        const f = parseInt(document.getElementById('fisica').value) || 0;
+        const s = parseInt(document.getElementById('social').value) || 0;
+        const si = parseInt(document.getElementById('simbolica').value) || 0;
+
+        const o = Math.round((f + s + si) / 3);
+        const entropia = 8 - o;
+
+        document.getElementById('resOrden').innerText = o;
+        document.getElementById('resEntropia').innerText = entropia;
+
+        const diag = (o <= 2) ? "Estado de inestabilidad crítica: La población presenta rasgos de desintegración." : 
+                     (o <= 4) ? "Estado de Equilibrio Dinámico: Alta capacidad de resiliencia sociotécnica." : 
+                     "Estado de Rigidez Estructural: El sistema prioriza el control sobre la diversidad.";
+        
+        document.getElementById('diagnostico').innerText = "Diagnóstico: " + diag;
+    }
+</script>
+</body>
+</html>

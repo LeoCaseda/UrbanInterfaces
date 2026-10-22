@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Diversidad - Flujo Peatonal (Circulación)</title>
+    <style>
+        body { font-family: sans-serif; margin: 40px; background: #f4f7f6; }
+        .dim-box { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .res-box { font-weight: bold; color: #27ae60; margin-top: 15px; font-size: 1.2em; }
+        input { padding: 8px; width: 80px; margin-right: 5px; }
+        .note { background: #e8f5e9; padding: 10px; border-left: 5px solid #2e7d32; margin-bottom: 20px; font-size: 0.9em; }
+    </style>
+</head>
+<body>
+    <h1>Factor 6: Flujo Peatonal (Circulación)</h1>
+    <div class="note">
+        <strong>Nota:</strong> Ingrese frecuencias absolutas o porcentajes (0-100%). La coherencia en la unidad de medida es vital para el índice de Shannon.
+    </div>
+
+    <div class="dim-box">
+        <h3>1. Actores Sociales (Peso: 0.40)</h3>
+        <input type="number" id="act1" placeholder="Residentes">
+        <input type="number" id="act2" placeholder="Visitantes">
+        <input type="number" id="act3" placeholder="Otros">
+    </div>
+
+    <div class="dim-box">
+        <h3>2. Intensidad del Flujo (Peso: 0.30)</h3>
+        <input type="number" id="int1" placeholder="Tramo A">
+        <input type="number" id="int2" placeholder="Tramo B">
+    </div>
+
+    <div class="dim-box">
+        <h3>3. Compatibilidad con Generadores (Peso: 0.30)</h3>
+        <input type="number" id="comp1" placeholder="Alta">
+        <input type="number" id="comp2" placeholder="Baja">
+    </div>
+
+    <button onclick="calcularPeatonal()" style="padding:15px 30px; cursor:pointer;">Calcular DI Peatonal</button>
+    <div id="res-peatonal"></div>
+
+    <script>
+        function shannon(arr) {
+            let total = arr.reduce((a, b) => a + b, 0);
+            if (total === 0) return 0;
+            let h = 0;
+            arr.forEach(val => { if (val > 0) { let p = val / total; h -= p * Math.log(p); }});
+            return h;
+        }
+        function normalizar(h, n) {
+            let hMax = Math.log(n);
+            let rel = hMax > 0 ? (h / hMax) : 0;
+            return 1 + (Math.min(rel, 1) * 6);
+        }
+        function calcularPeatonal() {
+            let act = [parseFloat(document.getElementById('act1').value || 0), parseFloat(document.getElementById('act2').value || 0), parseFloat(document.getElementById('act3').value || 0)];
+            let int = [parseFloat(document.getElementById('int1').value || 0), parseFloat(document.getElementById('int2').value || 0)];
+            let comp = [parseFloat(document.getElementById('comp1').value || 0), parseFloat(document.getElementById('comp2').value || 0)];
+
+            let vAct = normalizar(shannon(act), 3);
+            let vInt = normalizar(shannon(int), 2);
+            let vComp = normalizar(shannon(comp), 2);
+
+            let final = (0.40 * vAct) + (0.30 * vInt) + (0.30 * vComp);
+
+            document.getElementById('res-peatonal').innerHTML = `
+                <p>Normalización (1-7): Actores ${vAct.toFixed(2)} | Intensidad ${vInt.toFixed(2)} | Compatibilidad ${vComp.toFixed(2)}</p>
+                <div class="res-box">DI FLUJO PEATONAL: ${final.toFixed(2)} / 7.00</div>
+            `;
+        }
+    </script>
+</body>
+</html>

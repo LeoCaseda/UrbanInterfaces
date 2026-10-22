@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Diversidad - Parcelario</title>
+    <style>
+        body { font-family: sans-serif; margin: 30px; background: #fdfdfd; }
+        .dim-box { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #ccc; }
+        .res-box { font-weight: bold; color: #2c3e50; margin-top: 15px; font-size: 1.2em; }
+        .ref-box { background: #f9f9f9; border: 1px solid #ddd; padding: 10px; margin-top: 10px; font-size: 0.85em; color: #555; }
+        input { padding: 5px; width: 60px; margin: 2px; }
+    </style>
+</head>
+<body>
+    <h1>Factor 16: Parcelario</h1>
+
+    <div class="dim-box">
+        <h3>1. Tamaño de Lotes (Peso: 0.40)</h3>
+        <p><small>Diversidad en escalas de lotes (micro a gran escala) en 6 manzanas (1-10):</small></p>
+        <input type="number" id="tam1"><input type="number" id="tam2"><input type="number" id="tam3">
+        <input type="number" id="tam4"><input type="number" id="tam5"><input type="number" id="tam6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Lotes idénticos; 10 = Mezcla radical de tamaños de lote.</div>
+    </div>
+
+    <div class="dim-box">
+        <h3>2. Proporción Lote (Peso: 0.30)</h3>
+        <p><small>Diversidad de relaciones ancho/largo en 6 manzanas (1-10):</small></p>
+        <input type="number" id="prop1"><input type="number" id="prop2"><input type="number" id="prop3">
+        <input type="number" id="prop4"><input type="number" id="prop5"><input type="number" id="prop6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Proporciones uniformes; 10 = Alta variedad de formas (frentes angostos, lotes esquineros, irregulares).</div>
+    </div>
+
+    <div class="dim-box">
+        <h3>3. Flexibilidad Interna (Peso: 0.30)</h3>
+        <p><small>Grado de subdivisión o usos no convencionales (1-10):</small></p>
+        <input type="number" id="flex1"><input type="number" id="flex2"><input type="number" id="flex3">
+        <input type="number" id="flex4"><input type="number" id="flex5"><input type="number" id="flex6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Subdivisión rígida única; 10 = Alta flexibilidad/subdivisión mixta (ej. propiedad horizontal, pasillos).</div>
+    </div>
+
+    <button onclick="calcularParcelario()" style="padding:15px 30px; cursor:pointer;">Calcular DI Parcelario</button>
+    <div id="res-parcelario"></div>
+
+    <script>
+        function shannon(arr) {
+            let total = arr.reduce((a, b) => a + b, 0);
+            if (total === 0) return 0;
+            let h = 0;
+            arr.forEach(val => { if (val > 0) { let p = val / total; h -= p * Math.log(p); }});
+            return h;
+        }
+        function normalizar(h, n) {
+            let hMax = Math.log(n);
+            let rel = hMax > 0 ? (h / hMax) : 0;
+            return 1 + (Math.min(rel, 1) * 6);
+        }
+        function calcularParcelario() {
+            let tam = [document.getElementById('tam1').value, document.getElementById('tam2').value, document.getElementById('tam3').value, document.getElementById('tam4').value, document.getElementById('tam5').value, document.getElementById('tam6').value].map(Number);
+            let prop = [document.getElementById('prop1').value, document.getElementById('prop2').value, document.getElementById('prop3').value, document.getElementById('prop4').value, document.getElementById('prop5').value, document.getElementById('prop6').value].map(Number);
+            let flex = [document.getElementById('flex1').value, document.getElementById('flex2').value, document.getElementById('flex3').value, document.getElementById('flex4').value, document.getElementById('flex5').value, document.getElementById('flex6').value].map(Number);
+
+            let vTam = normalizar(shannon(tam), 6);
+            let vProp = normalizar(shannon(prop), 6);
+            let vFlex = normalizar(shannon(flex), 6);
+
+            let final = (0.40 * vTam) + (0.30 * vProp) + (0.30 * vFlex);
+
+            document.getElementById('res-parcelario').innerHTML = `
+                <p>Normalización (1-7): Tamaño ${vTam.toFixed(2)} | Proporción ${vProp.toFixed(2)} | Flexibilidad ${vFlex.toFixed(2)}</p>
+                <div class="res-box">DI PARCELARIO: ${final.toFixed(2)} / 7.00</div>
+            `;
+        }
+    </script>
+</body>
+</html>

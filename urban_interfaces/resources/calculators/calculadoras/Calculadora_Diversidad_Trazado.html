@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Diversidad - Trazado</title>
+    <style>
+        body { font-family: sans-serif; margin: 30px; background: #fdfdfd; }
+        .dim-box { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #ccc; }
+        .res-box { font-weight: bold; color: #2c3e50; margin-top: 15px; font-size: 1.2em; }
+        .ref-box { background: #f9f9f9; border: 1px solid #ddd; padding: 10px; margin-top: 10px; font-size: 0.85em; color: #555; }
+        input { padding: 5px; width: 60px; margin: 2px; }
+    </style>
+</head>
+<body>
+    <h1>Factor 15: Trazado (Geometría)</h1>
+
+    <div class="dim-box">
+        <h3>1. Escala de la Trama (Peso: 0.40)</h3>
+        <p><small>Variabilidad en dimensiones de manzanas/calles (1-10):</small></p>
+        <input type="number" id="esc1"><input type="number" id="esc2"><input type="number" id="esc3">
+        <input type="number" id="esc4"><input type="number" id="esc5"><input type="number" id="esc6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Grilla regular estandarizada; 10 = Alta diversidad de escalas y tipos de manzanas.</div>
+    </div>
+
+    <div class="dim-box">
+        <h3>2. Geometría (Peso: 0.30)</h3>
+        <p><small>Diversidad de ángulos, quiebres y formas de trazado (1-10):</small></p>
+        <input type="number" id="geo1"><input type="number" id="geo2"><input type="number" id="geo3">
+        <input type="number" id="geo4"><input type="number" id="geo5"><input type="number" id="geo6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Ortogonalidad estricta; 10 = Trama compleja, orgánica o con múltiples ejes de giro.</div>
+    </div>
+
+    <div class="dim-box">
+        <h3>3. Jerarquía (Peso: 0.30)</h3>
+        <p><small>Variedad de roles funcionales de las vías (1-10):</small></p>
+        <input type="number" id="jer1"><input type="number" id="jer2"><input type="number" id="jer3">
+        <input type="number" id="jer4"><input type="number" id="jer5"><input type="number" id="jer6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Homogeneidad vial (todas iguales); 10 = Jerarquía clara con alta diversidad de tipos de vía.</div>
+    </div>
+
+    <button onclick="calcularTrazado()" style="padding:15px 30px; cursor:pointer;">Calcular DI Trazado</button>
+    <div id="res-trazado"></div>
+
+    <script>
+        function shannon(arr) {
+            let total = arr.reduce((a, b) => a + b, 0);
+            if (total === 0) return 0;
+            let h = 0;
+            arr.forEach(val => { if (val > 0) { let p = val / total; h -= p * Math.log(p); }});
+            return h;
+        }
+        function normalizar(h, n) {
+            let hMax = Math.log(n);
+            let rel = hMax > 0 ? (h / hMax) : 0;
+            return 1 + (Math.min(rel, 1) * 6);
+        }
+        function calcularTrazado() {
+            let esc = [document.getElementById('esc1').value, document.getElementById('esc2').value, document.getElementById('esc3').value, document.getElementById('esc4').value, document.getElementById('esc5').value, document.getElementById('esc6').value].map(Number);
+            let geo = [document.getElementById('geo1').value, document.getElementById('geo2').value, document.getElementById('geo3').value, document.getElementById('geo4').value, document.getElementById('geo5').value, document.getElementById('geo6').value].map(Number);
+            let jer = [document.getElementById('jer1').value, document.getElementById('jer2').value, document.getElementById('jer3').value, document.getElementById('jer4').value, document.getElementById('jer5').value, document.getElementById('jer6').value].map(Number);
+
+            let vEsc = normalizar(shannon(esc), 6);
+            let vGeo = normalizar(shannon(geo), 6);
+            let vJer = normalizar(shannon(jer), 6);
+
+            let final = (0.40 * vEsc) + (0.30 * vGeo) + (0.30 * vJer);
+
+            document.getElementById('res-trazado').innerHTML = `
+                <p>Normalización (1-7): Escala ${vEsc.toFixed(2)} | Geometría ${vGeo.toFixed(2)} | Jerarquía ${vJer.toFixed(2)}</p>
+                <div class="res-box">DI TRAZADO: ${final.toFixed(2)} / 7.00</div>
+            `;
+        }
+    </script>
+</body>
+</html>

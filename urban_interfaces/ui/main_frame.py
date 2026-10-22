@@ -17,7 +17,7 @@ from .dialogs.custom_file_dialog import CustomFileSelector as QFileDialog
 import json
 import os
 
-from ..utils.paths import resource_path, projects_dir
+from ..utils.paths import project_root, resource_path, projects_dir, rules_dir
 
 
 
@@ -357,6 +357,10 @@ class Main_Frame(QWidget):
 
         # ✅ CRÍTICO: Solo crear DrawingView UNA VEZ
         self.view = DrawingView(parent=self, enable_drawing=False, current_factors=self.allowed_factors_strings, categories_map=self.categories_map)
+        # MainFrame comunica el NIA de las interfases mediante color.
+        # El modo inicial es escalonado y puede cambiarse a gradiente desde
+        # el panel derecho sin recalcular la geometría.
+        self.view.set_intersection_color_mode("nia_step")
 
         self.view.shapeSelected.connect(self._update_properties_panel)
 
@@ -446,6 +450,109 @@ class Main_Frame(QWidget):
         self.lyt_chart.addWidget(self.lbl_nia)
         self.lyt_chart.addWidget(self.chart)
         lyt_right.addWidget(grp_chart)
+
+        # ------------------------------------------------------------
+        # Visualización cromática de las interfases según NIA
+        # ------------------------------------------------------------
+        grp_nia_view = QGroupBox("VISUALIZACIÓN DE INTERFASES")
+        grp_nia_view.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
+        lyt_nia_view = QVBoxLayout(grp_nia_view)
+
+        row_nia_mode = QHBoxLayout()
+        lbl_nia_mode = QLabel("Color según NIA:")
+        self.cmb_nia_color_mode = QComboBox()
+        self.cmb_nia_color_mode.addItems(["Escalonado", "Gradiente"])
+        self.cmb_nia_color_mode.setToolTip(
+            "Escalonado: redondea el NIA al nivel 1–7.\n"
+            "Gradiente: usa el NIA continuo exacto entre violeta y rojo."
+        )
+        self.cmb_nia_color_mode.currentTextChanged.connect(
+            self._on_nia_color_mode_changed
+        )
+        row_nia_mode.addWidget(lbl_nia_mode)
+        row_nia_mode.addWidget(self.cmb_nia_color_mode, 1)
+        lyt_nia_view.addLayout(row_nia_mode)
+
+        palette_hex = [
+            "#6d28d9", "#2563eb", "#06b6d4", "#22c55e",
+            "#eab308", "#f97316", "#dc2626"
+        ]
+
+        # Leyenda escalonada: siete categorías visibles.
+        self.nia_legend_steps = QWidget()
+        steps_layout = QHBoxLayout(self.nia_legend_steps)
+        steps_layout.setContentsMargins(0, 2, 0, 0)
+        steps_layout.setSpacing(3)
+        for level, color_hex in enumerate(palette_hex, start=1):
+            cell = QWidget()
+            cell_layout = QVBoxLayout(cell)
+            cell_layout.setContentsMargins(0, 0, 0, 0)
+            cell_layout.setSpacing(2)
+
+            swatch = QFrame()
+            swatch.setFixedHeight(14)
+            swatch.setStyleSheet(
+                f"QFrame {{ background: {color_hex}; border: 1px solid #475569; "
+                "border-radius: 2px; }}"
+            )
+            number = QLabel(str(level))
+            number.setAlignment(Qt.AlignCenter)
+            number.setObjectName("Subtitle")
+
+            cell_layout.addWidget(swatch)
+            cell_layout.addWidget(number)
+            steps_layout.addWidget(cell, 1)
+
+        lyt_nia_view.addWidget(self.nia_legend_steps)
+
+        # Leyenda continua para el modo gradiente.
+        self.nia_legend_gradient = QWidget()
+        grad_layout = QVBoxLayout(self.nia_legend_gradient)
+        grad_layout.setContentsMargins(0, 2, 0, 0)
+        grad_layout.setSpacing(2)
+
+        grad_bar = QFrame()
+        grad_bar.setFixedHeight(16)
+        grad_bar.setStyleSheet(
+            "QFrame {"
+            " border: 1px solid #475569; border-radius: 2px;"
+            " background: qlineargradient(x1:0, y1:0, x2:1, y2:0,"
+            " stop:0 #6d28d9,"
+            " stop:0.1667 #2563eb,"
+            " stop:0.3333 #06b6d4,"
+            " stop:0.5 #22c55e,"
+            " stop:0.6667 #eab308,"
+            " stop:0.8333 #f97316,"
+            " stop:1 #dc2626);"
+            " }"
+        )
+        grad_layout.addWidget(grad_bar)
+
+        marks = QHBoxLayout()
+        marks.setContentsMargins(0, 0, 0, 0)
+        for txt in ("1", "3", "5", "7"):
+            mark = QLabel(txt)
+            mark.setObjectName("Subtitle")
+            if txt == "1":
+                mark.setAlignment(Qt.AlignLeft)
+            elif txt == "7":
+                mark.setAlignment(Qt.AlignRight)
+            else:
+                mark.setAlignment(Qt.AlignCenter)
+            marks.addWidget(mark, 1)
+        grad_layout.addLayout(marks)
+        self.nia_legend_gradient.setVisible(False)
+        lyt_nia_view.addWidget(self.nia_legend_gradient)
+
+        lbl_nia_hint = QLabel(
+            "Violeta: NIA ≤ 1   ·   Rojo: NIA ≥ 7"
+        )
+        lbl_nia_hint.setObjectName("Subtitle")
+        lbl_nia_hint.setAlignment(Qt.AlignCenter)
+        lbl_nia_hint.setWordWrap(True)
+        lyt_nia_view.addWidget(lbl_nia_hint)
+
+        lyt_right.addWidget(grp_nia_view)
 
         lyt_right.addStretch(1)
 
@@ -716,6 +823,13 @@ class Main_Frame(QWidget):
 
             self.chart.set_values(valores_reales)
             self.lbl_nia.setText(f"NIA: {nia:.2f}")
+
+            # Las props de las interfases cambian en cada tick, pero su
+            # geometría no necesariamente. Recoloreamos sin recalcularla.
+            try:
+                self.view.refresh_intersection_colors()
+            except Exception:
+                pass
 
         except ValueError as exc:
             self.timer.stop()
@@ -1417,6 +1531,11 @@ class Main_Frame(QWidget):
             except Exception:
                 pass
 
+        try:
+            self.view.refresh_intersection_colors()
+        except Exception:
+            pass
+
 
     def _capture_scenario_snapshot(self):
         """
@@ -1587,6 +1706,11 @@ class Main_Frame(QWidget):
 
             except Exception:
                 pass
+
+        try:
+            self.view.refresh_intersection_colors()
+        except Exception:
+            pass
 
         return True
 
@@ -2327,6 +2451,23 @@ class Main_Frame(QWidget):
         except Exception as e:
             QMessageBox.critical(self, "Error", f"No se pudo cargar la imagen:\n{e}")
             
+    def _on_nia_color_mode_changed(self, text):
+        """Alterna entre NIA escalonado y gradiente sin recalcular geometría."""
+        mode = "nia_gradient" if str(text).strip().lower() == "gradiente" else "nia_step"
+
+        try:
+            self.nia_legend_steps.setVisible(mode == "nia_step")
+            self.nia_legend_gradient.setVisible(mode == "nia_gradient")
+        except Exception:
+            pass
+
+        try:
+            if hasattr(self, "view") and self.view is not None:
+                self.view.set_intersection_color_mode(mode)
+        except Exception:
+            pass
+
+
     def _on_factor_filter_changed(self, text):
         """
         Aplica un filtro exclusivamente visual por componente.
@@ -2511,26 +2652,74 @@ class Main_Frame(QWidget):
         return compiled_db
 
     def _try_autoload_rules(self):
-        """Intenta cargar el último archivo de reglas usado (convirtiendo ruta relativa a absoluta)."""
-        settings = QSettings("ProyectoSimulacion", "AppConfig")
-        rel_path = settings.value("last_rules_path")
+        """Intenta cargar el último archivo de reglas usado.
 
-        if rel_path and isinstance(rel_path, str):
-            # Convertimos la relativa (data/reglas.json) a absoluta (C:/Users/.../data/reglas.json)
-            abs_path = os.path.abspath(rel_path)
-            
-            if os.path.exists(abs_path):
-                self._load_rules_from_path(abs_path)
-            else:
-                print(f"El archivo guardado no existe en: {abs_path}")
-        else:
+        Las rutas relativas se resuelven siempre contra ``project_root()`` y no
+        contra el directorio de trabajo actual. Esto es importante al iniciar
+        una build de Nuitka desde un acceso directo o desde otra carpeta.
+        """
+        settings = QSettings("ProyectoSimulacion", "AppConfig")
+        stored_path = settings.value("last_rules_path")
+
+        if not stored_path or not isinstance(stored_path, str):
             print("No hay reglas previas guardadas.")
+            return
+
+        stored_path = stored_path.strip()
+        if not stored_path:
+            print("No hay reglas previas guardadas.")
+            return
+
+        if os.path.isabs(stored_path):
+            candidates = [stored_path]
+        else:
+            candidates = [
+                os.path.abspath(os.path.join(str(project_root()), stored_path)),
+                # Compatibilidad con configuraciones anteriores que resolvían
+                # la ruta relativa respecto del directorio de trabajo.
+                os.path.abspath(stored_path),
+                # Compatibilidad adicional con la antigua carpeta
+                # resources/rules.
+                str(resource_path("rules", os.path.basename(stored_path))),
+            ]
+
+        for candidate in candidates:
+            if os.path.exists(candidate):
+                self._load_rules_from_path(candidate)
+                return
+
+        print(f"El archivo de reglas guardado no existe: {stored_path}")
             
     def _on_load_rules_clicked(self):
-        """Botón manual (por si quiere cambiar de archivo)."""
-        path, _ = QFileDialog.getOpenFileName(self, "Cargar Reglas", "", "Archivos JSON (*.json)")
+        """Botón manual para cambiar de biblioteca de reglas."""
+        start_dir = str(rules_dir(create=True))
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Cargar Reglas",
+            start_dir,
+            "Archivos JSON (*.json)",
+        )
         if path:
             self._load_rules_from_path(path)
+
+    def _remember_rules_path(self, path):
+        """Persiste la última biblioteca de reglas sin depender de ``cwd``."""
+        try:
+            root = os.path.abspath(str(project_root()))
+            absolute_path = os.path.abspath(str(path))
+            try:
+                rel_path = os.path.relpath(absolute_path, root)
+                if rel_path == os.pardir or rel_path.startswith(os.pardir + os.sep):
+                    stored_path = absolute_path
+                else:
+                    stored_path = rel_path
+            except ValueError:
+                stored_path = absolute_path
+
+            settings = QSettings("ProyectoSimulacion", "AppConfig")
+            settings.setValue("last_rules_path", stored_path)
+        except Exception as exc:
+            print(f"No se pudo recordar la ruta de reglas: {exc}")
 
     def _load_rules_from_path(self, path):
         """Lógica central de carga (usada por autoloader y botón manual)."""
@@ -2546,6 +2735,7 @@ class Main_Frame(QWidget):
             # Guardar datos
             self.rules_data = data
             self.factor_names = data["factores"]
+            self._remember_rules_path(path)
 
             # Actualizar reglas activas del Main_Frame
             self.rules = data

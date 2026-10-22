@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Calculadora de Suturas de Interfase</title>
+    <style>
+        body { font-family: 'Cambria', serif; background: #fdfdfd; padding: 20px; color: #2c3e50; }
+        .container { max-width: 1000px; margin: auto; background: white; padding: 25px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .panel { padding: 15px; border: 1px solid #dcdde1; border-radius: 5px; background: #f9f9f9; }
+        input { width: 100%; padding: 8px; margin: 5px 0; border: 1px solid #bdc3c7; border-radius: 4px; box-sizing: border-box; }
+        button { background: #2c3e50; color: white; padding: 12px; width: 100%; border: none; cursor: pointer; font-weight: bold; border-radius: 4px; }
+        .results { background: #e8f8f5; border: 1px solid #2ecc71; padding: 15px; border-radius: 5px; margin-top: 15px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>Calculadora de Suturas de Interfase</h1>
+    <div class="grid">
+        <div class="panel">
+            <h3>1. Configuración de Contraste</h3>
+            <label>Factor de Escala Urbana (φ):</label>
+            <input type="number" id="phi" value="5" step="0.1" title="Calibrado empíricamente del barrio">
+            <label>Masa Crítica Zona A (MC_A):</label>
+            <input type="number" id="mcA" value="2" step="0.1">
+            <label>Masa Crítica Zona B (MC_B):</label>
+            <input type="number" id="mcB" value="5" step="0.1">
+            <button onclick="calcularSutura()">Calcular Sutura (Vector & Buffer)</button>
+        </div>
+        <div class="panel" id="output">
+            <h3>2. Diagnóstico de Interfase</h3>
+            <p>Resultados aparecerán aquí...</p>
+        </div>
+    </div>
+
+    <div class="panel" style="margin-top:20px;">
+        <h3>3. Cálculo de Sinergia (σ)</h3>
+        <p><small>Ingresa la MC real medida en campo para obtener el coeficiente de sinergia.</small></p>
+        <input type="number" id="mcReal" placeholder="MC Real medida en campo" step="0.1">
+        <button style="background: #27ae60;" onclick="calcularSinergia()">Calcular Sinergia (σ)</button>
+        <div id="sinerResult" class="results">Coeficiente de sinergia pendiente...</div>
+    </div>
+</div>
+
+<script>
+    let currentPond = 0; // Guardamos el valor calculado para usarlo luego
+
+    function calcularSutura() {
+        const phi = parseFloat(document.getElementById('phi').value);
+        const mcA = parseFloat(document.getElementById('mcA').value);
+        const mcB = parseFloat(document.getElementById('mcB').value);
+        
+        const delta = Math.abs(mcA - mcB);
+        const isActiva = delta >= 2; // Criterio de contraste relevante
+        
+        // Wb = phi * delta
+        const wb = phi * delta;
+        
+        // Determinación de Zona Baja y Alta para asimetría
+        let vBajo = Math.min(mcA, mcB);
+        let vAlto = Math.max(mcA, mcB);
+        
+        // Distribución asimétrica: 0.6 en V_bajo, 0.4 en V_alto
+        let wBajo = 0.6 * wb;
+        let wAlto = 0.4 * wb;
+        
+        // MC ponderada
+        // MC_pond = (MCa * Wa + MCb * Wb) / Wtotal
+        currentPond = ((mcA * (mcA === vBajo ? wBajo : wAlto)) + (mcB * (mcB === vBajo ? wBajo : wAlto))) / wb;
+        
+        document.getElementById('output').innerHTML = `
+            <h3>2. Diagnóstico de Interfase</h3>
+            <p><b>Vector Contraste (Δ):</b> ${delta.toFixed(2)} ${isActiva ? '(ACTIVA)' : '(ESTABLE)'}</p>
+            <p><b>Ancho Total Buffer (Wb):</b> ${wb.toFixed(2)}m</p>
+            <p><b>Distribución:</b><br>- En zona baja: ${wBajo.toFixed(2)}m<br>- En zona alta: ${wAlto.toFixed(2)}m</p>
+            <p><b>MC Ponderada (MC<sub>int</sub>):</b> ${currentPond.toFixed(2)}</p>
+        `;
+    }
+
+    function calcularSinergia() {
+        const mcReal = parseFloat(document.getElementById('mcReal').value);
+        if(currentPond === 0) { alert("Primero calcula la sutura!"); return; }
+        
+        const sigma = mcReal / currentPond;
+        let estado = sigma > 1 ? "Sinergia Positiva (Nodo)" : (sigma < 1 ? "Disipación (Déficit)" : "Neutra");
+        
+        document.getElementById('sinerResult').innerHTML = `
+            <b>Coeficiente de Sinergia (σ):</b> ${sigma.toFixed(3)}<br>
+            <b>Estado Sistémico:</b> ${estado}
+        `;
+    }
+</script>
+</body>
+</html>

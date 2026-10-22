@@ -1,0 +1,9 @@
+INTEGRACIÓN DE CALCULADORAS EN SIMULACIÓN DE INTERFASES URBANAS
+
+- Las 109 calculadoras HTML entregadas por Marcelo Zárate se conservan sin modificaciones en sus fórmulas ni mecanismos de cálculo.
+- El acceso desde la aplicación se realiza desde la barra superior de DrawingFrame mediante la acción «Calculadoras» (Ctrl+K), para mantenerlas abiertas en paralelo mientras se dibujan y cargan factores.
+- El menú integrador se abre localmente en el navegador predeterminado; no requiere conexión, servidor ni API.
+- En el menú visible se eliminaron únicamente las marcas de versión «corregido/corregida» y «actualizado/actualizada».
+- Los sufijos A, B, C, D u otras variantes se conservan porque pueden distinguir calculadoras funcionalmente diferentes.
+- También se corrigieron errores ortográficos/presentacionales menores del menú (acentos, mayúsculas y el rótulo «Factores Dinámicos»).
+- Los nombres físicos de los archivos HTML no se cambiaron para preservar la trazabilidad y las referencias originales.

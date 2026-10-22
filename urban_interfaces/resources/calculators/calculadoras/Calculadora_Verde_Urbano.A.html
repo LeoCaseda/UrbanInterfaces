@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>IMS: Verde Urbano y Déficit Térmico</title>
+    <style>
+        body { font-family: 'Cambria', serif; background: #fdfdfd; padding: 20px; color: #2c3e50; }
+        .container { max-width: 900px; margin: auto; background: white; padding: 25px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .panel { padding: 15px; border: 1px solid #dcdde1; border-radius: 5px; background: #f9f9f9; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.8em; margin-top: 10px; }
+        th, td { border: 1px solid #bdc3c7; padding: 6px; text-align: left; }
+        th { background: #34495e; color: white; }
+        input { width: 100%; padding: 8px; margin: 5px 0; border: 1px solid #bdc3c7; border-radius: 4px; box-sizing: border-box; }
+        button { background: #27ae60; color: white; padding: 15px; width: 100%; border: none; cursor: pointer; font-weight: bold; margin-top: 15px; }
+        .res-box { margin-top: 20px; padding: 20px; background: #2c3e50; color: white; text-align: center; border-radius: 5px; }
+        .val { font-size: 1.5em; color: #f1c40f; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>Cálculo: Verde Urbano y Estrés Térmico</h1>
+    
+    <div class="grid">
+        <div class="panel">
+            <h3>Variables de Cálculo</h3>
+            <label>Dosel Actual por tramo (m²):</label>
+            <input type="number" id="dosel" value="200">
+            <label>MC Edilicia de la Interfase (MC<sub>e</sub>):</label>
+            <input type="number" id="mce" value="5000">
+            <button onclick="calcular()">Calcular MC<sub>dosel</sub> y DT<sub>int</sub></button>
+        </div>
+        <div class="panel">
+            <h3>Tabla de Calibración DT<sub>int</sub></h3>
+            <table>
+                <tr><th>Rango DT<sub>int</sub></th><th>Estado Sistémico</th></tr>
+                <tr><td>< 1.5</td><td>Equilibrio Térmico</td></tr>
+                <tr><td>1.5 - 3.5</td><td>Confort Moderado</td></tr>
+                <tr><td>3.5 - 6.0</td><td>Estrés Térmico (Alerta)</td></tr>
+                <tr><td>> 6.0</td><td>Falla Sistémica (Crítico)</td></tr>
+            </table>
+        </div>
+    </div>
+
+    <div id="res" class="res-box">
+        <h3>Resultados</h3>
+        <p>Ingrese los valores y presione calcular.</p>
+    </div>
+</div>
+
+<script>
+    function calcular() {
+        const dosel = parseFloat(document.getElementById('dosel').value);
+        const mce = parseFloat(document.getElementById('mce').value);
+        
+        // 1. Normalización de MC_dosel a Escala 1-7
+        let nivel;
+        if (dosel < 50) nivel = 1;
+        else if (dosel < 150) nivel = 2;
+        else if (dosel < 200) nivel = 3;
+        else if (dosel < 250) nivel = 4;
+        else if (dosel < 300) nivel = 5;
+        else if (dosel < 350) nivel = 6;
+        else nivel = 7;
+        
+        // 2. Cálculo Déficit Térmico: DT_int = MC_e / MC_dosel
+        let dt = mce / (dosel > 0 ? dosel : 1);
+        
+        // 3. Interpretación de DT
+        let interpretacion = "";
+        if (dt < 1.5) interpretacion = "Equilibrio Térmico";
+        else if (dt < 3.5) interpretacion = "Confort Moderado";
+        else if (dt < 6.0) interpretacion = "Estrés Térmico (Alerta)";
+        else interpretacion = "Falla Sistémica (Crítico)";
+        
+        document.getElementById('res').innerHTML = `
+            <div class="val">MC<sub>dosel</sub>: Nivel ${nivel}/7</div>
+            <p>Déficit Térmico (DT<sub>int</sub>): <b>${dt.toFixed(2)}</b></p>
+            <p>Estado del Sistema: <b>${interpretacion}</b></p>
+        `;
+    }
+</script>
+</body>
+</html>

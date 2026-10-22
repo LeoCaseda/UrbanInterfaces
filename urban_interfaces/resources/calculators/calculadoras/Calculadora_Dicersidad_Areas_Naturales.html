@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Diversidad - Medio Natural</title>
+    <style>
+        body { font-family: sans-serif; margin: 30px; background: #fdfdfd; }
+        .dim-box { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #ccc; }
+        .res-box { font-weight: bold; color: #27ae60; margin-top: 15px; font-size: 1.2em; }
+        .ref-box { background: #f9f9f9; border: 1px solid #ddd; padding: 10px; margin-top: 10px; font-size: 0.85em; color: #555; }
+        input { padding: 5px; width: 60px; margin: 2px; }
+    </style>
+</head>
+<body>
+    <h1>Factor 14: Medio Natural</h1>
+
+    <div class="dim-box">
+        <h3>1. Biodiversidad (Peso: 0.45)</h3>
+        <p><small>Diversidad de especies en 6 zonas de muestreo (1-10):</small></p>
+        <input type="number" id="bio1"><input type="number" id="bio2"><input type="number" id="bio3">
+        <input type="number" id="bio4"><input type="number" id="bio5"><input type="number" id="bio6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Monocultivo/poca variedad; 10 = Alta diversidad de estratos y especies.</div>
+    </div>
+
+    <div class="dim-box">
+        <h3>2. Morfología del Terreno (Peso: 0.30)</h3>
+        <p><small>Variabilidad topográfica y cuerpos de agua en 6 zonas (1-10):</small></p>
+        <input type="number" id="terr1"><input type="number" id="terr2"><input type="number" id="terr3">
+        <input type="number" id="terr4"><input type="number" id="terr5"><input type="number" id="terr6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Terreno plano/homogéneo; 10 = Topografía compleja con cuerpos de agua y humedales.</div>
+    </div>
+
+    <div class="dim-box">
+        <h3>3. Conectividad Ecológica (Peso: 0.25)</h3>
+        <p><small>Continuidad de corredores naturales en 6 zonas (1-10):</small></p>
+        <input type="number" id="con1"><input type="number" id="con2"><input type="number" id="con3">
+        <input type="number" id="con4"><input type="number" id="con5"><input type="number" id="con6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Aislado/fragmentado; 10 = Corredores naturales integrados y continuos.</div>
+    </div>
+
+    <button onclick="calcularNatural()" style="padding:15px 30px; cursor:pointer;">Calcular DI Medio Natural</button>
+    <div id="res-nat"></div>
+
+    <script>
+        function shannon(arr) {
+            let total = arr.reduce((a, b) => a + b, 0);
+            if (total === 0) return 0;
+            let h = 0;
+            arr.forEach(val => { if (val > 0) { let p = val / total; h -= p * Math.log(p); }});
+            return h;
+        }
+        function normalizar(h, n) {
+            let hMax = Math.log(n);
+            let rel = hMax > 0 ? (h / hMax) : 0;
+            return 1 + (Math.min(rel, 1) * 6);
+        }
+        function calcularNatural() {
+            let bio = [document.getElementById('bio1').value, document.getElementById('bio2').value, document.getElementById('bio3').value, document.getElementById('bio4').value, document.getElementById('bio5').value, document.getElementById('bio6').value].map(Number);
+            let terr = [document.getElementById('terr1').value, document.getElementById('terr2').value, document.getElementById('terr3').value, document.getElementById('terr4').value, document.getElementById('terr5').value, document.getElementById('terr6').value].map(Number);
+            let con = [document.getElementById('con1').value, document.getElementById('con2').value, document.getElementById('con3').value, document.getElementById('con4').value, document.getElementById('con5').value, document.getElementById('con6').value].map(Number);
+
+            let vBio = normalizar(shannon(bio), 6);
+            let vTerr = normalizar(shannon(terr), 6);
+            let vCon = normalizar(shannon(con), 6);
+
+            let final = (0.45 * vBio) + (0.30 * vTerr) + (0.25 * vCon);
+
+            document.getElementById('res-nat').innerHTML = `
+                <p>Normalización (1-7): Biodiversidad ${vBio.toFixed(2)} | Morfología ${vTerr.toFixed(2)} | Conectividad ${vCon.toFixed(2)}</p>
+                <div class="res-box">DI MEDIO NATURAL: ${final.toFixed(2)} / 7.00</div>
+            `;
+        }
+    </script>
+</body>
+</html>

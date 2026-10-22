@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Diversidad - Edificios Simbólicos</title>
+    <style>
+        body { font-family: sans-serif; margin: 30px; background: #fdfdfd; }
+        .dim-box { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #ccc; }
+        .res-box { font-weight: bold; color: #d35400; margin-top: 15px; font-size: 1.2em; }
+        .ref-box { background: #f9f9f9; border: 1px solid #ddd; padding: 10px; margin-top: 10px; font-size: 0.85em; color: #555; }
+        input { padding: 5px; width: 60px; margin: 2px; }
+    </style>
+</head>
+<body>
+    <h1>Factor 28: Edificios Simbólicos</h1>
+
+    <div class="dim-box">
+        <h3>1. Valor Histórico-Patrimonial (Peso: 0.40)</h3>
+        <p><small>Diversidad de hitos por etapa histórica (1-10):</small></p>
+        <input type="number" id="pat1"><input type="number" id="pat2"><input type="number" id="pat3">
+        <input type="number" id="pat4"><input type="number" id="pat5"><input type="number" id="pat6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Monolítico/sin valor; 10 = Riqueza de estratos históricos.</div>
+    </div>
+
+    <div class="dim-box">
+        <h3>2. Significatividad Social (Peso: 0.35)</h3>
+        <p><small>Capacidad de representar identidades diversas (1-10):</small></p>
+        <input type="number" id="ide1"><input type="number" id="ide2"><input type="number" id="ide3">
+        <input type="number" id="ide4"><input type="number" id="ide5"><input type="number" id="ide6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Identidad única; 10 = Espacio simbólico plural y abierto.</div>
+    </div>
+
+    <div class="dim-box">
+        <h3>3. Impacto en el Espacio Público (Peso: 0.25)</h3>
+        <p><small>Capacidad de articular el entorno urbano (1-10):</small></p>
+        <input type="number" id="imp1"><input type="number" id="imp2"><input type="number" id="imp3">
+        <input type="number" id="imp4"><input type="number" id="imp5"><input type="number" id="imp6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Objeto aislado; 10 = Articulador urbano potente.</div>
+    </div>
+
+    <button onclick="calcularSimbolicos()" style="padding:15px 30px; cursor:pointer;">Calcular DI Edificios Simbólicos</button>
+    <div id="res-edif"></div>
+
+    <script>
+        function shannon(arr) {
+            let total = arr.reduce((a, b) => a + b, 0);
+            if (total === 0) return 0;
+            let h = 0;
+            arr.forEach(val => { if (val > 0) { let p = val / total; h -= p * Math.log(p); }});
+            return h;
+        }
+        function normalizar(h, n) {
+            let hMax = Math.log(n);
+            let rel = hMax > 0 ? (h / hMax) : 0;
+            return 1 + (Math.min(rel, 1) * 6);
+        }
+        function calcularSimbolicos() {
+            let pat = [document.getElementById('pat1').value, document.getElementById('pat2').value, document.getElementById('pat3').value, document.getElementById('pat4').value, document.getElementById('pat5').value, document.getElementById('pat6').value].map(Number);
+            let ide = [document.getElementById('ide1').value, document.getElementById('ide2').value, document.getElementById('ide3').value, document.getElementById('ide4').value, document.getElementById('ide5').value, document.getElementById('ide6').value].map(Number);
+            let imp = [document.getElementById('imp1').value, document.getElementById('imp2').value, document.getElementById('imp3').value, document.getElementById('imp4').value, document.getElementById('imp5').value, document.getElementById('imp6').value].map(Number);
+
+            let vPat = normalizar(shannon(pat), 6);
+            let vIde = normalizar(shannon(ide), 6);
+            let vImp = normalizar(shannon(imp), 6);
+
+            let final = (0.40 * vPat) + (0.35 * vIde) + (0.25 * vImp);
+
+            document.getElementById('res-edif').innerHTML = `
+                <p>Normalización (1-7): Patrimonial ${vPat.toFixed(2)} | Identidad ${vIde.toFixed(2)} | Impacto ${vImp.toFixed(2)}</p>
+                <div class="res-box">DI EDIFICIOS SIMBÓLICOS: ${final.toFixed(2)} / 7.00</div>
+            `;
+        }
+    </script>
+</body>
+</html>

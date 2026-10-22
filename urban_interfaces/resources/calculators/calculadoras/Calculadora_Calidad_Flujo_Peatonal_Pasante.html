@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Calculadora Q - Flujo Peatonal</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #fdfbf7; padding: 20px; line-height: 1.6; }
+        .container { max-width: 600px; margin: auto; background: white; padding: 30px; border-radius: 8px; border: 1px solid #ccc; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        h2 { color: #27ae60; border-bottom: 2px solid #27ae60; padding-bottom: 10px; }
+        .input-group { margin-bottom: 20px; }
+        label { display: block; font-weight: bold; margin-bottom: 5px; }
+        .desc { font-size: 0.85em; color: #555; margin-bottom: 5px; font-style: italic; }
+        input { width: 100%; padding: 8px; box-sizing: border-box; border: 1px solid #ddd; border-radius: 4px; }
+        button { width: 100%; padding: 12px; background: #27ae60; color: white; border: none; cursor: pointer; font-size: 1em; border-radius: 4px; }
+        #resultado { margin-top: 20px; font-size: 1.4em; text-align: center; font-weight: bold; background: #f9f9f9; padding: 15px; border-radius: 4px; border: 1px solid #ddd; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>Calidad de Flujo Peatonal (Q)</h2>
+        <p>Evalúe del 1 (deficiente) al 7 (óptimo):</p>
+        
+        <div class="input-group">
+            <label>1. Continuidad de la Red (Ic)</label>
+            <div class="desc">¿Existe una red de veredas y cruces continua, sin interrupciones abruptas o barreras físicas que obliguen a rodeos?</div>
+            <input type="number" id="Ic" min="1" max="7" step="0.1">
+        </div>
+
+        <div class="input-group">
+            <label>2. Confort y Seguridad (Is)</label>
+            <div class="desc">¿El diseño protege al peatón del tránsito, ofrece iluminación adecuada y garantiza una superficie de caminata segura?</div>
+            <input type="number" id="Is" min="1" max="7" step="0.1">
+        </div>
+
+        <div class="input-group">
+            <label>3. Accesibilidad Universal (Ia)</label>
+            <div class="desc">¿La infraestructura permite el tránsito autónomo de personas con movilidad reducida, sillas de ruedas o coches de bebé?</div>
+            <input type="number" id="Ia" min="1" max="7" step="0.1">
+        </div>
+
+        <div class="input-group">
+            <label>4. Interés Visual / Paisaje (Iv)</label>
+            <div class="desc">¿La calidad del entorno, el arbolado y la fachada urbana hacen que el recorrido sea estimulante y agradable para el caminante?</div>
+            <input type="number" id="Iv" min="1" max="7" step="0.1">
+        </div>
+
+        <div class="input-group">
+            <label>5. Legibilidad del Espacio (Il)</label>
+            <div class="desc">¿Es fácil orientarse en el recorrido? ¿La señalética y la configuración espacial permiten una comprensión clara de la ruta?</div>
+            <input type="number" id="Il" min="1" max="7" step="0.1">
+        </div>
+
+        <button onclick="calcular()">Calcular Calidad (Q)</button>
+        <div id="resultado">Resultado de Calidad (Q): -</div>
+    </div>
+
+    <script>
+        function calcular() {
+            let Ic = parseFloat(document.getElementById('Ic').value) || 0;
+            let Is = parseFloat(document.getElementById('Is').value) || 0;
+            let Ia = parseFloat(document.getElementById('Ia').value) || 0;
+            let Iv = parseFloat(document.getElementById('Iv').value) || 0;
+            let Il = parseFloat(document.getElementById('Il').value) || 0;
+            
+            let q = (Ic + Is + Ia + Iv + Il) / 5;
+            document.getElementById('resultado').innerHTML = "Resultado de Calidad (Q): " + q.toFixed(2);
+        }
+    </script>
+</body>
+</html>

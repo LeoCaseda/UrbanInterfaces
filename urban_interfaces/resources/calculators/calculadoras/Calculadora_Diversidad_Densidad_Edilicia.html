@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Diversidad - Densidad Edilicia</title>
+    <style>
+        body { font-family: sans-serif; margin: 30px; background: #fdfdfd; }
+        .dim-box { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #ccc; }
+        .res-box { font-weight: bold; color: #8e44ad; margin-top: 15px; font-size: 1.2em; }
+        .ref-box { background: #f9f9f9; border: 1px solid #ddd; padding: 10px; margin-top: 10px; font-size: 0.85em; color: #555; }
+        input { padding: 5px; width: 60px; margin: 2px; }
+    </style>
+</head>
+<body>
+    <h1>Factor 24: Densidad Edilicia</h1>
+
+    <div class="dim-box">
+        <h3>1. Densidad de Ocupación (FOS) (Peso: 0.35)</h3>
+        <p><small>Diversidad en el FOS en 6 sectores (1-10):</small></p>
+        <input type="number" id="fos1"><input type="number" id="fos2"><input type="number" id="fos3">
+        <input type="number" id="fos4"><input type="number" id="fos5"><input type="number" id="fos6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = FOS uniforme/monótono; 10 = Alta diversidad de grados de ocupación.</div>
+    </div>
+
+    <div class="dim-box">
+        <h3>2. Densidad de Edificación (FOT) (Peso: 0.35)</h3>
+        <p><small>Variabilidad en el FOT en 6 sectores (1-10):</small></p>
+        <input type="number" id="fot1"><input type="number" id="fot2"><input type="number" id="fot3">
+        <input type="number" id="fot4"><input type="number" id="fot5"><input type="number" id="fot6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = FOT uniforme; 10 = Alta diversidad de volúmenes totales.</div>
+    </div>
+
+    <div class="dim-box">
+        <h3>3. Variabilidad de Escala (Peso: 0.30)</h3>
+        <p><small>Diversidad de tipos de altura (baja/torre) (1-10):</small></p>
+        <input type="number" id="esc1"><input type="number" id="esc2"><input type="number" id="esc3">
+        <input type="number" id="esc4"><input type="number" id="esc5"><input type="number" id="esc6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Alturas homogéneas; 10 = Mezcla rica de escalas edilicias.</div>
+    </div>
+
+    <button onclick="calcularDensidad()" style="padding:15px 30px; cursor:pointer;">Calcular DI Densidad</button>
+    <div id="res-dens"></div>
+
+    <script>
+        function shannon(arr) {
+            let total = arr.reduce((a, b) => a + b, 0);
+            if (total === 0) return 0;
+            let h = 0;
+            arr.forEach(val => { if (val > 0) { let p = val / total; h -= p * Math.log(p); }});
+            return h;
+        }
+        function normalizar(h, n) {
+            let hMax = Math.log(n);
+            let rel = hMax > 0 ? (h / hMax) : 0;
+            return 1 + (Math.min(rel, 1) * 6);
+        }
+        function calcularDensidad() {
+            let fos = [document.getElementById('fos1').value, document.getElementById('fos2').value, document.getElementById('fos3').value, document.getElementById('fos4').value, document.getElementById('fos5').value, document.getElementById('fos6').value].map(Number);
+            let fot = [document.getElementById('fot1').value, document.getElementById('fot2').value, document.getElementById('fot3').value, document.getElementById('fot4').value, document.getElementById('fot5').value, document.getElementById('fot6').value].map(Number);
+            let esc = [document.getElementById('esc1').value, document.getElementById('esc2').value, document.getElementById('esc3').value, document.getElementById('esc4').value, document.getElementById('esc5').value, document.getElementById('esc6').value].map(Number);
+
+            let vFos = normalizar(shannon(fos), 6);
+            let vFot = normalizar(shannon(fot), 6);
+            let vEsc = normalizar(shannon(esc), 6);
+
+            let final = (0.35 * vFos) + (0.35 * vFot) + (0.30 * vEsc);
+
+            document.getElementById('res-dens').innerHTML = `
+                <p>Normalización (1-7): FOS ${vFos.toFixed(2)} | FOT ${vFot.toFixed(2)} | Escala ${vEsc.toFixed(2)}</p>
+                <div class="res-box">DI DENSIDAD EDILICIA: ${final.toFixed(2)} / 7.00</div>
+            `;
+        }
+    </script>
+</body>
+</html>

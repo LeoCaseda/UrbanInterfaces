@@ -1,0 +1,12 @@
+CALCULADORAS DE INTERFASES — PROGRAMA INTEGRADOR
+
+1. Descomprima el archivo ZIP en una carpeta.
+2. Abra index.html haciendo doble clic (Chrome, Edge o Firefox).
+3. Seleccione una propiedad y luego la calculadora.
+4. Para regresar, pulse «Volver al menú principal».
+
+No requiere Python, conexión a internet, servidor ni API.
+No se modificaron las fórmulas ni los archivos de las calculadoras.
+Mantenga la carpeta calculadoras junto a index.html.
+
+Nota: algunos archivos originalmente enviados son idénticos entre sí; se conservan las versiones por trazabilidad. Algunas calculadoras de Orden/Entropía usan internamente el rótulo «Diversidad» o contienen títulos discordantes con su nombre de archivo; se respetaron los originales.

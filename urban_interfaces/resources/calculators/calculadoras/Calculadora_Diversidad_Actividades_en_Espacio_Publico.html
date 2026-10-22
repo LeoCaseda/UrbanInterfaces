@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Cálculo de Diversidad: Actividades en Espacio Público</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; margin: 30px; background: #f4f7f6; }
+        .dim-box { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .explanation { font-style: italic; color: #555; font-size: 0.9em; margin-bottom: 15px; border-left: 3px solid #004a99; padding-left: 10px; }
+        .grid-inputs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; }
+        .input-group { display: flex; flex-direction: column; }
+        label { font-size: 11px; font-weight: bold; margin-bottom: 5px; }
+        input { padding: 8px; border: 1px solid #ccc; border-radius: 4px; }
+        .res-box { font-weight: bold; color: #004a99; margin-top: 20px; padding: 15px; background: #eef; border-radius: 5px; font-size: 1.2em; }
+    </style>
+</head>
+<body>
+    <h1>Factor 3: Actividades en el Espacio Público</h1>
+    
+    <div class="dim-box">
+        <h3>1. Dimensión Tipológica (Peso: 0.40)</h3>
+        <div class="explanation">Refiere a la variedad de tipos de actividades desarrolladas (ej. recreativas, comerciales, culturales, servicios).</div>
+        <div class="grid-inputs" id="tipo-inputs"></div>
+    </div>
+
+    <div class="dim-box">
+        <h3>2. Dimensión de Actores (Peso: 0.30)</h3>
+        <div class="explanation">Refiere a la diversidad de grupos sociales involucrados en las actividades.</div>
+        <div class="grid-inputs" id="actor-inputs"></div>
+    </div>
+
+    <div class="dim-box">
+        <h3>3. Dimensión de Convocatoria (Peso: 0.30)</h3>
+        <div class="explanation">Refiere al nivel de convocatoria y éxito social de las actividades.</div>
+        <div class="grid-inputs" id="conv-inputs"></div>
+    </div>
+
+    <button onclick="calcularDiversidadActividades()" style="padding:15px 30px; font-size:16px; background:#004a99; color:white; border:none; border-radius:5px; cursor:pointer;">Calcular Diversidad Final</button>
+    <div id="resultado"></div>
+
+    <script>
+        const config = {
+            tipo: { cats: ["Recreativa", "Comercial", "Cultural", "Servicios"] },
+            actor: { cats: ["Infantil", "Juvenil", "Adulto", "Adulto Mayor"] },
+            conv: { cats: ["Éxito Alto", "Éxito Medio", "Éxito Bajo", "Sin uso"] }
+        };
+
+        function renderInputs() {
+            for (let key in config) {
+                let container = document.getElementById(key + '-inputs');
+                config[key].cats.forEach((cat, i) => {
+                    container.innerHTML += `
+                        <div class="input-group">
+                            <label>${cat}</label>
+                            <input type="number" id="${key}_${i}" value="0">
+                        </div>`;
+                });
+            }
+        }
+
+        function shannon(arr) {
+            let total = arr.reduce((a, b) => a + b, 0);
+            if (total <= 0) return 0;
+            let h = 0;
+            arr.forEach(val => {
+                if (val > 0) {
+                    let p = val / total;
+                    h -= p * Math.log(p);
+                }
+            });
+            return h;
+        }
+
+        function normalizar(h, n) {
+            let hMax = Math.log(n);
+            return 1 + (hMax > 0 ? Math.min(h / hMax, 1) * 6 : 0);
+        }
+
+        function calcularDiversidadActividades() {
+            let pesos = { tipo: 0.40, actor: 0.30, conv: 0.30 };
+            let resultados = {};
+            
+            for (let key in config) {
+                let vals = config[key].cats.map((_, i) => parseFloat(document.getElementById(key + '_' + i).value || 0));
+                resultados[key] = normalizar(shannon(vals), config[key].cats.length);
+            }
+
+            let final = (pesos.tipo * resultados.tipo) + (pesos.actor * resultados.actor) + (pesos.conv * resultados.conv);
+
+            document.getElementById('resultado').innerHTML = `
+                <div class="res-box">
+                    Resultados Normalizados (1-7):<br>
+                    Tipológica: ${resultados.tipo.toFixed(2)} | Actores: ${resultados.actor.toFixed(2)} | Convocatoria: ${resultados.conv.toFixed(2)}<br>
+                    <hr>
+                    DIVERSIDAD FINAL (Actividades): ${final.toFixed(2)} / 7.00
+                </div>
+            `;
+        }
+
+        renderInputs();
+    </script>
+</body>
+</html>

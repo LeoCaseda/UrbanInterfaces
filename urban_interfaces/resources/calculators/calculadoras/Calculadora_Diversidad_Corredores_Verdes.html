@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Diversidad - Corredores Verdes</title>
+    <style>
+        body { font-family: sans-serif; margin: 30px; background: #fdfdfd; }
+        .dim-box { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #ccc; }
+        .res-box { font-weight: bold; color: #16a085; margin-top: 15px; font-size: 1.2em; }
+        .ref-box { background: #f9f9f9; border: 1px solid #ddd; padding: 10px; margin-top: 10px; font-size: 0.85em; color: #555; }
+        input { padding: 5px; width: 60px; margin: 2px; }
+    </style>
+</head>
+<body>
+    <h1>Factor 18: Corredores Verdes</h1>
+
+    <div class="dim-box">
+        <h3>1. Tipología de Vía Verde (Peso: 0.40)</h3>
+        <p><small>Diversidad de tipos de sección (1-10):</small></p>
+        <input type="number" id="tip1"><input type="number" id="tip2"><input type="number" id="tip3">
+        <input type="number" id="tip4"><input type="number" id="tip5"><input type="number" id="tip6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Sección uniforme; 10 = Alta diversidad de tipologías (lineales, riberas, sendas).</div>
+    </div>
+
+    <div class="dim-box">
+        <h3>2. Conectividad Funcional (Peso: 0.35)</h3>
+        <p><small>Nodos conectados (áreas verdes, nodos de servicio) (1-10):</small></p>
+        <input type="number" id="con1"><input type="number" id="con2"><input type="number" id="con3">
+        <input type="number" id="con4"><input type="number" id="con5"><input type="number" id="con6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Aislado/sin nodos; 10 = Alta integración sistémica entre áreas verdes.</div>
+    </div>
+
+    <div class="dim-box">
+        <h3>3. Diferenciación Interna (Peso: 0.25)</h3>
+        <p><small>Variabilidad en ancho, equipamiento y jerarquía (1-10):</small></p>
+        <input type="number" id="dif1"><input type="number" id="dif2"><input type="number" id="dif3">
+        <input type="number" id="dif4"><input type="number" id="dif5"><input type="number" id="dif6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Uniforme/repetitivo; 10 = Alta variedad interna de diseño y escala.</div>
+    </div>
+
+    <button onclick="calcularCorredores()" style="padding:15px 30px; cursor:pointer;">Calcular DI Corredores</button>
+    <div id="res-corredores"></div>
+
+    <script>
+        function shannon(arr) {
+            let total = arr.reduce((a, b) => a + b, 0);
+            if (total === 0) return 0;
+            let h = 0;
+            arr.forEach(val => { if (val > 0) { let p = val / total; h -= p * Math.log(p); }});
+            return h;
+        }
+        function normalizar(h, n) {
+            let hMax = Math.log(n);
+            let rel = hMax > 0 ? (h / hMax) : 0;
+            return 1 + (Math.min(rel, 1) * 6);
+        }
+        function calcularCorredores() {
+            let tip = [document.getElementById('tip1').value, document.getElementById('tip2').value, document.getElementById('tip3').value, document.getElementById('tip4').value, document.getElementById('tip5').value, document.getElementById('tip6').value].map(Number);
+            let con = [document.getElementById('con1').value, document.getElementById('con2').value, document.getElementById('con3').value, document.getElementById('con4').value, document.getElementById('con5').value, document.getElementById('con6').value].map(Number);
+            let dif = [document.getElementById('dif1').value, document.getElementById('dif2').value, document.getElementById('dif3').value, document.getElementById('dif4').value, document.getElementById('dif5').value, document.getElementById('dif6').value].map(Number);
+
+            let vTip = normalizar(shannon(tip), 6);
+            let vCon = normalizar(shannon(con), 6);
+            let vDif = normalizar(shannon(dif), 6);
+
+            let final = (0.40 * vTip) + (0.35 * vCon) + (0.25 * vDif);
+
+            document.getElementById('res-corredores').innerHTML = `
+                <p>Normalización (1-7): Tipología ${vTip.toFixed(2)} | Conectividad ${vCon.toFixed(2)} | Diferenciación ${vDif.toFixed(2)}</p>
+                <div class="res-box">DI CORREDORES VERDES: ${final.toFixed(2)} / 7.00</div>
+            `;
+        }
+    </script>
+</body>
+</html>

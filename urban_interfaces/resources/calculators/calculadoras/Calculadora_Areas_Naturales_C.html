@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Calculadora: Áreas Naturales y Borde Fluvial</title>
+    <style>
+        body { font-family: 'Cambria', serif; background: #fdfdfd; padding: 20px; color: #2c3e50; }
+        .container { max-width: 900px; margin: auto; background: white; padding: 25px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        .panel { padding: 20px; border: 1px solid #dcdde1; border-radius: 5px; background: #f9f9f9; margin-bottom: 20px; }
+        h3 { color: #2c3e50; border-bottom: 2px solid #2c3e50; padding-bottom: 5px; }
+        label { display: block; font-weight: bold; margin-top: 10px; font-size: 0.9em; }
+        input, select { width: 100%; padding: 10px; margin: 5px 0; border: 1px solid #bdc3c7; border-radius: 4px; box-sizing: border-box; }
+        button { background: #27ae60; color: white; padding: 15px; width: 100%; border: none; cursor: pointer; font-weight: bold; margin-top: 15px; }
+        .res { margin-top: 15px; padding: 15px; background: #2c3e50; color: white; border-radius: 5px; font-size: 1.1em; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>Cálculo de Áreas Naturales y Borde Fluvial</h1>
+
+    <!-- Módulo 1: Masa Crítica Ambiental -->
+    <div class="panel">
+        <h3>1. Cálculo de Masa Crítica Ambiental (MC<sub>a,rio</sub>)</h3>
+        <label>Superficie Natural (S<sub>natural</sub>) [m²]:</label>
+        <input type="number" id="snatural" value="10000">
+        
+        <label>Coef. Intensidad Bio-ambiental (β<sub>rio</sub>):</label>
+        <select id="beta_rio">
+            <option value="2.5">2.5 - Alta Regulación (Vital): Humedal/Valle crítico.</option>
+            <option value="2.2">2.2 - Regulación Moderada: Ribera vegetada.</option>
+            <option value="2.0">2.0 - Soporte: Valor ambiental base.</option>
+        </select>
+        <button onclick="calcMCA()">Calcular MC<sub>a,rio</sub></button>
+        <div id="res_mca" class="res">Resultado MC<sub>a,rio</sub>: -</div>
+    </div>
+
+    <!-- Módulo 2: Interfase de Borde Fluvial -->
+    <div class="panel">
+        <h3>2. Interfase de Borde Fluvial (MC<sub>int(f)</sub>)</h3>
+        <label>MC Edilicia Borde (MC<sub>e</sub>):</label><input type="number" id="mce" value="5000">
+        <label>Ancho Borde (W<sub>borde</sub>) [m]:</label><input type="number" id="we" value="50">
+        <label>MC Ambiental Río (MC<sub>a,rio</sub>) - *Use el valor calculado arriba:</label>
+        <input type="number" id="mca_input" value="20000">
+        <label>Ancho Río/Valle (W<sub>rio</sub>) [m]:</label><input type="number" id="wr" value="100">
+        <label>Coef. Riesgo Hídrico (ρ):</label>
+        <select id="rho">
+            <option value="0.5">0.5 - Bajo Riesgo (Estable)</option>
+            <option value="1.0" selected>1.0 - Riesgo Recurrente (Controlado)</option>
+            <option value="1.5">1.5 - Riesgo Crítico (Valle inundación)</option>
+        </select>
+        <button onclick="calcIntf()">Calcular MC<sub>int(f)</sub></button>
+        <div id="res_intf" class="res">Resultado MC<sub>int(f)</sub>: -</div>
+    </div>
+</div>
+
+<script>
+    function calcMCA() {
+        const s = parseFloat(document.getElementById('snatural').value);
+        const b = parseFloat(document.getElementById('beta_rio').value);
+        const mca = s * b;
+        document.getElementById('res_mca').innerText = `Resultado MC_a,rio: ${mca.toLocaleString('es-AR')}`;
+        document.getElementById('mca_input').value = mca; // Auto-fill para el siguiente módulo
+    }
+
+    function calcIntf() {
+        const mce = parseFloat(document.getElementById('mce').value);
+        const we = parseFloat(document.getElementById('we').value);
+        const mca = parseFloat(document.getElementById('mca_input').value);
+        const wr = parseFloat(document.getElementById('wr').value);
+        const rho = parseFloat(document.getElementById('rho').value);
+        
+        // Fórmula: MC_int(f) = ((MC_e * W_e) + (MC_a * W_r * rho)) / (W_e + W_r)
+        let mcInt = ((mce * we) + (mca * wr * rho)) / (we + wr);
+        
+        // Normalización a 1-7
+        let scale = Math.min(Math.max((mcInt / 5000) * 7, 1), 7);
+        
+        document.getElementById('res_intf').innerHTML = `
+            MC Interfase Fluvial: ${mcInt.toFixed(0)}<br>
+            <b>Índice Normalizado (1-7): ${scale.toFixed(2)}</b>
+        `;
+    }
+</script>
+</body>
+</html>

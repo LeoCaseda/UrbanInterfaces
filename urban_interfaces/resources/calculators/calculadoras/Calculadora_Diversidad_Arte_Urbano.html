@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Diversidad - Arte Urbano</title>
+    <style>
+        body { font-family: sans-serif; margin: 30px; background: #fdfdfd; }
+        .dim-box { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #ccc; }
+        .res-box { font-weight: bold; color: #8e44ad; margin-top: 15px; font-size: 1.2em; }
+        .ref-box { background: #f9f9f9; border: 1px solid #ddd; padding: 10px; margin-top: 10px; font-size: 0.85em; color: #555; }
+        input { padding: 5px; width: 60px; margin: 2px; }
+    </style>
+</head>
+<body>
+    <h1>Factor 30: Arte Urbano</h1>
+
+    <div class="dim-box">
+        <h3>1. Tipología Artística (Peso: 0.40)</h3>
+        <p><small>Diversidad de formatos (escultura, fuente, mural) en 6 zonas (1-10):</small></p>
+        <input type="number" id="tip1"><input type="number" id="tip2"><input type="number" id="tip3">
+        <input type="number" id="tip4"><input type="number" id="tip5"><input type="number" id="tip6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Estética uniforme/monotemática; 10 = Alta diversidad de formatos y técnicas.</div>
+    </div>
+
+    <div class="dim-box">
+        <h3>2. Valor Identitario (Peso: 0.35)</h3>
+        <p><small>Diversidad de significados/identidades en 6 zonas (1-10):</small></p>
+        <input type="number" id="ide1"><input type="number" id="ide2"><input type="number" id="ide3">
+        <input type="number" id="ide4"><input type="number" id="ide5"><input type="number" id="ide6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Mensaje neutro/genérico; 10 = Alta capacidad de representar identidades diversas.</div>
+    </div>
+
+    <div class="dim-box">
+        <h3>3. Distribución y Escala (Peso: 0.25)</h3>
+        <p><small>Variabilidad en impacto y tamaño en 6 zonas (1-10):</small></p>
+        <input type="number" id="dis1"><input type="number" id="dis2"><input type="number" id="dis3">
+        <input type="number" id="dis4"><input type="number" id="dis5"><input type="number" id="dis6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Distribución repetitiva; 10 = Alta variedad de escalas e impactos urbanos.</div>
+    </div>
+
+    <button onclick="calcularArte()" style="padding:15px 30px; cursor:pointer;">Calcular DI Arte Urbano</button>
+    <div id="res-arte"></div>
+
+    <script>
+        function shannon(arr) {
+            let total = arr.reduce((a, b) => a + b, 0);
+            if (total === 0) return 0;
+            let h = 0;
+            arr.forEach(val => { if (val > 0) { let p = val / total; h -= p * Math.log(p); }});
+            return h;
+        }
+        function normalizar(h, n) {
+            let hMax = Math.log(n);
+            let rel = hMax > 0 ? (h / hMax) : 0;
+            return 1 + (Math.min(rel, 1) * 6);
+        }
+        function calcularArte() {
+            let tip = [document.getElementById('tip1').value, document.getElementById('tip2').value, document.getElementById('tip3').value, document.getElementById('tip4').value, document.getElementById('tip5').value, document.getElementById('tip6').value].map(Number);
+            let ide = [document.getElementById('ide1').value, document.getElementById('ide2').value, document.getElementById('ide3').value, document.getElementById('ide4').value, document.getElementById('ide5').value, document.getElementById('ide6').value].map(Number);
+            let dis = [document.getElementById('dis1').value, document.getElementById('dis2').value, document.getElementById('dis3').value, document.getElementById('dis4').value, document.getElementById('dis5').value, document.getElementById('dis6').value].map(Number);
+
+            let vTip = normalizar(shannon(tip), 6);
+            let vIde = normalizar(shannon(ide), 6);
+            let vDis = normalizar(shannon(dis), 6);
+
+            let final = (0.40 * vTip) + (0.35 * vIde) + (0.25 * vDis);
+
+            document.getElementById('res-arte').innerHTML = `
+                <p>Normalización (1-7): Tipología ${vTip.toFixed(2)} | Identidad ${vIde.toFixed(2)} | Distribución ${vDis.toFixed(2)}</p>
+                <div class="res-box">DI ARTE URBANO: ${final.toFixed(2)} / 7.00</div>
+            `;
+        }
+    </script>
+</body>
+</html>

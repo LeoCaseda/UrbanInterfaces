@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Diversidad - Comercios</title>
+    <style>
+        body { font-family: sans-serif; margin: 30px; background: #fdfdfd; }
+        .dim-box { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #ccc; }
+        .res-box { font-weight: bold; color: #2c3e50; margin-top: 15px; font-size: 1.2em; }
+        .ref-box { background: #f9f9f9; border: 1px solid #ddd; padding: 10px; margin-top: 10px; font-size: 0.85em; color: #555; }
+        input { padding: 5px; width: 60px; margin: 2px; }
+    </style>
+</head>
+<body>
+    <h1>Factor 29: Diversidad de Comercios</h1>
+
+    <div class="dim-box">
+        <h3>1. Tipología de Rubros (Peso: 0.40)</h3>
+        <p><small>Variedad de rubros comerciales en 6 zonas (1-10):</small></p>
+        <input type="number" id="rub1"><input type="number" id="rub2"><input type="number" id="rub3">
+        <input type="number" id="rub4"><input type="number" id="rub5"><input type="number" id="rub6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Monopolio de un rubro; 10 = Alta mezcla de actividades comerciales distintas.</div>
+    </div>
+
+    <div class="dim-box">
+        <h3>2. Escala de Establecimientos (Peso: 0.30)</h3>
+        <p><small>Variabilidad en tamaño de locales en 6 zonas (1-10):</small></p>
+        <input type="number" id="esc1"><input type="number" id="esc2"><input type="number" id="esc3">
+        <input type="number" id="esc4"><input type="number" id="esc5"><input type="number" id="esc6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Locales todos iguales; 10 = Mezcla de micro, mediano y gran escala.</div>
+    </div>
+
+    <div class="dim-box">
+        <h3>3. Intensidad Horaria (Peso: 0.30)</h3>
+        <p><small>Variedad en horarios de funcionamiento en 6 zonas (1-10):</small></p>
+        <input type="number" id="tie1"><input type="number" id="tie2"><input type="number" id="tie3">
+        <input type="number" id="tie4"><input type="number" id="tie5"><input type="number" id="tie6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Horario único rígido; 10 = Alta diversidad temporal (diurno/nocturno).</div>
+    </div>
+
+    <button onclick="calcularComercios()" style="padding:15px 30px; cursor:pointer;">Calcular DI Comercios</button>
+    <div id="res-comercios"></div>
+
+    <script>
+        function shannon(arr) {
+            let total = arr.reduce((a, b) => a + b, 0);
+            if (total === 0) return 0;
+            let h = 0;
+            arr.forEach(val => { if (val > 0) { let p = val / total; h -= p * Math.log(p); }});
+            return h;
+        }
+        function normalizar(h, n) {
+            let hMax = Math.log(n);
+            let rel = hMax > 0 ? (h / hMax) : 0;
+            return 1 + (Math.min(rel, 1) * 6);
+        }
+        function calcularComercios() {
+            let rub = [document.getElementById('rub1').value, document.getElementById('rub2').value, document.getElementById('rub3').value, document.getElementById('rub4').value, document.getElementById('rub5').value, document.getElementById('rub6').value].map(Number);
+            let esc = [document.getElementById('esc1').value, document.getElementById('esc2').value, document.getElementById('esc3').value, document.getElementById('esc4').value, document.getElementById('esc5').value, document.getElementById('esc6').value].map(Number);
+            let tie = [document.getElementById('tie1').value, document.getElementById('tie2').value, document.getElementById('tie3').value, document.getElementById('tie4').value, document.getElementById('tie5').value, document.getElementById('tie6').value].map(Number);
+
+            let vRub = normalizar(shannon(rub), 6);
+            let vEsc = normalizar(shannon(esc), 6);
+            let vTie = normalizar(shannon(tie), 6);
+
+            let final = (0.40 * vRub) + (0.30 * vEsc) + (0.30 * vTie);
+
+            document.getElementById('res-comercios').innerHTML = `
+                <p>Normalización (1-7): Rubros ${vRub.toFixed(2)} | Escala ${vEsc.toFixed(2)} | Temporalidad ${vTie.toFixed(2)}</p>
+                <div class="res-box">DI COMERCIOS: ${final.toFixed(2)} / 7.00</div>
+            `;
+        }
+    </script>
+</body>
+</html>

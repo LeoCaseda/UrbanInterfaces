@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Diversidad - Infraestructura Productiva</title>
+    <style>
+        body { font-family: sans-serif; margin: 30px; background: #f9f9f9; }
+        .dim-box { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #ccc; }
+        .res-box { font-weight: bold; color: #2c3e50; margin-top: 15px; font-size: 1.2em; }
+        .ref-box { background: #f9f9f9; border: 1px solid #ddd; padding: 10px; margin-top: 10px; font-size: 0.85em; color: #555; }
+        input { padding: 5px; width: 60px; margin: 2px; }
+    </style>
+</head>
+<body>
+    <h1>Factor 12: Infraestructura Urbana Productiva</h1>
+
+    <div class="dim-box">
+        <h3>1. Actividad Logística (Peso: 0.40)</h3>
+        <p><small>Diversidad en procesos de carga/almacenaje en 6 sectores (1-10):</small></p>
+        <input type="number" id="log1"><input type="number" id="log2"><input type="number" id="log3">
+        <input type="number" id="log4"><input type="number" id="log5"><input type="number" id="log6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Flujo único/monotarea; 10 = Alta diversidad de procesos logísticos simultáneos.</div>
+    </div>
+
+    <div class="dim-box">
+        <h3>2. Diferenciación Interna (Peso: 0.30)</h3>
+        <p><small>Variedad de funciones de soporte (admin/mant./operativo) en 6 sectores (1-10):</small></p>
+        <input type="number" id="dif1"><input type="number" id="dif2"><input type="number" id="dif3">
+        <input type="number" id="dif4"><input type="number" id="dif5"><input type="number" id="dif6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Funcionalidad repetitiva; 10 = Estructura funcional compleja y diversificada.</div>
+    </div>
+
+    <div class="dim-box">
+        <h3>3. Integración Sistémica (Peso: 0.30)</h3>
+        <p><small>Diversidad de modos de transporte conectados en 6 sectores (1-10):</small></p>
+        <input type="number" id="int1"><input type="number" id="int2"><input type="number" id="int3">
+        <input type="number" id="int4"><input type="number" id="int5"><input type="number" id="int6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Nodo unimodal; 10 = Nodo multimodal (ej. conexión ferro-portuaria-vial).</div>
+    </div>
+
+    <button onclick="calcularProductiva()" style="padding:15px 30px; cursor:pointer;">Calcular DI Infraestructura</button>
+    <div id="res-prod"></div>
+
+    <script>
+        function shannon(arr) {
+            let total = arr.reduce((a, b) => a + b, 0);
+            if (total === 0) return 0;
+            let h = 0;
+            arr.forEach(val => { if (val > 0) { let p = val / total; h -= p * Math.log(p); }});
+            return h;
+        }
+        function normalizar(h, n) {
+            let hMax = Math.log(n);
+            let rel = hMax > 0 ? (h / hMax) : 0;
+            return 1 + (Math.min(rel, 1) * 6);
+        }
+        function calcularProductiva() {
+            let log = [document.getElementById('log1').value, document.getElementById('log2').value, document.getElementById('log3').value, document.getElementById('log4').value, document.getElementById('log5').value, document.getElementById('log6').value].map(Number);
+            let dif = [document.getElementById('dif1').value, document.getElementById('dif2').value, document.getElementById('dif3').value, document.getElementById('dif4').value, document.getElementById('dif5').value, document.getElementById('dif6').value].map(Number);
+            let inte = [document.getElementById('int1').value, document.getElementById('int2').value, document.getElementById('int3').value, document.getElementById('int4').value, document.getElementById('int5').value, document.getElementById('int6').value].map(Number);
+
+            let vLog = normalizar(shannon(log), 6);
+            let vDif = normalizar(shannon(dif), 6);
+            let vInte = normalizar(shannon(inte), 6);
+
+            let final = (0.40 * vLog) + (0.30 * vDif) + (0.30 * vInte);
+
+            document.getElementById('res-prod').innerHTML = `
+                <p>Normalización (1-7): Logística ${vLog.toFixed(2)} | Diferenciación ${vDif.toFixed(2)} | Integración ${vInte.toFixed(2)}</p>
+                <div class="res-box">DI INFRAESTRUCTURA: ${final.toFixed(2)} / 7.00</div>
+            `;
+        }
+    </script>
+</body>
+</html>

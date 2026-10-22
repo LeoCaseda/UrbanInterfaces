@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>IMS: Servicios Urbanos (Normalizado 1-7)</title>
+    <style>
+        body { font-family: 'Cambria', serif; background: #fdfdfd; padding: 20px; color: #2c3e50; }
+        .container { max-width: 850px; margin: auto; background: white; padding: 25px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        h3 { border-bottom: 2px solid #2c3e50; padding-bottom: 5px; }
+        .service-row { display: grid; grid-template-columns: 2fr 0.5fr 1fr 1fr; align-items: center; gap: 10px; padding: 10px; border-bottom: 1px solid #eee; }
+        .weight-tag { background: #34495e; color: white; padding: 4px 8px; border-radius: 4px; font-size: 0.8em; text-align: center; }
+        input[type="number"] { width: 60px; padding: 5px; }
+        button { background: #2c3e50; color: white; padding: 15px; width: 100%; border: none; cursor: pointer; font-weight: bold; margin-top: 20px; }
+        .res-box { margin-top: 20px; padding: 20px; background: #2980b9; color: white; text-align: center; border-radius: 5px; font-size: 1.5em; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>Masa Crítica de Servicios ($MC_{servicios}$)</h1>
+    <p><small>Calcula el Índice de Conectividad Funcional normalizado a escala 1-7.</small></p>
+
+    <div class="service-row" style="background:#f4f4f4; font-weight:bold;">
+        <div>Servicio</div>
+        <div class="weight-tag">Peso (ω)</div>
+        <div>¿Existe? (Ac)</div>
+        <div>Calidad (Ic: 0-1)</div>
+    </div>
+
+    <div id="services-list">
+        <!-- Servicio: Transporte Público -->
+        <div class="service-row">
+            <div>Transporte Público</div>
+            <div class="weight-tag">3</div>
+            <input type="checkbox" class="existence" value="3" checked>
+            <input type="number" class="quality" value="0.8" step="0.1" min="0" max="1">
+        </div>
+        <!-- Servicio: Alumbrado Público -->
+        <div class="service-row">
+            <div>Alumbrado Público</div>
+            <div class="weight-tag">3</div>
+            <input type="checkbox" class="existence" value="3" checked>
+            <input type="number" class="quality" value="0.8" step="0.1" min="0" max="1">
+        </div>
+        <!-- Servicio: Cámaras Seguridad -->
+        <div class="service-row">
+            <div>Cámaras de Seguridad</div>
+            <div class="weight-tag">2</div>
+            <input type="checkbox" class="existence" value="2">
+            <input type="number" class="quality" value="0.5" step="0.1" min="0" max="1">
+        </div>
+        <!-- Servicio: Recolección/Barrido -->
+        <div class="service-row">
+            <div>Recolección / Barrido</div>
+            <div class="weight-tag">2</div>
+            <input type="checkbox" class="existence" value="2" checked>
+            <input type="number" class="quality" value="0.7" step="0.1" min="0" max="1">
+        </div>
+        <!-- Servicio: Semaforización -->
+        <div class="service-row">
+            <div>Semaforización</div>
+            <div class="weight-tag">2</div>
+            <input type="checkbox" class="existence" value="2">
+            <input type="number" class="quality" value="0.5" step="0.1" min="0" max="1">
+        </div>
+        <!-- Servicio: Red Eléctrica -->
+        <div class="service-row">
+            <div>Red Eléctrica</div>
+            <div class="weight-tag">1</div>
+            <input type="checkbox" class="existence" value="1" checked>
+            <input type="number" class="quality" value="1.0" step="0.1" min="0" max="1">
+        </div>
+        <!-- Servicio: TV/Telefonía/Internet -->
+        <div class="service-row">
+            <div>TV / Tel / Internet</div>
+            <div class="weight-tag">1</div>
+            <input type="checkbox" class="existence" value="1" checked>
+            <input type="number" class="quality" value="0.9" step="0.1" min="0" max="1">
+        </div>
+    </div>
+
+    <button onclick="calcularMC()">Calcular ICF y Normalizar (1-7)</button>
+
+    <div id="res" class="res-box">Resultado: -</div>
+</div>
+
+<script>
+    function calcularMC() {
+        const existencias = document.querySelectorAll('.existence');
+        const calidades = document.querySelectorAll('.quality');
+        let sumaObtenida = 0;
+        
+        // Sumatoria: Ac * Ic * ωi
+        for(let i = 0; i < existencias.length; i++) {
+            if(existencias[i].checked) {
+                let weight = parseInt(existencias[i].value);
+                let quality = parseFloat(calidades[i].value);
+                sumaObtenida += (1 * quality * weight);
+            }
+        }
+        
+        // Normalización: V_escala = 1 + (S_obtenido * 6 / 14)[cite: 5]
+        let escala = 1 + (sumaObtenida * 6 / 14);
+        
+        document.getElementById('res').innerHTML = `
+            Índice Normalizado: <b>${escala.toFixed(2)} / 7</b><br>
+            <small>(Puntaje Bruto: ${sumaObtenida.toFixed(2)} / 14)</small>
+        `;
+    }
+</script>
+</body>
+</html>

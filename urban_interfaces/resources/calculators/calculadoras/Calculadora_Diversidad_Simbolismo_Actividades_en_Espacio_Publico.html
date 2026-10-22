@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Diversidad - Simbolismo de Actividades</title>
+    <style>
+        body { font-family: sans-serif; margin: 30px; background: #fdfdfd; }
+        .dim-box { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #ccc; }
+        .res-box { font-weight: bold; color: #d35400; margin-top: 15px; font-size: 1.2em; }
+        .ref-box { background: #f9f9f9; border: 1px solid #ddd; padding: 10px; margin-top: 10px; font-size: 0.85em; color: #555; }
+        input { padding: 5px; width: 60px; margin: 2px; }
+    </style>
+</head>
+<body>
+    <h1>Factor 27: Simbolismo de Actividades</h1>
+
+    <div class="dim-box">
+        <h3>1. Identidad Colectiva (Peso: 0.40)</h3>
+        <p><small>Prácticas que expresan memoria/identidad (1-10):</small></p>
+        <input type="number" id="id1"><input type="number" id="id2"><input type="number" id="id3">
+        <input type="number" id="id4"><input type="number" id="id5"><input type="number" id="id6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Actividades genéricas; 10 = Prácticas fuertemente ligadas a la identidad local.</div>
+    </div>
+
+    <div class="dim-box">
+        <h3>2. Expresión Política/Social (Peso: 0.35)</h3>
+        <p><small>Uso del espacio como ágora/expresión (1-10):</small></p>
+        <input type="number" id="exp1"><input type="number" id="exp2"><input type="number" id="exp3">
+        <input type="number" id="exp4"><input type="number" id="exp5"><input type="number" id="exp6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Espacio restringido; 10 = Espacio habilitado para diversidad de voces y arte.</div>
+    </div>
+
+    <div class="dim-box">
+        <h3>3. Ritualización Cotidiana (Peso: 0.25)</h3>
+        <p><small>Hábitos simbólicos diarios en el espacio (1-10):</small></p>
+        <input type="number" id="rit1"><input type="number" id="rit2"><input type="number" id="rit3">
+        <input type="number" id="rit4"><input type="number" id="rit5"><input type="number" id="rit6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Uso puramente de paso; 10 = Prácticas rituales de apropiación profunda.</div>
+    </div>
+
+    <button onclick="calcularSimbolismoAct()" style="padding:15px 30px; cursor:pointer;">Calcular DI Simbolismo de Actividades</button>
+    <div id="res-simb-act"></div>
+
+    <script>
+        function shannon(arr) {
+            let total = arr.reduce((a, b) => a + b, 0);
+            if (total === 0) return 0;
+            let h = 0;
+            arr.forEach(val => { if (val > 0) { let p = val / total; h -= p * Math.log(p); }});
+            return h;
+        }
+        function normalizar(h, n) {
+            let hMax = Math.log(n);
+            let rel = hMax > 0 ? (h / hMax) : 0;
+            return 1 + (Math.min(rel, 1) * 6);
+        }
+        function calcularSimbolismoAct() {
+            let id = [document.getElementById('id1').value, document.getElementById('id2').value, document.getElementById('id3').value, document.getElementById('id4').value, document.getElementById('id5').value, document.getElementById('id6').value].map(Number);
+            let exp = [document.getElementById('exp1').value, document.getElementById('exp2').value, document.getElementById('exp3').value, document.getElementById('exp4').value, document.getElementById('exp5').value, document.getElementById('exp6').value].map(Number);
+            let rit = [document.getElementById('rit1').value, document.getElementById('rit2').value, document.getElementById('rit3').value, document.getElementById('rit4').value, document.getElementById('rit5').value, document.getElementById('rit6').value].map(Number);
+
+            let vId = normalizar(shannon(id), 6);
+            let vExp = normalizar(shannon(exp), 6);
+            let vRit = normalizar(shannon(rit), 6);
+
+            let final = (0.40 * vId) + (0.35 * vExp) + (0.25 * vRit);
+
+            document.getElementById('res-simb-act').innerHTML = `
+                <p>Normalización (1-7): Identidad ${vId.toFixed(2)} | Expresión ${vExp.toFixed(2)} | Rituales ${vRit.toFixed(2)}</p>
+                <div class="res-box">DI SIMBOLISMO DE ACTIVIDADES: ${final.toFixed(2)} / 7.00</div>
+            `;
+        }
+    </script>
+</body>
+</html>

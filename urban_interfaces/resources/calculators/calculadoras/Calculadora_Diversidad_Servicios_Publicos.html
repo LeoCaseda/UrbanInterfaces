@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Diversidad - Servicios Públicos</title>
+    <style>
+        body { font-family: sans-serif; margin: 30px; background: #fdfdfd; }
+        .dim-box { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #ccc; }
+        .res-box { font-weight: bold; color: #2980b9; margin-top: 15px; font-size: 1.2em; }
+        .ref-box { background: #f9f9f9; border: 1px solid #ddd; padding: 10px; margin-top: 10px; font-size: 0.85em; color: #555; }
+        input { padding: 5px; width: 60px; margin: 2px; }
+    </style>
+</head>
+<body>
+    <h1>Factor 20: Servicios Públicos</h1>
+
+    <div class="dim-box">
+        <h3>1. Tecnológicas y Seguridad (Peso: 0.40)</h3>
+        <p><small>Iluminación, cámaras, comunicaciones en 6 zonas (1-10):</small></p>
+        <input type="number" id="tec1"><input type="number" id="tec2"><input type="number" id="tec3">
+        <input type="number" id="tec4"><input type="number" id="tec5"><input type="number" id="tec6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Deficiente; 10 = Redes modernas, integradas y redundantes.</div>
+    </div>
+
+    <div class="dim-box">
+        <h3>2. Movilidad y Regulación (Peso: 0.35)</h3>
+        <p><small>Transporte público y semáforos en 6 zonas (1-10):</small></p>
+        <input type="number" id="mov1"><input type="number" id="mov2"><input type="number" id="mov3">
+        <input type="number" id="mov4"><input type="number" id="mov5"><input type="number" id="mov6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Ausencia de servicios; 10 = Sistema eficiente y multimodal.</div>
+    </div>
+
+    <div class="dim-box">
+        <h3>3. Higiene y Mantenimiento (Peso: 0.25)</h3>
+        <p><small>Recolección, barrido y limpieza en 6 zonas (1-10):</small></p>
+        <input type="number" id="hig1"><input type="number" id="hig2"><input type="number" id="hig3">
+        <input type="number" id="hig4"><input type="number" id="hig5"><input type="number" id="hig6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Mantenimiento nulo; 10 = Servicio frecuente y de alta calidad.</div>
+    </div>
+
+    <button onclick="calcularServiciosPublicos()" style="padding:15px 30px; cursor:pointer;">Calcular DI Servicios Públicos</button>
+    <div id="res-serv"></div>
+
+    <script>
+        function shannon(arr) {
+            let total = arr.reduce((a, b) => a + b, 0);
+            if (total === 0) return 0;
+            let h = 0;
+            arr.forEach(val => { if (val > 0) { let p = val / total; h -= p * Math.log(p); }});
+            return h;
+        }
+        function normalizar(h, n) {
+            let hMax = Math.log(n);
+            let rel = hMax > 0 ? (h / hMax) : 0;
+            return 1 + (Math.min(rel, 1) * 6);
+        }
+        function calcularServiciosPublicos() {
+            let tec = [document.getElementById('tec1').value, document.getElementById('tec2').value, document.getElementById('tec3').value, document.getElementById('tec4').value, document.getElementById('tec5').value, document.getElementById('tec6').value].map(Number);
+            let mov = [document.getElementById('mov1').value, document.getElementById('mov2').value, document.getElementById('mov3').value, document.getElementById('mov4').value, document.getElementById('mov5').value, document.getElementById('mov6').value].map(Number);
+            let hig = [document.getElementById('hig1').value, document.getElementById('hig2').value, document.getElementById('hig3').value, document.getElementById('hig4').value, document.getElementById('hig5').value, document.getElementById('hig6').value].map(Number);
+
+            let vTec = normalizar(shannon(tec), 6);
+            let vMov = normalizar(shannon(mov), 6);
+            let vHig = normalizar(shannon(hig), 6);
+
+            let final = (0.40 * vTec) + (0.35 * vMov) + (0.25 * vHig);
+
+            document.getElementById('res-serv').innerHTML = `
+                <p>Normalización (1-7): Tecnológicas ${vTec.toFixed(2)} | Movilidad ${vMov.toFixed(2)} | Higiene ${vHig.toFixed(2)}</p>
+                <div class="res-box">DI SERVICIOS PÚBLICOS: ${final.toFixed(2)} / 7.00</div>
+            `;
+        }
+    </script>
+</body>
+</html>

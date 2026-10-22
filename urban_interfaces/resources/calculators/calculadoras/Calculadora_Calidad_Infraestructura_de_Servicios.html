@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Calculadora Q - Infraestructura de Servicios</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #fdfbf7; padding: 20px; }
+        .container { max-width: 600px; margin: auto; background: white; padding: 30px; border-radius: 8px; border: 1px solid #ccc; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        h2 { color: #2980b9; border-bottom: 2px solid #2980b9; padding-bottom: 10px; }
+        .input-group { margin-bottom: 20px; }
+        label { display: block; font-weight: bold; margin-bottom: 5px; }
+        .desc { font-size: 0.85em; color: #555; margin-bottom: 5px; font-style: italic; }
+        input { width: 100%; padding: 8px; box-sizing: border-box; border: 1px solid #ddd; border-radius: 4px; }
+        button { width: 100%; padding: 12px; background: #2980b9; color: white; border: none; cursor: pointer; border-radius: 4px; }
+        #resultado { margin-top: 20px; font-size: 1.4em; text-align: center; font-weight: bold; background: #f9f9f9; padding: 15px; border-radius: 4px; border: 1px solid #ddd; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>Calidad de Infraestructura de Servicios (Q)</h2>
+        <p>Evalúe del 1 (deficiente/inexistente) al 7 (óptimo/eficiente):</p>
+        
+        <div class="input-group">
+            <label>1. Cobertura Efectiva (Ice)</label>
+            <div class="desc">¿Qué porcentaje de la población accede formalmente a las redes de cloaca, agua, gas y desagües?</div>
+            <input type="number" id="Ice" min="1" max="7" step="0.1">
+        </div>
+        <div class="input-group">
+            <label>2. Estado de Mantenimiento (Im)</label>
+            <div class="desc">¿Se encuentran las redes en estado operativo óptimo o sufren roturas y obsolescencia?</div>
+            <input type="number" id="Im" min="1" max="7" step="0.1">
+        </div>
+        <div class="input-group">
+            <label>3. Capacidad de Respuesta y Resiliencia (Ir)</label>
+            <div class="desc">¿El sistema puede absorber crisis, picos de demanda o eventos climáticos sin colapsar?</div>
+            <input type="number" id="Ir" min="1" max="7" step="0.1">
+        </div>
+        <div class="input-group">
+            <label>4. Integración de Redes (Ii)</label>
+            <div class="desc">¿Existe planificación conjunta de servicios y capacidad de gestión inteligente (Smart City)?</div>
+            <input type="number" id="Ii" min="1" max="7" step="0.1">
+        </div>
+        <div class="input-group">
+            <label>5. Impacto Social y Equidad (Is)</label>
+            <div class="desc">¿El servicio está distribuido equitativamente, reduciendo la brecha entre sectores?</div>
+            <input type="number" id="Is" min="1" max="7" step="0.1">
+        </div>
+        <button onclick="calcular()">Calcular Calidad (Q)</button>
+        <div id="resultado">Resultado de Calidad (Q): -</div>
+    </div>
+    <script>
+        function calcular() {
+            let Ice = parseFloat(document.getElementById('Ice').value) || 0;
+            let Im = parseFloat(document.getElementById('Im').value) || 0;
+            let Ir = parseFloat(document.getElementById('Ir').value) || 0;
+            let Ii = parseFloat(document.getElementById('Ii').value) || 0;
+            let Is = parseFloat(document.getElementById('Is').value) || 0;
+            let q = (Ice + Im + Ir + Ii + Is) / 5;
+            document.getElementById('resultado').innerHTML = "Resultado de Calidad (Q): " + q.toFixed(2);
+        }
+    </script>
+</body>
+</html>

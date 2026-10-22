@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>MC Infraestructura: Normalizada (1-7)</title>
+    <style>
+        body { font-family: 'Cambria', serif; background: #fdfdfd; padding: 20px; color: #2c3e50; }
+        .container { max-width: 800px; margin: auto; background: white; padding: 25px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        .service-row { display: flex; align-items: center; margin: 8px 0; padding: 8px; border: 1px solid #eee; }
+        .weight-tag { background: #34495e; color: white; padding: 2px 8px; border-radius: 10px; margin-right: 15px; font-size: 0.8em; }
+        input { width: 100%; padding: 8px; margin: 5px 0; border: 1px solid #bdc3c7; border-radius: 4px; box-sizing: border-box; }
+        button { background: #2c3e50; color: white; padding: 15px; width: 100%; border: none; cursor: pointer; font-weight: bold; margin-top: 15px; }
+        .res-box { margin-top: 20px; padding: 20px; background: #2980b9; color: white; text-align: center; border-radius: 5px; font-size: 1.5em; }
+        .small-note { font-size: 0.8em; color: #7f8c8d; margin-top: 10px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>MC Infraestructura (Normalizada 1-7)</h1>
+    
+    <label>MC<sub>infra</sub> de Referencia (Máximo del barrio):</label>
+    <input type="number" id="mcRef" value="1000">
+    <label>Superficie de la Interfase (m²):</label>
+    <input type="number" id="area" value="1000">
+
+    <h3>Selección de Servicios (Peso Sistémico)</h3>
+    <div class="service-row"><span class="weight-tag">Peso 3</span> Desagüe Pluvial <input type="checkbox" class="service-check" value="3"></div>
+    <div class="service-row"><span class="weight-tag">Peso 2</span> Desagüe Cloacal <input type="checkbox" class="service-check" value="2"></div>
+    <div class="service-row"><span class="weight-tag">Peso 2</span> Agua Potable <input type="checkbox" class="service-check" value="2"></div>
+    <div class="service-row"><span class="weight-tag">Peso 1</span> Pavimento <input type="checkbox" class="service-check" value="1"></div>
+    <div class="service-row"><span class="weight-tag">Peso 1</span> Gas Natural <input type="checkbox" class="service-check" value="1"></div>
+
+    <button onclick="calcularNormalizado()">Calcular MC<sub>infra</sub> (Normalizada)</button>
+
+    <div id="res" class="res-box">Resultado: -</div>
+    <p class="small-note">Nota: El MC de Referencia debe ser el valor absoluto máximo observado en tu zona de estudio[cite: 4].</p>
+</div>
+
+<script>
+    function calcularNormalizado() {
+        const area = parseFloat(document.getElementById('area').value);
+        const mcRef = parseFloat(document.getElementById('mcRef').value);
+        const checkboxes = document.querySelectorAll('.service-check');
+        let sumaPonderada = 0;
+        
+        checkboxes.forEach(cb => { if (cb.checked) sumaPonderada += parseInt(cb.value); });
+        
+        // MC_infra = As * (Suma(si * wi) / 9)[cite: 4]
+        const mcInfra = area * (sumaPonderada / 9);
+        
+        // Normalización a escala 1-7
+        // 1 = Ausencia de servicios, 7 = Máxima cobertura observada
+        let scale = Math.min(Math.max(1 + (mcInfra / mcRef) * 6, 1), 7);
+        
+        document.getElementById('res').innerHTML = `
+            Índice Normalizado: <b>${scale.toFixed(2)} / 7</b><br>
+            <small>(MC<sub>infra</sub> Bruta: ${mcInfra.toFixed(0)})</small>
+        `;
+    }
+</script>
+</body>
+</html>

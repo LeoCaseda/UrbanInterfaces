@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>IMS: Verde Urbano y Déficit Térmico</title>
+    <style>
+        body { font-family: 'Cambria', serif; background: #fdfdfd; padding: 20px; color: #2c3e50; }
+        .container { max-width: 900px; margin: auto; background: white; padding: 25px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .panel { padding: 15px; border: 1px solid #dcdde1; border-radius: 5px; background: #f9f9f9; }
+        input { width: 100%; padding: 8px; margin: 5px 0; border: 1px solid #bdc3c7; border-radius: 4px; box-sizing: border-box; }
+        button { background: #27ae60; color: white; padding: 15px; width: 100%; border: none; cursor: pointer; font-weight: bold; margin-top: 15px; }
+        .res-box { margin-top: 20px; padding: 20px; background: #2c3e50; color: white; text-align: center; border-radius: 5px; }
+        .val { font-size: 1.5em; color: #f1c40f; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>Cálculo: Verde Urbano y Estrés Térmico</h1>
+    
+    <div class="grid">
+        <div class="panel">
+            <h3>Variables de Cálculo</h3>
+            <label>Dosel Actual por tramo (m²):</label>
+            <input type="number" id="dosel" value="200">
+            <label>MC Edilicia de la Interfase (MC<sub>e</sub>):</label>
+            <input type="number" id="mce" value="5000">
+            <button onclick="calcular()">Calcular MC<sub>dosel</sub> y DT<sub>int</sub></button>
+        </div>
+        <div class="panel" id="res">
+            <h3>Resultados</h3>
+            <p>Esperando datos...</p>
+        </div>
+    </div>
+</div>
+
+<script>
+    function calcular() {
+        const dosel = parseFloat(document.getElementById('dosel').value);
+        const mce = parseFloat(document.getElementById('mce').value);
+        
+        // 1. Normalización de MC_dosel a Escala 1-7
+        let nivel, estado;
+        if (dosel < 50) { nivel = 1; estado = "Vacío / Ausencia"; }
+        else if (dosel < 150) { nivel = 2; estado = "Déficit Crítico"; }
+        else if (dosel < 200) { nivel = 3; estado = "Déficit Moderado"; }
+        else if (dosel < 250) { nivel = 4; estado = "Umbral de Tensión"; }
+        else if (dosel < 300) { nivel = 5; estado = "Funcional"; }
+        else if (dosel < 350) { nivel = 6; estado = "Consolidado"; }
+        else { nivel = 7; estado = "Saturación Óptima"; }
+        
+        // 2. Cálculo Déficit Térmico: DT_int = MC_e / MC_dosel
+        // Si no hay dosel, ponemos un valor mínimo para evitar división por cero
+        let dt = mce / (dosel > 0 ? dosel : 1);
+        
+        document.getElementById('res').innerHTML = `
+            <div class="val">MC<sub>dosel</sub>: Nivel ${nivel}/7</div>
+            <p>Estado: <b>${estado}</b></p>
+            <hr>
+            <p>Déficit Térmico (DT<sub>int</sub>): <b>${dt.toFixed(2)}</b></p>
+            <small>DT > 1: Estrés térmico (Alta presión urbana).<br>
+            DT ≈ 1: Equilibrio térmico.</small>
+        `;
+    }
+</script>
+</body>
+</html>

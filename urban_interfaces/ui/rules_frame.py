@@ -1161,6 +1161,7 @@ class RulesFrameWindow(QMainWindow):
             success = self._guardar_json_nativo(self.current_file_path, data)
             if success:
                 self._show_styled_info("Guardado", "Archivo guardado exitosamente.")
+                self._update_last_rules_path(self.current_file_path)
                 self.last_saved_state = self._get_current_state_string()
             else:
                 self._show_styled_info("Error", "No se pudo escribir el archivo.", QMessageBox.Critical)
@@ -1171,7 +1172,7 @@ class RulesFrameWindow(QMainWindow):
         # 1. Pedir el nombre usando tu propia función de Input estilizada
         nombre, ok = self._show_styled_input(
             "Guardar Reglas", 
-            "Nombre del archivo de reglas:\n(Se guardará automáticamente en resources/rules)"
+            "Nombre del archivo de reglas:\n(Se guardará automáticamente en la carpeta rules)"
         )
         
         # Si el usuario cancela o deja vacío, no hacemos nada
@@ -1184,9 +1185,9 @@ class RulesFrameWindow(QMainWindow):
         if not nombre.lower().endswith('.json'):
             nombre += '.json'
             
-        # 3. Forzar la ruta a la carpeta 'data' en la raíz del proyecto
-        data_dir = rules_dir(create=True)
-        path = str(data_dir / nombre)
+        # 3. Forzar la ruta a la carpeta de reglas del usuario en la raíz operativa
+        rules_path = rules_dir(create=True)
+        path = str(rules_path / nombre)
         
         # 4. Confirmar si el archivo ya existe
         if os.path.exists(path):
@@ -1208,6 +1209,7 @@ class RulesFrameWindow(QMainWindow):
             if self._guardar_json_nativo(path, data_to_save):
                 self._show_styled_info("Guardado", f"Archivo guardado exitosamente como:\n{nombre}")
                 self.setWindowTitle(f"Editor de Reglas - {nombre}")
+                self._update_last_rules_path(path)
                 # El estado recién escrito pasa a ser el último estado persistido.
                 # Esto evita que un Guardar como exitoso siga apareciendo como
                 # "cambio sin guardar" al cerrar la ventana.
@@ -1218,7 +1220,8 @@ class RulesFrameWindow(QMainWindow):
             self._show_styled_info("Error", f"{str(e)}", QMessageBox.Critical)
 
     def _abrir_archivo(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Abrir Reglas", "", "Archivos JSON (*.json)")
+        start_dir = str(rules_dir(create=True))
+        path, _ = QFileDialog.getOpenFileName(self, "Abrir Reglas", start_dir, "Archivos JSON (*.json)")
         if not path: return
         data = self._cargar_json_nativo(path)
         if data:
@@ -1238,17 +1241,35 @@ class RulesFrameWindow(QMainWindow):
             
             
     def _update_last_rules_path(self, path):
-        """Guarda la ruta RELATIVA del archivo en la configuración."""
+        """
+        Guarda la ruta del último archivo de reglas.
+
+        Si el archivo está dentro de la raíz operativa de la aplicación, se
+        persiste como ruta relativa (por ejemplo ``rules/reglas.json``). Si el
+        usuario abrió un archivo externo, se conserva su ruta absoluta.
+
+        De este modo la configuración no depende del directorio de trabajo
+        desde el que se haya iniciado el ejecutable.
+        """
         try:
-            # Obtenemos la carpeta donde se está ejecutando el script (root del proyecto)
-            cwd = os.getcwd()
-            # Calculamos la ruta relativa (ej: "data/reglas.json")
-            rel_path = os.path.relpath(path, cwd)
-            
+            root = os.path.abspath(str(project_root()))
+            absolute_path = os.path.abspath(str(path))
+
+            try:
+                rel_path = os.path.relpath(absolute_path, root)
+                # En Windows, relpath puede fallar entre unidades distintas;
+                # además no conviene convertir rutas externas en cadenas con ../.
+                if rel_path == os.pardir or rel_path.startswith(os.pardir + os.sep):
+                    stored_path = absolute_path
+                else:
+                    stored_path = rel_path
+            except ValueError:
+                stored_path = absolute_path
+
             settings = QSettings("ProyectoSimulacion", "AppConfig")
-            settings.setValue("last_rules_path", rel_path)
+            settings.setValue("last_rules_path", stored_path)
         except Exception as e:
-            print(f"No se pudo convertir a ruta relativa: {e}")
+            print(f"No se pudo guardar la ruta del último archivo de reglas: {e}")
 
 
     def _get_current_state_string(self):

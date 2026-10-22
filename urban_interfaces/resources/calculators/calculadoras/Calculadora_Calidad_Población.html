@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Calculadora Q - Población (Censal)</title>
+    <style>
+        body { font-family: sans-serif; background: #f4f4f4; padding: 20px; }
+        .container { max-width: 500px; margin: auto; background: white; padding: 20px; border-radius: 8px; }
+        input { width: 100%; margin-bottom: 10px; }
+        button { width: 100%; padding: 10px; background: #2c3e50; color: white; border: none; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>Calidad de Población (Censal)</h2>
+        <p>Ingrese valores del 1 (pésimo) al 7 (óptimo):</p>
+        <label>Educación (Ie):</label> <input type="number" id="Ie" min="1" max="7">
+        <label>Salud (Is):</label> <input type="number" id="Is" min="1" max="7">
+        <label>Ocupación Formal (Io):</label> <input type="number" id="Io" min="1" max="7">
+        <label>NBI (Inbi - 1=Bajo, 7=Alto):</label> <input type="number" id="Inbi" min="1" max="7">
+        <label>Vulnerabilidad (Iv - 1=Bajo, 7=Alto):</label> <input type="number" id="Iv" min="1" max="7">
+        <button onclick="calcular()">Calcular Calidad (Q)</button>
+        <h3 id="resultado"></h3>
+    </div>
+    <script>
+        function calcular() {
+            let e = parseFloat(document.getElementById('Ie').value);
+            let s = parseFloat(document.getElementById('Is').value);
+            let o = parseFloat(document.getElementById('Io').value);
+            let nbi = parseFloat(document.getElementById('Inbi').value);
+            let v = parseFloat(document.getElementById('Iv').value);
+            
+            // Fórmula: Media de positivos - Media de negativos + ajuste
+            let pos = (e + s + o) / 3;
+            let neg = (nbi + v) / 2;
+            let q = ((pos - neg) + 4); 
+            
+            // Ajuste de rango
+            q = Math.min(Math.max(q, 1), 7);
+            document.getElementById('resultado').innerHTML = "Resultado de Calidad (Q): " + q.toFixed(2);
+        }
+    </script>
+</body>
+</html>

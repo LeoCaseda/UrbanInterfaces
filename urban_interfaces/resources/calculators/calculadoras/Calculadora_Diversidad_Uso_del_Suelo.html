@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Diversidad - Uso del Suelo</title>
+    <style>
+        body { font-family: sans-serif; margin: 30px; background: #fdfdfd; }
+        .dim-box { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #ccc; }
+        .res-box { font-weight: bold; color: #2c3e50; margin-top: 15px; font-size: 1.2em; }
+        .ref-box { background: #f9f9f9; border: 1px solid #ddd; padding: 10px; margin-top: 10px; font-size: 0.85em; color: #555; }
+        input { padding: 5px; width: 60px; margin: 2px; }
+    </style>
+</head>
+<body>
+    <h1>Factor 21: Uso del Suelo</h1>
+
+    <div class="dim-box">
+        <h3>1. Residencial (Peso: 0.40)</h3>
+        <p><small>Diversidad de tipos de vivienda en 6 sectores (1-10):</small></p>
+        <input type="number" id="res1"><input type="number" id="res2"><input type="number" id="res3">
+        <input type="number" id="res4"><input type="number" id="res5"><input type="number" id="res6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Monofuncional (ej. solo viviendas unifamiliares); 10 = Alta mezcla (baja, media, alta densidad).</div>
+    </div>
+
+    <div class="dim-box">
+        <h3>2. Actividad Económica (Peso: 0.40)</h3>
+        <p><small>Diversidad de comercios, servicios, oficinas en 6 sectores (1-10):</small></p>
+        <input type="number" id="eco1"><input type="number" id="eco2"><input type="number" id="eco3">
+        <input type="number" id="eco4"><input type="number" id="eco5"><input type="number" id="eco6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Ausencia de actividad; 10 = Alta diversidad de rubros y servicios comerciales.</div>
+    </div>
+
+    <div class="dim-box">
+        <h3>3. Soporte/Institucional (Peso: 0.20)</h3>
+        <p><small>Diversidad de equipamiento educativo, cultural, salud en 6 sectores (1-10):</small></p>
+        <input type="number" id="inst1"><input type="number" id="inst2"><input type="number" id="inst3">
+        <input type="number" id="inst4"><input type="number" id="inst5"><input type="number" id="inst6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Ninguno; 10 = Alta variedad de servicios institucionales.</div>
+    </div>
+
+    <button onclick="calcularUso()" style="padding:15px 30px; cursor:pointer;">Calcular DI Uso del Suelo</button>
+    <div id="res-uso"></div>
+
+    <script>
+        function shannon(arr) {
+            let total = arr.reduce((a, b) => a + b, 0);
+            if (total === 0) return 0;
+            let h = 0;
+            arr.forEach(val => { if (val > 0) { let p = val / total; h -= p * Math.log(p); }});
+            return h;
+        }
+        function normalizar(h, n) {
+            let hMax = Math.log(n);
+            let rel = hMax > 0 ? (h / hMax) : 0;
+            return 1 + (Math.min(rel, 1) * 6);
+        }
+        function calcularUso() {
+            let res = [document.getElementById('res1').value, document.getElementById('res2').value, document.getElementById('res3').value, document.getElementById('res4').value, document.getElementById('res5').value, document.getElementById('res6').value].map(Number);
+            let eco = [document.getElementById('eco1').value, document.getElementById('eco2').value, document.getElementById('eco3').value, document.getElementById('eco4').value, document.getElementById('eco5').value, document.getElementById('eco6').value].map(Number);
+            let inst = [document.getElementById('inst1').value, document.getElementById('inst2').value, document.getElementById('inst3').value, document.getElementById('inst4').value, document.getElementById('inst5').value, document.getElementById('inst6').value].map(Number);
+
+            let vRes = normalizar(shannon(res), 6);
+            let vEco = normalizar(shannon(eco), 6);
+            let vInst = normalizar(shannon(inst), 6);
+
+            let final = (0.40 * vRes) + (0.40 * vEco) + (0.20 * vInst);
+
+            document.getElementById('res-uso').innerHTML = `
+                <p>Normalización (1-7): Residencial ${vRes.toFixed(2)} | Económica ${vEco.toFixed(2)} | Institucional ${vInst.toFixed(2)}</p>
+                <div class="res-box">DI USO DEL SUELO: ${final.toFixed(2)} / 7.00</div>
+            `;
+        }
+    </script>
+</body>
+</html>

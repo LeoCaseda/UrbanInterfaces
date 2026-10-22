@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Calculadora Q - Edilicia</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #fdfbf7; padding: 20px; }
+        .container { max-width: 600px; margin: auto; background: white; padding: 30px; border-radius: 8px; border: 1px solid #ccc; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        h2 { color: #8e44ad; border-bottom: 2px solid #8e44ad; padding-bottom: 10px; }
+        .input-group { margin-bottom: 20px; }
+        label { display: block; font-weight: bold; margin-bottom: 5px; }
+        .desc { font-size: 0.85em; color: #555; margin-bottom: 5px; font-style: italic; }
+        input { width: 100%; padding: 8px; box-sizing: border-box; border: 1px solid #ddd; border-radius: 4px; }
+        button { width: 100%; padding: 12px; background: #8e44ad; color: white; border: none; cursor: pointer; border-radius: 4px; }
+        #resultado { margin-top: 20px; font-size: 1.4em; text-align: center; font-weight: bold; background: #f9f9f9; padding: 15px; border-radius: 4px; border: 1px solid #ddd; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>Calidad de Edilicia (Q)</h2>
+        <p>Evalúe del 1 (aislado/degradado) al 7 (integrado/activo):</p>
+        
+        <div class="input-group">
+            <label>1. Fachadas Activas y Porosidad (Ifa)</label>
+            <div class="desc">Transparencia y acceso directo al espacio público.</div>
+            <input type="number" id="Ifa" min="1" max="7" step="0.1">
+        </div>
+        <div class="input-group">
+            <label>2. Escala y Continuidad (Iec)</label>
+            <div class="desc">Coherencia de volúmenes con el tejido urbano existente.</div>
+            <input type="number" id="Iec" min="1" max="7" step="0.1">
+        </div>
+        <div class="input-group">
+            <label>3. Estado de Conservación (Icm)</label>
+            <div class="desc">Calidad material y mantenimiento de las fachadas.</div>
+            <input type="number" id="Icm" min="1" max="7" step="0.1">
+        </div>
+        <div class="input-group">
+            <label>4. Flexibilidad de Uso (Ifu)</label>
+            <div class="desc">Capacidad del edificio para transformarse en el tiempo.</div>
+            <input type="number" id="Ifu" min="1" max="7" step="0.1">
+        </div>
+        <div class="input-group">
+            <label>5. Integración con el Entorno (Iie)</label>
+            <div class="desc">Respeto por la identidad y carácter histórico-ambiental.</div>
+            <input type="number" id="Iie" min="1" max="7" step="0.1">
+        </div>
+        <button onclick="calcular()">Calcular Calidad (Q)</button>
+        <div id="resultado">Resultado de Calidad (Q): -</div>
+    </div>
+    <script>
+        function calcular() {
+            let Ifa = parseFloat(document.getElementById('Ifa').value) || 0;
+            let Iec = parseFloat(document.getElementById('Iec').value) || 0;
+            let Icm = parseFloat(document.getElementById('Icm').value) || 0;
+            let Ifu = parseFloat(document.getElementById('Ifu').value) || 0;
+            let Iie = parseFloat(document.getElementById('Iie').value) || 0;
+            let q = (Ifa + Iec + Icm + Ifu + Iie) / 5;
+            document.getElementById('resultado').innerHTML = "Resultado de Calidad (Q): " + q.toFixed(2);
+        }
+    </script>
+</body>
+</html>

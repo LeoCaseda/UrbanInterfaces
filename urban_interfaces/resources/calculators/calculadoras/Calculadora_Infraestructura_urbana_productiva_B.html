@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>IMS: Infraestructura y Sutura (Referenciada)</title>
+    <style>
+        body { font-family: 'Cambria', serif; background: #fdfdfd; padding: 20px; color: #2c3e50; }
+        .container { max-width: 1000px; margin: auto; background: white; padding: 25px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .panel { padding: 15px; border: 1px solid #dcdde1; border-radius: 5px; background: #f9f9f9; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.9em; margin-bottom: 15px; }
+        th, td { border: 1px solid #bdc3c7; padding: 8px; text-align: left; }
+        th { background: #34495e; color: white; }
+        input { width: 100%; padding: 8px; margin: 5px 0; border: 1px solid #bdc3c7; border-radius: 4px; box-sizing: border-box; }
+        button { background: #2c3e50; color: white; padding: 15px; width: 100%; border: none; cursor: pointer; font-weight: bold; margin-top: 10px; }
+        .res-box { margin-top: 20px; padding: 20px; background: #2980b9; color: white; text-align: center; border-radius: 5px; }
+        .scale-val { font-size: 2em; display: block; color: #f1c40f; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>Cálculo: MC de Infraestructura (MC<sub>prod</sub>)</h1>
+    
+    <div class="grid">
+        <div class="panel">
+            <h3>Referencias de Coeficientes</h3>
+            <table>
+                <tr><th>Tipo</th><th>Φ (Cinético)</th><th>β (Segregación)</th></tr>
+                <tr><td>Autopista / Vía Activa</td><td>1.0</td><td>1.0</td></tr>
+                <tr><td>Gran Canal</td><td>0.5</td><td>0.8</td></tr>
+                <tr><td>Nudo Viario</td><td>0.8</td><td>0.5</td></tr>
+                <tr><td>Vía Abandonada</td><td>0.2</td><td>0.3</td></tr>
+            </table>
+        </div>
+        
+        <div class="panel">
+            <h3>Carga de Datos</h3>
+            <label>MC<sub>prod</sub> de Referencia (Base 7):</label><input type="number" id="mcProdRef" value="5000">
+            <label>Superficie (S) en m²:</label><input type="number" id="s" value="5000">
+            <label>Potencial Cinético (Φ):</label><input type="number" id="phi" value="0.2" step="0.1">
+            <label>Coef. Segregación (β):</label><input type="number" id="beta" value="0.3" step="0.1">
+            <button onclick="calcular()">Calcular MC y Normalizar (1-7)</button>
+        </div>
+    </div>
+    
+    <div id="res" class="res-box">Resultados...</div>
+</div>
+
+<script>
+    function calcular() {
+        const S = parseFloat(document.getElementById('s').value);
+        const phi = parseFloat(document.getElementById('phi').value);
+        const beta = parseFloat(document.getElementById('beta').value);
+        const mcRef = parseFloat(document.getElementById('mcProdRef').value);
+        
+        // 1. Cálculo Bruto[cite: 6]
+        let mcProd = S * phi * beta;
+        
+        // 2. Normalización a 1-7
+        let ratio = mcProd / mcRef;
+        let scale = Math.min(Math.max(1 + (ratio * 6), 1), 7);
+        
+        document.getElementById('res').innerHTML = `
+            MC<sub>prod</sub> (Absoluta): <b>${mcProd.toFixed(0)}</b><br>
+            <span class="scale-val">Índice Normalizado: ${scale.toFixed(2)}</span>
+            <small>1 = Infraestructura Asimilada | 7 = Cicatriz Urbana Crítica</small>
+        `;
+    }
+</script>
+</body>
+</html>

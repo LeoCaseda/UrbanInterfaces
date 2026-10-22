@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Diversidad - Flujo Vehicular</title>
+    <style>
+        body { font-family: sans-serif; margin: 40px; background: #f0f2f5; }
+        .dim-box { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .res-box { font-weight: bold; color: #d35400; margin-top: 15px; font-size: 1.2em; }
+        input { padding: 8px; width: 80px; margin-right: 5px; }
+        .note { background: #fff3cd; padding: 10px; border-left: 5px solid #ffc107; margin-bottom: 20px; font-size: 0.9em; }
+    </style>
+</head>
+<body>
+    <h1>Factor 5: Flujo Vehicular</h1>
+    
+    <div class="note">
+        <strong>Nota metodológica:</strong> Los valores a ingresar pueden ser <strong>frecuencias absolutas</strong> (ej. cantidad de vehículos) o <strong>porcentajes</strong> (0-100). Lo fundamental es utilizar la misma unidad para todas las casillas del cálculo, ya que el índice de Shannon-Wiener evalúa la distribución relativa entre categorías.
+    </div>
+
+    <div class="dim-box">
+        <h3>1. Tipología de Modos (Peso: 0.50)</h3>
+        <input type="number" id="tipo1" placeholder="Público">
+        <input type="number" id="tipo2" placeholder="Privado">
+        <input type="number" id="tipo3" placeholder="Log./Inf.">
+    </div>
+
+    <div class="dim-box">
+        <h3>2. Intensidad Temporal (Peso: 0.25)</h3>
+        <input type="number" id="temp1" placeholder="Hora Pico">
+        <input type="number" id="temp2" placeholder="Hora Valle">
+    </div>
+
+    <div class="dim-box">
+        <h3>3. Especialización Funcional (Peso: 0.25)</h3>
+        <input type="number" id="func1" placeholder="Troncal">
+        <input type="number" id="func2" placeholder="Distrib.">
+    </div>
+
+    <button onclick="calcularFlujo()" style="padding:15px 30px; cursor:pointer;">Calcular DI Vehicular</button>
+    <div id="res-flujo"></div>
+
+    <script>
+        function shannon(arr) {
+            let total = arr.reduce((a, b) => a + b, 0);
+            if (total === 0) return 0;
+            let h = 0;
+            arr.forEach(val => { if (val > 0) { let p = val / total; h -= p * Math.log(p); }});
+            return h;
+        }
+
+        function normalizar(h, n) {
+            let hMax = Math.log(n);
+            let rel = hMax > 0 ? (h / hMax) : 0;
+            return 1 + (Math.min(rel, 1) * 6);
+        }
+
+        function calcularFlujo() {
+            let tipo = [parseFloat(document.getElementById('tipo1').value || 0), parseFloat(document.getElementById('tipo2').value || 0), parseFloat(document.getElementById('tipo3').value || 0)];
+            let temp = [parseFloat(document.getElementById('temp1').value || 0), parseFloat(document.getElementById('temp2').value || 0)];
+            let func = [parseFloat(document.getElementById('func1').value || 0), parseFloat(document.getElementById('func2').value || 0)];
+
+            let vTipo = normalizar(shannon(tipo), 3);
+            let vTemp = normalizar(shannon(temp), 2);
+            let vFunc = normalizar(shannon(func), 2);
+
+            let final = (0.50 * vTipo) + (0.25 * vTemp) + (0.25 * vFunc);
+
+            document.getElementById('res-flujo').innerHTML = `
+                <p>Valores Normalizados (1-7):<br>
+                Tipología: ${vTipo.toFixed(2)} | Temporalidad: ${vTemp.toFixed(2)} | Funcional: ${vFunc.toFixed(2)}</p>
+                <div class="res-box">DI FLUJO VEHICULAR: ${final.toFixed(2)} / 7.00</div>
+            `;
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Diversidad - Espacio Público (Físico)</title>
+    <style>
+        body { font-family: sans-serif; margin: 30px; background: #fdfdfd; }
+        .dim-box { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #ccc; }
+        .res-box { font-weight: bold; color: #27ae60; margin-top: 15px; font-size: 1.2em; }
+        .ref-box { background: #f9f9f9; border: 1px solid #ddd; padding: 10px; margin-top: 10px; font-size: 0.85em; color: #555; }
+        input { padding: 5px; width: 60px; margin: 2px; }
+    </style>
+</head>
+<body>
+    <h1>Factor 10: Espacio Público (Dimensión Física)</h1>
+    
+    <div class="dim-box">
+        <h3>1. Morfología de Bordes (Peso: 0.45)</h3>
+        <p><small>Diversidad de tipologías/alturas en 6 sectores del espacio:</small></p>
+        <input type="number" id="bord1"><input type="number" id="bord2"><input type="number" id="bord3">
+        <input type="number" id="bord4"><input type="number" id="bord5"><input type="number" id="bord6">
+    </div>
+
+    <div class="dim-box">
+        <h3>2. Mobiliario Urbano (Peso: 0.25)</h3>
+        <p><small>Diversidad de elementos de mobiliario en 6 tramos/zonas:</small></p>
+        <input type="number" id="mob1"><input type="number" id="mob2"><input type="number" id="mob3">
+        <input type="number" id="mob4"><input type="number" id="mob5"><input type="number" id="mob6">
+    </div>
+
+    <div class="dim-box">
+        <h3>3. Verde Urbano (Peso: 0.30)</h3>
+        <p><small>Diversidad de especies y estratos vegetales en 6 zonas:</small></p>
+        <input type="number" id="verd1"><input type="number" id="verd2"><input type="number" id="verd3">
+        <input type="number" id="verd4"><input type="number" id="verd5"><input type="number" id="verd6">
+    </div>
+
+    <button onclick="calcularEspacioPublico()" style="padding:15px 30px; cursor:pointer;">Calcular DI Espacio Público</button>
+    <div id="res-ep"></div>
+
+    <script>
+        function shannon(arr) {
+            let total = arr.reduce((a, b) => a + b, 0);
+            if (total === 0) return 0;
+            let h = 0;
+            arr.forEach(val => { if (val > 0) { let p = val / total; h -= p * Math.log(p); }});
+            return h;
+        }
+        function normalizar(h, n) {
+            let hMax = Math.log(n);
+            let rel = hMax > 0 ? (h / hMax) : 0;
+            return 1 + (Math.min(rel, 1) * 6);
+        }
+        function calcularEspacioPublico() {
+            let bord = [document.getElementById('bord1').value, document.getElementById('bord2').value, document.getElementById('bord3').value, document.getElementById('bord4').value, document.getElementById('bord5').value, document.getElementById('bord6').value].map(Number);
+            let mob = [document.getElementById('mob1').value, document.getElementById('mob2').value, document.getElementById('mob3').value, document.getElementById('mob4').value, document.getElementById('mob5').value, document.getElementById('mob6').value].map(Number);
+            let verd = [document.getElementById('verd1').value, document.getElementById('verd2').value, document.getElementById('verd3').value, document.getElementById('verd4').value, document.getElementById('verd5').value, document.getElementById('verd6').value].map(Number);
+
+            let vBord = normalizar(shannon(bord), 6);
+            let vMob = normalizar(shannon(mob), 6);
+            let vVerd = normalizar(shannon(verd), 6);
+
+            let final = (0.45 * vBord) + (0.25 * vMob) + (0.30 * vVerd);
+
+            document.getElementById('res-ep').innerHTML = `
+                <p>Normalización (1-7): Bordes ${vBord.toFixed(2)} | Mobiliario ${vMob.toFixed(2)} | Verde ${vVerd.toFixed(2)}</p>
+                <div class="res-box">DI ESPACIO PÚBLICO: ${final.toFixed(2)} / 7.00</div>
+            `;
+        }
+    </script>
+</body>
+</html>

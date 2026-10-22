@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Motor de Desagregación Poblacional - Fomento 9 de Julio</title>
+    <style>
+        body { font-family: 'Cambria', serif; background: #f4f4f4; padding: 20px; line-height: 1.5; }
+        .container { max-width: 700px; margin: auto; background: white; padding: 30px; border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        h1 { color: #2c3e50; border-bottom: 2px solid #34495e; }
+        .theory-note { background: #e8f8f5; padding: 15px; border-left: 5px solid #27ae60; margin-bottom: 20px; font-size: 0.9em; }
+        .input-group { margin-bottom: 15px; }
+        label { font-weight: bold; display: block; margin-bottom: 5px; }
+        select, input { width: 100%; padding: 10px; border: 1px solid #bdc3c7; border-radius: 4px; }
+        .result-box { background: #34495e; color: white; padding: 20px; text-align: center; font-size: 1.4em; border-radius: 5px; margin-top: 20px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Cálculo de Población (P<sub>m</sub>)</h1>
+    
+    <div class="theory-note">
+        <strong>Protocolo de Dualidad Urbana:</strong> Seleccione el tipo de tejido para aplicar la fórmula correcta. 
+        <ul>
+            <li><strong>Ciudad Formal:</strong> Desagregación Dasimétrica (basada en $MC_e$ y $I_r$).</li>
+            <li><strong>Ciudad Informal:</strong> Asignación por Densidad de Suelo (Superficie).</li>
+        </ul>
+    </div>
+
+    <label>Tipo de Tejido:</label>
+    <select id="tipoTejido" onchange="toggleInputs()">
+        <option value="formal">Ciudad Formal (Lógica de Mercado)</option>
+        <option value="informal">Villa / Asentamiento (Lógica de Necesidad)</option>
+    </select>
+
+    <hr>
+
+    <div id="formalInputs">
+        <label>Población total Radio Censal (P<sub>RC</sub>):</label>
+        <input type="number" id="pRC" placeholder="Habitantes del radio">
+        
+        <label>MC<sub>e</sub> (Volumen) de la manzana:</label>
+        <input type="number" id="mceM">
+        
+        <label>Intensidad Residencial (I<sub>r</sub>):</label>
+        <select id="irM">
+            <option value="1.0">1.0 - Residencial Puro</option>
+            <option value="0.8">0.8 - Residencial Mixto</option>
+            <option value="0.6">0.6 - Mixto Equilibrado</option>
+            <option value="0.3">0.3 - Comercial/Servicios</option>
+            <option value="0.1">0.1 - Institucional/Ind.</option>
+            <option value="0.0">0.0 - Vacío Urbano</option>
+        </select>
+
+        <label>Multiplicador Dinámico (Ω):</label>
+        <select id="omegaM">
+            <option value="1.0">1.0 - Normal</option>
+            <option value="1.3">1.3 - Mixto Intensivo (Nodo)</option>
+        </select>
+
+        <label>Sumatoria (MC<sub>e</sub> · I<sub>r</sub> · Ω) del Radio Censal:</label>
+        <input type="number" id="sumatoria" placeholder="Suma de toda la manzana del radio">
+    </div>
+
+    <div id="informalInputs" style="display:none;">
+        <label>Superficie de la manzana (m²):</label>
+        <input type="number" id="supM">
+        
+        <label>Superficie total de la Villa (m²):</label>
+        <input type="number" id="supTotalVilla">
+        
+        <label>Población total de la Villa:</label>
+        <input type="number" id="pTotalVilla">
+    </div>
+
+    <button onclick="calcular()" style="width:100%; padding: 15px; background:#2980b9; color:white; border:none; margin-top:20px; border-radius:4px; font-size:16px;">Calcular Población de la Manzana (P<sub>m</sub>)</button>
+
+    <div class="result-box" id="resultado">P<sub>m</sub> = -</div>
+</div>
+
+<script>
+    function toggleInputs() {
+        let tipo = document.getElementById('tipoTejido').value;
+        document.getElementById('formalInputs').style.display = (tipo === 'formal') ? 'block' : 'none';
+        document.getElementById('informalInputs').style.display = (tipo === 'informal') ? 'block' : 'none';
+    }
+
+    function calcular() {
+        let tipo = document.getElementById('tipoTejido').value;
+        let resultado = 0;
+
+        if (tipo === 'formal') {
+            let pRC = parseFloat(document.getElementById('pRC').value);
+            let mce = parseFloat(document.getElementById('mceM').value);
+            let ir = parseFloat(document.getElementById('irM').value);
+            let omega = parseFloat(document.getElementById('omegaM').value);
+            let sum = parseFloat(document.getElementById('sumatoria').value);
+            
+            // Fórmula Dasimétrica: P_m = P_RC * ((MC_e * I_r * Ω) / Sumatoria)
+            resultado = pRC * ((mce * ir * omega) / sum);
+        } else {
+            let supM = parseFloat(document.getElementById('supM').value);
+            let supV = parseFloat(document.getElementById('supTotalVilla').value);
+            let pV = parseFloat(document.getElementById('pTotalVilla').value);
+            
+            // Fórmula Informal: P_m = (Sup_m / Sup_V) * P_V
+            resultado = (supM / supV) * pV;
+        }
+
+        document.getElementById('resultado').innerText = "Población Estimada (P_m): " + Math.round(resultado) + " hab.";
+    }
+</script>
+</body>
+</html>

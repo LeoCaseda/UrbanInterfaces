@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Calculadora Q - Normativa</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #fdfbf7; padding: 20px; line-height: 1.6; }
+        .container { max-width: 600px; margin: auto; background: white; padding: 30px; border-radius: 8px; border: 1px solid #ccc; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        h2 { color: #8e44ad; border-bottom: 2px solid #8e44ad; padding-bottom: 10px; }
+        .input-group { margin-bottom: 20px; }
+        label { display: block; font-weight: bold; margin-bottom: 5px; }
+        .desc { font-size: 0.85em; color: #555; margin-bottom: 5px; font-style: italic; }
+        input { width: 100%; padding: 8px; box-sizing: border-box; border: 1px solid #ddd; border-radius: 4px; }
+        button { width: 100%; padding: 12px; background: #8e44ad; color: white; border: none; cursor: pointer; font-size: 1em; border-radius: 4px; }
+        #resultado { margin-top: 20px; font-size: 1.4em; text-align: center; font-weight: bold; background: #f9f9f9; padding: 15px; border-radius: 4px; border: 1px solid #ddd; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>Calidad de Normativa (Q)</h2>
+        <p>Evalúe del 1 (restrictiva/obsoleta) al 7 (promotora/ágil):</p>
+        
+        <div class="input-group">
+            <label>1. Flexibilidad de Usos (If)</label>
+            <div class="desc">¿La normativa permite la mixtura de funciones o es excesivamente rígida, impidiendo la adaptación del espacio urbano?</div>
+            <input type="number" id="If" min="1" max="7" step="0.1">
+        </div>
+
+        <div class="input-group">
+            <label>2. Claridad y Transparencia (Ic)</label>
+            <div class="desc">¿Es la normativa fácil de interpretar y aplicar para los ciudadanos y actores privados? ¿Evita la discrecionalidad?</div>
+            <input type="number" id="Ic" min="1" max="7" step="0.1">
+        </div>
+
+        <div class="input-group">
+            <label>3. Capacidad de Promoción (Ip)</label>
+            <div class="desc">¿La norma incentiva el desarrollo urbano sostenible y la mejora de la interfase, o se limita a restringir la construcción?</div>
+            <input type="number" id="Ip" min="1" max="7" step="0.1">
+        </div>
+
+        <div class="input-group">
+            <label>4. Coherencia Territorial (It)</label>
+            <div class="desc">¿La norma respeta y se integra con las particularidades del tejido urbano existente, evitando soluciones estandarizadas?</div>
+            <input type="number" id="It" min="1" max="7" step="0.1">
+        </div>
+
+        <div class="input-group">
+            <label>5. Participación Ciudadana (Ipc)</label>
+            <div class="desc">¿Existe un proceso real de participación en la elaboración o revisión de la normativa que considere la voz de los residentes?</div>
+            <input type="number" id="Ipc" min="1" max="7" step="0.1">
+        </div>
+
+        <button onclick="calcular()">Calcular Calidad (Q)</button>
+        <div id="resultado">Resultado de Calidad (Q): -</div>
+    </div>
+
+    <script>
+        function calcular() {
+            let If = parseFloat(document.getElementById('If').value) || 0;
+            let Ic = parseFloat(document.getElementById('Ic').value) || 0;
+            let Ip = parseFloat(document.getElementById('Ip').value) || 0;
+            let It = parseFloat(document.getElementById('It').value) || 0;
+            let Ipc = parseFloat(document.getElementById('Ipc').value) || 0;
+            
+            let q = (If + Ic + Ip + It + Ipc) / 5;
+            document.getElementById('resultado').innerHTML = "Resultado de Calidad (Q): " + q.toFixed(2);
+        }
+    </script>
+</body>
+</html>

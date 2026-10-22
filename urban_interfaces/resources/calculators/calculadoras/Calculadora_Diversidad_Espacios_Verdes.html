@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Diversidad - Espacios Verdes</title>
+    <style>
+        body { font-family: sans-serif; margin: 30px; background: #fdfdfd; }
+        .dim-box { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #ccc; }
+        .res-box { font-weight: bold; color: #27ae60; margin-top: 15px; font-size: 1.2em; }
+        .ref-box { background: #f9f9f9; border: 1px solid #ddd; padding: 10px; margin-top: 10px; font-size: 0.85em; color: #555; }
+        input { padding: 5px; width: 60px; margin: 2px; }
+    </style>
+</head>
+<body>
+    <h1>Factor 17: Espacios Verdes</h1>
+
+    <div class="dim-box">
+        <h3>1. Tipología Vegetal (Peso: 0.40)</h3>
+        <p><small>Diversidad de estratos y especies en 6 sectores (1-10):</small></p>
+        <input type="number" id="veg1"><input type="number" id="veg2"><input type="number" id="veg3">
+        <input type="number" id="veg4"><input type="number" id="veg5"><input type="number" id="veg6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Monocultivo/césped; 10 = Alta diversidad biológica y de estratos.</div>
+    </div>
+
+    <div class="dim-box">
+        <h3>2. Equipamiento Urbano (Peso: 0.30)</h3>
+        <p><small>Diversidad de elementos para el uso (juegos, bancos, etc.) (1-10):</small></p>
+        <input type="number" id="eq1"><input type="number" id="eq2"><input type="number" id="eq3">
+        <input type="number" id="eq4"><input type="number" id="eq5"><input type="number" id="eq6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Espacio sin equipamiento; 10 = Alta diversidad de mobiliario y facilidades.</div>
+    </div>
+
+    <div class="dim-box">
+        <h3>3. Estructura Espacial (Peso: 0.30)</h3>
+        <p><small>Diversidad en formas de implantación y áreas (1-10):</small></p>
+        <input type="number" id="est1"><input type="number" id="est2"><input type="number" id="est3">
+        <input type="number" id="est4"><input type="number" id="est5"><input type="number" id="est6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Forma única/repetitiva; 10 = Alta variedad de configuraciones (bosques, praderas, agua).</div>
+    </div>
+
+    <button onclick="calcularVerdes()" style="padding:15px 30px; cursor:pointer;">Calcular DI Espacios Verdes</button>
+    <div id="res-verdes"></div>
+
+    <script>
+        function shannon(arr) {
+            let total = arr.reduce((a, b) => a + b, 0);
+            if (total === 0) return 0;
+            let h = 0;
+            arr.forEach(val => { if (val > 0) { let p = val / total; h -= p * Math.log(p); }});
+            return h;
+        }
+        function normalizar(h, n) {
+            let hMax = Math.log(n);
+            let rel = hMax > 0 ? (h / hMax) : 0;
+            return 1 + (Math.min(rel, 1) * 6);
+        }
+        function calcularVerdes() {
+            let veg = [document.getElementById('veg1').value, document.getElementById('veg2').value, document.getElementById('veg3').value, document.getElementById('veg4').value, document.getElementById('veg5').value, document.getElementById('veg6').value].map(Number);
+            let eq = [document.getElementById('eq1').value, document.getElementById('eq2').value, document.getElementById('eq3').value, document.getElementById('eq4').value, document.getElementById('eq5').value, document.getElementById('eq6').value].map(Number);
+            let est = [document.getElementById('est1').value, document.getElementById('est2').value, document.getElementById('est3').value, document.getElementById('est4').value, document.getElementById('est5').value, document.getElementById('est6').value].map(Number);
+
+            let vVeg = normalizar(shannon(veg), 6);
+            let vEq = normalizar(shannon(eq), 6);
+            let vEst = normalizar(shannon(est), 6);
+
+            let final = (0.40 * vVeg) + (0.30 * vEq) + (0.30 * vEst);
+
+            document.getElementById('res-verdes').innerHTML = `
+                <p>Normalización (1-7): Vegetal ${vVeg.toFixed(2)} | Equipamiento ${vEq.toFixed(2)} | Estructura ${vEst.toFixed(2)}</p>
+                <div class="res-box">DI ESPACIOS VERDES: ${final.toFixed(2)} / 7.00</div>
+            `;
+        }
+    </script>
+</body>
+</html>

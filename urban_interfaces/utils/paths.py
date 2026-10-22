@@ -5,8 +5,11 @@ from pathlib import Path
 
 
 def is_frozen() -> bool:
-    """Indica si la aplicación está ejecutándose empaquetada con PyInstaller."""
-    return bool(getattr(sys, "frozen", False))
+    """Indica si la aplicación se ejecuta empaquetada/compilada."""
+    # PyInstaller define ``sys.frozen``. Nuitka expone ``__compiled__`` en los
+    # módulos compilados. Soportamos ambos para no acoplar las rutas a una sola
+    # herramienta de distribución.
+    return bool(getattr(sys, "frozen", False) or "__compiled__" in globals())
 
 
 def package_root() -> Path:
@@ -16,8 +19,8 @@ def package_root() -> Path:
     En desarrollo apunta a:
         <proyecto>/urban_interfaces
 
-    En una build PyInstaller --onedir apunta al paquete incluido dentro de
-    ``_internal``. Esto es correcto para recursos internos de la aplicación.
+    En builds empaquetadas/compiladas apunta a la ubicación del paquete o a la
+    carpeta temporal de recursos utilizada por la herramienta de distribución.
     """
     return Path(__file__).resolve().parents[1]
 
@@ -26,11 +29,11 @@ def project_root() -> Path:
     """
     Raíz operativa de la aplicación.
 
-    - En desarrollo: carpeta donde viven ``main.py`` y ``projects/``.
-    - En PyInstaller: carpeta donde está ``UrbanLab.exe``.
+    - En desarrollo: carpeta padre del paquete ``urban_interfaces``.
+    - En PyInstaller/Nuitka: carpeta donde está el ejecutable distribuido.
 
-    De esta manera, los datos creados por el usuario no terminan dentro de
-    ``_internal``.
+    Los datos modificables por el usuario y ``license.json`` quedan fuera del
+    paquete interno, por lo que pueden actualizarse sin recompilar.
     """
     if is_frozen():
         return Path(sys.executable).resolve().parent
@@ -42,8 +45,8 @@ def resources_dir() -> Path:
     """
     Recursos internos de la aplicación.
 
-    Se mantienen asociados al paquete ``urban_interfaces``; en una build
-    PyInstaller pueden vivir dentro de ``_internal``.
+    Permanecen asociados al paquete. En una build standalone/onefile deben
+    incluirse mediante la configuración de la herramienta de compilación.
     """
     return package_root() / "resources"
 
@@ -56,14 +59,41 @@ def data_dir() -> Path:
     return resources_dir() / "data"
 
 
+def calculators_dir() -> Path:
+    """Recursos HTML de las calculadoras entregadas por Zárate."""
+    return resources_dir() / "calculators"
+
+
+def calculators_index_path() -> Path:
+    """Menú integrador local de las calculadoras del modelo."""
+    return calculators_dir() / "index.html"
+
+
+def bundled_rules_dir() -> Path:
+    """
+    Reglas de ejemplo o plantillas distribuidas con la aplicación.
+
+    Esta carpeta pertenece a ``resources`` y, por lo tanto, debe tratarse como
+    contenido interno/de solo lectura en una build compilada. No se usa como
+    destino para archivos creados por el usuario.
+    """
+    return resources_dir() / "rules"
+
+
 def rules_dir(create: bool = True) -> Path:
     """
-    Reglas base/internas distribuidas con la aplicación.
+    Carpeta de bibliotecas de reglas creadas o guardadas por el usuario.
 
-    Se conservan dentro de resources porque forman parte del contenido
-    empaquetado. Los proyectos guardan su snapshot de reglas en su propio JSON.
+    Desarrollo:
+        <proyecto>/rules
+
+    Ejecutable:
+        <carpeta del ejecutable>/rules
+
+    Se mantiene separada de ``resources/rules`` para no mezclar datos
+    modificables del usuario con recursos internos de la aplicación.
     """
-    path = resources_dir() / "rules"
+    path = project_root() / "rules"
     if create:
         path.mkdir(parents=True, exist_ok=True)
     return path
@@ -77,7 +107,7 @@ def projects_dir(create: bool = True) -> Path:
         <proyecto>/projects
 
     Ejecutable:
-        <carpeta de UrbanLab.exe>/projects
+        <carpeta del ejecutable>/projects
     """
     path = project_root() / "projects"
     if create:
@@ -89,8 +119,8 @@ def legacy_images_dir(create: bool = True) -> Path:
     """
     Compatibilidad temporal con la persistencia previa a 3.5.
 
-    En una build ejecutable también se mantiene fuera de ``_internal`` para
-    evitar guardar datos del usuario entre las dependencias de PyInstaller.
+    En una build ejecutable también se mantiene fuera de los recursos internos
+    para no mezclar datos del usuario con dependencias compiladas.
     """
     path = project_root() / "imagenes"
     if create:

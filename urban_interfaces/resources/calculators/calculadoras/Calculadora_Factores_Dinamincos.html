@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Simulador: Vectores Dinámicos</title>
+    <style>
+        body { font-family: 'Cambria', serif; background: #fdfdfd; padding: 20px; color: #2c3e50; }
+        .container { max-width: 900px; margin: auto; background: white; padding: 25px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .panel { padding: 15px; border: 1px solid #dcdde1; border-radius: 5px; background: #f9f9f9; margin-bottom: 10px; }
+        h3 { margin-top: 0; color: #2c3e50; border-bottom: 2px solid #bdc3c7; }
+        input { width: 100%; padding: 8px; margin: 4px 0; border: 1px solid #bdc3c7; border-radius: 4px; box-sizing: border-box; }
+        button { background: #2c3e50; color: white; padding: 10px; width: 100%; border: none; cursor: pointer; font-weight: bold; }
+        .result { font-weight: bold; color: #2980b9; margin-top: 5px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>Cálculo de Vectores Dinámicos</h1>
+    <div class="grid">
+        <!-- Normativa -->
+        <div class="panel">
+            <h3>1. Normativa (Intensidad)</h3>
+            <label>FOS x FOT (Permitido):</label><input type="number" id="normPerm" value="2.5">
+            <label>FOS x FOT (Real):</label><input type="number" id="normReal" value="1.0">
+            <button onclick="calcNorm()">Calcular (1-7)</button>
+            <div id="resNorm" class="result">Índice: -</div>
+        </div>
+        <!-- Flujo -->
+        <div class="panel">
+            <h3>2. Flujo Vehicular (V/C)</h3>
+            <label>Volumen (V) / Capacidad (C):</label>
+            <input type="number" id="vc" value="0.5" step="0.1" title="Ratio > 1 es saturación">
+            <button onclick="calcFlujo()">Calcular (1-7)</button>
+            <div id="resFlujo" class="result">Índice: -</div>
+        </div>
+        <!-- Suelo -->
+        <div class="panel">
+            <h3>3. Valor de Suelo</h3>
+            <label>Precio Local / Precio Promedio:</label>
+            <input type="number" id="suelo" value="1.0" step="0.1">
+            <button onclick="calcSuelo()">Calcular (1-7)</button>
+            <div id="resSuelo" class="result">Índice: -</div>
+        </div>
+        <!-- Confort -->
+        <div class="panel">
+            <h3>4. Confort (IPCA)</h3>
+            <label>Índice 1 (Hostil) a 7 (Restaurativo):</label>
+            <input type="number" id="conf" value="4" min="1" max="7">
+            <button onclick="calcConf()">Fijar Valor</button>
+            <div id="resConf" class="result">Índice: -</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function calcNorm() {
+        let p = parseFloat(document.getElementById('normPerm').value);
+        let r = parseFloat(document.getElementById('normReal').value);
+        let ratio = r/p;
+        // 1 = Restrictiva (bajo uso), 7 = Catalizador (uso pleno)
+        let scale = Math.min(Math.max(1 + (ratio * 6), 1), 7);
+        document.getElementById('resNorm').innerText = "Índice: " + scale.toFixed(2);
+    }
+    function calcFlujo() {
+        let vc = parseFloat(document.getElementById('vc').value);
+        // 1 = Saturación (V/C >= 1), 7 = Fluido (V/C cercano a 0)
+        let scale = Math.max(1, 7 - (vc * 6));
+        document.getElementById('resFlujo').innerText = "Índice: " + scale.toFixed(2);
+    }
+    function calcSuelo() {
+        let ratio = parseFloat(document.getElementById('suelo').value);
+        // 1 = Deprimido (<0.5), 7 = Premium (>1.5)
+        let scale = Math.min(Math.max(1 + ((ratio - 0.5) * 4), 1), 7);
+        document.getElementById('resSuelo').innerText = "Índice: " + scale.toFixed(2);
+    }
+    function calcConf() {
+        let val = document.getElementById('conf').value;
+        document.getElementById('resConf').innerText = "Índice: " + parseFloat(val).toFixed(2);
+    }
+</script>
+</body>
+</html>

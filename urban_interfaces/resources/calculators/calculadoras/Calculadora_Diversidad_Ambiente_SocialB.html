@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Cálculo de Diversidad: Ambiente Social</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; margin: 30px; background: #f4f7f6; }
+        .dim-box { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .explanation { font-style: italic; color: #555; font-size: 0.9em; margin-bottom: 15px; border-left: 3px solid #004a99; padding-left: 10px; }
+        .grid-inputs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; }
+        .input-group { display: flex; flex-direction: column; }
+        label { font-size: 11px; font-weight: bold; margin-bottom: 5px; }
+        input { padding: 8px; border: 1px solid #ccc; border-radius: 4px; }
+        .res-box { font-weight: bold; color: #004a99; margin-top: 20px; padding: 15px; background: #eef; border-radius: 5px; font-size: 1.2em; }
+    </style>
+</head>
+<body>
+    <h1>Factor 2: Ambiente Social</h1>
+    
+    <div class="dim-box">
+        <h3>1. Dimensión Institucional (Peso: 0.30)</h3>
+        <div class="explanation">Refiere a la cantidad y variedad de instituciones comunitarias (ej. clubes, centros vecinales, salud).</div>
+        <div class="grid-inputs" id="inst-inputs"></div>
+    </div>
+
+    <div class="dim-box">
+        <h3>2. Dimensión de Actores Sociales (Peso: 0.40)</h3>
+        <div class="explanation">Refiere a la diversidad de grupos sociales presentes en el espacio público.</div>
+        <div class="grid-inputs" id="actores-inputs"></div>
+    </div>
+
+    <div class="dim-box">
+        <h3>3. Dimensión de Cohesión Social (Peso: 0.30)</h3>
+        <div class="explanation">Refiere al nivel de aceptación, convivencia y cooperación vecinal.</div>
+        <div class="grid-inputs" id="cohesion-inputs"></div>
+    </div>
+
+    <button onclick="calcularDiversidadAmbiente()" style="padding:15px 30px; font-size:16px; background:#004a99; color:white; border:none; border-radius:5px; cursor:pointer;">Calcular Diversidad Final</button>
+    <div id="resultado"></div>
+
+    <script>
+        const config = {
+            inst: { cats: ["Clubes", "Centros Vecinales", "Salud", "Religión/Cultural"] },
+            actores: { cats: ["Jóvenes", "Adultos", "Adultos Mayores", "Grupos Vulnerables"] },
+            cohesion: { cats: ["Alta Cooperación", "Convivencia Neutra", "Conflicto Moderado", "Alta Conflictividad"] }
+        };
+
+        function renderInputs() {
+            for (let key in config) {
+                let container = document.getElementById(key + '-inputs');
+                config[key].cats.forEach((cat, i) => {
+                    container.innerHTML += `
+                        <div class="input-group">
+                            <label>${cat}</label>
+                            <input type="number" id="${key}_${i}" value="0">
+                        </div>`;
+                });
+            }
+        }
+
+        function shannon(arr) {
+            let total = arr.reduce((a, b) => a + b, 0);
+            if (total <= 0) return 0;
+            let h = 0;
+            arr.forEach(val => {
+                if (val > 0) {
+                    let p = val / total;
+                    h -= p * Math.log(p);
+                }
+            });
+            return h;
+        }
+
+        function normalizar(h, n) {
+            let hMax = Math.log(n);
+            return 1 + (hMax > 0 ? Math.min(h / hMax, 1) * 6 : 0);
+        }
+
+        function calcularDiversidadAmbiente() {
+            let pesos = { inst: 0.30, actores: 0.40, cohesion: 0.30 };
+            let resultados = {};
+            
+            for (let key in config) {
+                let vals = config[key].cats.map((_, i) => parseFloat(document.getElementById(key + '_' + i).value || 0));
+                resultados[key] = normalizar(shannon(vals), config[key].cats.length);
+            }
+
+            let final = (pesos.inst * resultados.inst) + (pesos.actores * resultados.actores) + (pesos.cohesion * resultados.cohesion);
+
+            document.getElementById('resultado').innerHTML = `
+                <div class="res-box">
+                    Resultados Normalizados (1-7):<br>
+                    Institucional: ${resultados.inst.toFixed(2)} | Actores: ${resultados.actores.toFixed(2)} | Cohesión: ${resultados.cohesion.toFixed(2)}<br>
+                    <hr>
+                    DIVERSIDAD FINAL (Ambiente Social): ${final.toFixed(2)} / 7.00
+                </div>
+            `;
+        }
+
+        renderInputs();
+    </script>
+</body>
+</html>

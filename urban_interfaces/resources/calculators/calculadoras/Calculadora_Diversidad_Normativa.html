@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Diversidad - Normativa</title>
+    <style>
+        body { font-family: sans-serif; margin: 30px; background: #fdfdfd; }
+        .dim-box { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #ccc; }
+        .res-box { font-weight: bold; color: #2980b9; margin-top: 15px; font-size: 1.2em; }
+        .ref-box { background: #f9f9f9; border: 1px solid #ddd; padding: 10px; margin-top: 10px; font-size: 0.85em; color: #555; }
+        input { padding: 5px; width: 60px; margin: 2px; }
+    </style>
+</head>
+<body>
+    <h1>Factor 9: Normativa</h1>
+
+    <div class="dim-box">
+        <h3>1. Restricciones de Uso (Peso: 0.40)</h3>
+        <p><small>Diversidad de usos permitidos (ej. niveles de restricción) en 6 puntos/zonas:</small></p>
+        <input type="number" id="rest1"><input type="number" id="rest2"><input type="number" id="rest3">
+        <input type="number" id="rest4"><input type="number" id="rest5"><input type="number" id="rest6">
+        <div class="ref-box"><strong>¿Qué ingresar?:</strong> Escala de 1 a 10 donde 1 es uso libre/mixto y 10 es restricción total o uso único.</div>
+    </div>
+
+    <div class="dim-box">
+        <h3>2. Intensidad Edificatoria (Peso: 0.35)</h3>
+        <p><small>Variabilidad en límites de altura y densidad construible (FOS/FOT) en 6 zonas:</small></p>
+        <input type="number" id="edif1"><input type="number" id="edif2"><input type="number" id="edif3">
+        <input type="number" id="edif4"><input type="number" id="edif5"><input type="number" id="edif6">
+        <div class="ref-box"><strong>¿Qué ingresar?:</strong> Escala de 1 a 10 (1 = baja densidad/homogénea; 10 = alta diversidad morfológica/intensidad).</div>
+    </div>
+
+    <div class="dim-box">
+        <h3>3. Protección (Patrimonial/Ambiental) (Peso: 0.25)</h3>
+        <p><small>Grado de preservación/restricción por valor patrimonial o ambiental:</small></p>
+        <input type="number" id="prot1"><input type="number" id="prot2"><input type="number" id="prot3">
+        <input type="number" id="prot4"><input type="number" id="prot5"><input type="number" id="prot6">
+        <div class="ref-box"><strong>¿Qué ingresar?:</strong> Escala de 1 a 10 (1 = sin protección; 10 = protección integral estricta).</div>
+    </div>
+
+    <button onclick="calcularNormativa()" style="padding:15px 30px; cursor:pointer;">Calcular DI Normativa</button>
+    <div id="res-normativa"></div>
+
+    <script>
+        function shannon(arr) {
+            let total = arr.reduce((a, b) => a + b, 0);
+            if (total === 0) return 0;
+            let h = 0;
+            arr.forEach(val => { if (val > 0) { let p = val / total; h -= p * Math.log(p); }});
+            return h;
+        }
+        function normalizar(h, n) {
+            let hMax = Math.log(n);
+            let rel = hMax > 0 ? (h / hMax) : 0;
+            return 1 + (Math.min(rel, 1) * 6);
+        }
+        function calcularNormativa() {
+            let rest = [document.getElementById('rest1').value, document.getElementById('rest2').value, document.getElementById('rest3').value, document.getElementById('rest4').value, document.getElementById('rest5').value, document.getElementById('rest6').value].map(Number);
+            let edif = [document.getElementById('edif1').value, document.getElementById('edif2').value, document.getElementById('edif3').value, document.getElementById('edif4').value, document.getElementById('edif5').value, document.getElementById('edif6').value].map(Number);
+            let prot = [document.getElementById('prot1').value, document.getElementById('prot2').value, document.getElementById('prot3').value, document.getElementById('prot4').value, document.getElementById('prot5').value, document.getElementById('prot6').value].map(Number);
+
+            let vRest = normalizar(shannon(rest), 6);
+            let vEdif = normalizar(shannon(edif), 6);
+            let vProt = normalizar(shannon(prot), 6);
+
+            let final = (0.40 * vRest) + (0.35 * vEdif) + (0.25 * vProt);
+
+            document.getElementById('res-normativa').innerHTML = `
+                <p>Normalización (1-7): Uso ${vRest.toFixed(2)} | Edificatoria ${vEdif.toFixed(2)} | Protección ${vProt.toFixed(2)}</p>
+                <div class="res-box">DI NORMATIVA: ${final.toFixed(2)} / 7.00</div>
+            `;
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Simulador de Ambiente Social - Fomento 9 de Julio</title>
+    <style>
+        body { font-family: 'Cambria', serif; background: #fdfdfd; padding: 20px; color: #2c3e50; }
+        .container { max-width: 950px; margin: auto; background: white; padding: 25px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        .grid-ui { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .panel { background: #f4f6f7; padding: 15px; border-radius: 5px; border: 1px solid #dcdde1; }
+        input { width: 100%; padding: 8px; margin: 4px 0; border: 1px solid #bdc3c7; border-radius: 4px; box-sizing: border-box; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.85em; margin-bottom: 15px; }
+        th, td { border: 1px solid #bdc3c7; padding: 6px; text-align: center; }
+        th { background: #34495e; color: white; }
+        button { background: #2980b9; color: white; padding: 12px; width: 100%; border: none; cursor: pointer; font-weight: bold; border-radius: 4px; }
+        .res-box { margin-top: 15px; padding: 15px; background: #2c3e50; color: white; border-radius: 4px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Simulador de Ambiente Social (Ips, IPA, Ee)</h1>
+    
+    <div class="grid-ui">
+        <div class="panel">
+            <h3>1. Intensidad de Presencia (Ips)</h3>
+            <table>
+                <tr><th>Actividad</th><th>Densidad (ρ)</th><th>Peso (ω)</th></tr>
+                <tr><td>Flujo Puro</td><td><input type="number" id="rho_f" value="0.05"></td><td>1.0</td></tr>
+                <tr><td>Deambulación</td><td><input type="number" id="rho_fd" value="0.02"></td><td>1.3</td></tr>
+                <tr><td>Estancia Incidental</td><td><input type="number" id="rho_s1" value="0.01"></td><td>1.5</td></tr>
+                <tr><td>Estancia Programada</td><td><input type="number" id="rho_s2" value="0.01"></td><td>2.0</td></tr>
+                <tr><td>Sincronización (Escuela)</td><td><input type="number" id="rho_se" value="0.03"></td><td>1.8</td></tr>
+            </table>
+            <button onclick="calcIps()">Calcular I<sub>ps</sub></button>
+            <div id="resIps" class="res-box">I<sub>ps</sub>: -</div>
+        </div>
+
+        <div class="panel">
+            <h3>2. Anclaje (IPA) y Elasticidad (Ee)</h3>
+            <label>Nº Personas Pico (Np):</label><input type="number" id="np" value="60">
+            <label>Sup. Verde/Expansión (m²):</label><input type="number" id="averde" value="90">
+            <button style="background:#27ae60;" onclick="calcIPA_Ee()">Calcular IPA y E<sub>e</sub></button>
+            <div id="resIPA" class="res-box">
+                IPA: - <br>
+                Elasticidad (E<sub>e</sub>): -
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function calcIps() {
+        let f = parseFloat(document.getElementById('rho_f').value) * 1.0;
+        let fd = parseFloat(document.getElementById('rho_fd').value) * 1.3;
+        let s1 = parseFloat(document.getElementById('rho_s1').value) * 1.5;
+        let s2 = parseFloat(document.getElementById('rho_s2').value) * 2.0;
+        let se = parseFloat(document.getElementById('rho_se').value) * 1.8;
+
+        let totalIps = f + fd + s1 + s2 + se;
+        // Normalización a escala 1-7 (arbitraria basada en el rango 0.0-0.2)
+        let scale = Math.min(Math.max(1 + (totalIps * 30), 1), 7);
+
+        document.getElementById('resIps').innerHTML = `
+            I<sub>ps</sub> Total: ${totalIps.toFixed(3)}<br>
+            <strong style="font-size:1.2em;">Escala 1-7: ${scale.toFixed(2)}</strong>
+        `;
+    }
+
+    function calcIPA_Ee() {
+        // IPA = sum(Estancia) / sum(Total)
+        let s1 = parseFloat(document.getElementById('rho_s1').value) * 1.5;
+        let s2 = parseFloat(document.getElementById('rho_s2').value) * 2.0;
+        let se = parseFloat(document.getElementById('rho_se').value) * 1.8;
+        let total = (parseFloat(document.getElementById('rho_f').value)*1.0) + 
+                    (parseFloat(document.getElementById('rho_fd').value)*1.3) + s1 + s2 + se;
+        
+        let ipa = (s1 + s2 + se) / total;
+
+        // Elasticidad Ee = Averde / Np
+        let averde = parseFloat(document.getElementById('averde').value);
+        let np = parseFloat(document.getElementById('np').value);
+        let ee = averde / np;
+
+        document.getElementById('resIPA').innerHTML = `
+            IPA: ${ipa.toFixed(2)} (${ipa > 0.5 ? 'Condensador Social' : 'Corredor de Flujo'})<br>
+            Elasticidad (E<sub>e</sub>): ${ee.toFixed(2)}<br>
+            <small>${ee >= 1.5 ? 'Altamente Elástico' : (ee >= 0.5 ? 'Elasticidad Media' : 'Rígido/Saturado')}</small>
+        `;
+    }
+</script>
+</body>
+</html>

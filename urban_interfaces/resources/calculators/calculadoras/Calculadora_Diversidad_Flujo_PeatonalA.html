@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Diversidad - Flujo Peatonal (Circulación)</title>
+    <style>
+        body { font-family: sans-serif; margin: 30px; background: #f4f7f6; }
+        .dim-box { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .res-box { font-weight: bold; color: #27ae60; margin-top: 15px; font-size: 1.2em; }
+        .note { background: #e8f5e9; padding: 12px; border-left: 5px solid #2e7d32; margin-bottom: 20px; font-size: 0.9em; }
+        .ref-box { background: #fdfdfd; border: 1px solid #ddd; padding: 10px; margin-top: 10px; font-size: 0.85em; }
+        input { padding: 5px; width: 60px; margin: 2px; }
+    </style>
+</head>
+<body>
+    <h1>Factor 6: Flujo Peatonal (Circulación)</h1>
+    
+    <div class="note">
+        <strong>Instrucciones:</strong> Ingrese valores (absolutos o %) para cada uno de los 6 tramos o puntos de muestreo definidos en su área de estudio.
+    </div>
+
+    <div class="dim-box">
+        <h3>1. Actores Sociales (Peso: 0.40)</h3>
+        <p><small>Residentes, Visitantes, Turistas, Estudiantes, Trabajadores, Otros:</small></p>
+        <input type="number" id="act1"><input type="number" id="act2"><input type="number" id="act3">
+        <input type="number" id="act4"><input type="number" id="act5"><input type="number" id="act6">
+    </div>
+
+    <div class="dim-box">
+        <h3>2. Intensidad del Flujo (Peso: 0.30)</h3>
+        <p><small>Intensidad medida en 6 tramos o nodos del trazado:</small></p>
+        <input type="number" id="int1"><input type="number" id="int2"><input type="number" id="int3">
+        <input type="number" id="int4"><input type="number" id="int5"><input type="number" id="int6">
+    </div>
+
+    <div class="dim-box">
+        <h3>3. Compatibilidad con Generadores (Peso: 0.30)</h3>
+        <p><small>Grado de integración con equipamientos (ej. centros de salud, comercios, paradas de bus, áreas verdes):</small></p>
+        <input type="number" id="comp1"><input type="number" id="comp2"><input type="number" id="comp3">
+        <input type="number" id="comp4"><input type="number" id="comp5"><input type="number" id="comp6">
+        <div class="ref-box">
+            <strong>Referencia de Compatibilidad:</strong> Evalúe el nivel de sinergia entre el flujo peatonal y la presencia de: 
+            <em>Equipamientos comunitarios, nodos comerciales, paradas de transporte público, accesos a espacios verdes o hitos simbólicos.</em>
+        </div>
+    </div>
+
+    <button onclick="calcularPeatonal()" style="padding:15px 30px; cursor:pointer;">Calcular DI Peatonal</button>
+    <div id="res-peatonal"></div>
+
+    <script>
+        function shannon(arr) {
+            let total = arr.reduce((a, b) => a + b, 0);
+            if (total === 0) return 0;
+            let h = 0;
+            arr.forEach(val => { if (val > 0) { let p = val / total; h -= p * Math.log(p); }});
+            return h;
+        }
+        function normalizar(h, n) {
+            let hMax = Math.log(n);
+            let rel = hMax > 0 ? (h / hMax) : 0;
+            return 1 + (Math.min(rel, 1) * 6);
+        }
+        function calcularPeatonal() {
+            let act = [document.getElementById('act1').value, document.getElementById('act2').value, document.getElementById('act3').value, document.getElementById('act4').value, document.getElementById('act5').value, document.getElementById('act6').value].map(Number);
+            let int = [document.getElementById('int1').value, document.getElementById('int2').value, document.getElementById('int3').value, document.getElementById('int4').value, document.getElementById('int5').value, document.getElementById('int6').value].map(Number);
+            let comp = [document.getElementById('comp1').value, document.getElementById('comp2').value, document.getElementById('comp3').value, document.getElementById('comp4').value, document.getElementById('comp5').value, document.getElementById('comp6').value].map(Number);
+
+            let vAct = normalizar(shannon(act), 6);
+            let vInt = normalizar(shannon(int), 6);
+            let vComp = normalizar(shannon(comp), 6);
+
+            let final = (0.40 * vAct) + (0.30 * vInt) + (0.30 * vComp);
+
+            document.getElementById('res-peatonal').innerHTML = `
+                <p>Normalización (1-7): Actores ${vAct.toFixed(2)} | Intensidad ${vInt.toFixed(2)} | Compatibilidad ${vComp.toFixed(2)}</p>
+                <div class="res-box">DI FLUJO PEATONAL: ${final.toFixed(2)} / 7.00</div>
+            `;
+        }
+    </script>
+</body>
+</html>

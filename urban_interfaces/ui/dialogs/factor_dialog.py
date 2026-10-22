@@ -226,8 +226,32 @@ class FactorDialog(QDialog):
         form.addRow("Masa Crítica:", self.masa_critica)
         form.addRow("Diversidad:", self.diversidad)
         form.addRow("Orden:", self.orden)
-        form.addRow("Entropia:", self.entropia)
+        form.addRow("Entropía:", self.entropia)
         form.addRow("Calidad:", self.calidad)
+
+        # NIA = promedio simple de las cinco propiedades principales.
+        # Es un valor derivado: se muestra en tiempo real y no se edita ni
+        # se persiste como una fuente de verdad independiente.
+        self.nia_value = QLineEdit()
+        self.nia_value.setReadOnly(True)
+        self.nia_value.setObjectName("NIAField")
+        self.nia_value.setAlignment(Qt.AlignCenter)
+        self.nia_value.setToolTip(
+            "Nivel de Inteligencia Ambiental (NIA): promedio de Masa Crítica, "
+            "Diversidad, Orden, Entropía y Calidad."
+        )
+        form.addRow("NIA:", self.nia_value)
+
+        for spin in (
+            self.masa_critica,
+            self.diversidad,
+            self.orden,
+            self.entropia,
+            self.calidad,
+        ):
+            spin.valueChanged.connect(self._update_nia_preview)
+
+        self._update_nia_preview()
 
         form.addRow("Coef. de Crecimiento:", self.coef_crecimiento)
         form.addRow("Coef. de Mantenimiento:", self.coef_mantenimiento)
@@ -425,6 +449,34 @@ class FactorDialog(QDialog):
             return False
 
         return self._current_snapshot() != self._initial_snapshot
+
+
+    def _calculate_nia_value(self) -> float:
+        """
+        Calcula el Nivel de Inteligencia Ambiental del formulario.
+
+        El modelo vigente define NIA como el promedio simple de las cinco
+        propiedades principales: Masa Crítica, Diversidad, Orden, Entropía y
+        Calidad. El resultado permanece en la escala 1..7.
+        """
+        values = (
+            float(self.masa_critica.value()),
+            float(self.diversidad.value()),
+            float(self.orden.value()),
+            float(self.entropia.value()),
+            float(self.calidad.value()),
+        )
+        return sum(values) / len(values)
+
+
+    def _update_nia_preview(self, *args):
+        """Actualiza el NIA mostrado mientras el usuario modifica propiedades."""
+        try:
+            nia = self._calculate_nia_value()
+            self.nia_value.setText(f"{nia:.2f}")
+        except Exception:
+            if hasattr(self, "nia_value"):
+                self.nia_value.setText("—")
 
 
     def _connect_dirty_tracking(self):
@@ -744,6 +796,7 @@ class FactorDialog(QDialog):
         self._set_spin_value(self.orden, data.get("orden", 0.0))
         self._set_spin_value(self.entropia, data.get("entropia", 0.0))
         self._set_spin_value(self.calidad, data.get("calidad", 0.0))
+        self._update_nia_preview()
         self._set_spin_value(self.coef_crecimiento, data.get("coef_crecimiento", 1.0), 1.0)
         self._set_spin_value(self.coef_mantenimiento, data.get("coef_mantenimiento", 1.0), 1.0)
 

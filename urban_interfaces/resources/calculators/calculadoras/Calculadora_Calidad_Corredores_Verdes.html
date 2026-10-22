@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Calculadora Q - Corredores Verdes</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #fdfbf7; padding: 20px; }
+        .container { max-width: 600px; margin: auto; background: white; padding: 30px; border-radius: 8px; border: 1px solid #ccc; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        h2 { color: #27ae60; border-bottom: 2px solid #27ae60; padding-bottom: 10px; }
+        .input-group { margin-bottom: 20px; }
+        label { display: block; font-weight: bold; margin-bottom: 5px; }
+        .desc { font-size: 0.85em; color: #555; margin-bottom: 5px; font-style: italic; }
+        input { width: 100%; padding: 8px; box-sizing: border-box; border: 1px solid #ddd; border-radius: 4px; }
+        button { width: 100%; padding: 12px; background: #27ae60; color: white; border: none; cursor: pointer; border-radius: 4px; }
+        #resultado { margin-top: 20px; font-size: 1.4em; text-align: center; font-weight: bold; background: #f9f9f9; padding: 15px; border-radius: 4px; border: 1px solid #ddd; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>Calidad de Corredores Verdes (Q)</h2>
+        <p>Evalúe del 1 (fragmentado/hostil) al 7 (continuo/vital):</p>
+        
+        <div class="input-group">
+            <label>1. Continuidad Ecosistémica (Ic)</label>
+            <div class="desc">¿Existe una traza ininterrumpida que permita el flujo biológico?</div>
+            <input type="number" id="Ic" min="1" max="7" step="0.1">
+        </div>
+        <div class="input-group">
+            <label>2. Permeabilidad de Flujos (Ip)</label>
+            <div class="desc">¿El diseño facilita el desplazamiento fluido de peatones, ciclistas y fauna?</div>
+            <input type="number" id="Ip" min="1" max="7" step="0.1">
+        </div>
+        <div class="input-group">
+            <label>3. Calidad del Microclima (Im)</label>
+            <div class="desc">¿Ofrece sombra y ventilación efectiva para mitigar el calor urbano?</div>
+            <input type="number" id="Im" min="1" max="7" step="0.1">
+        </div>
+        <div class="input-group">
+            <label>4. Integración con el Tejido (Ii)</label>
+            <div class="desc">¿Está conectado con otros nodos y es accesible desde los barrios vecinos?</div>
+            <input type="number" id="Ii" min="1" max="7" step="0.1">
+        </div>
+        <div class="input-group">
+            <label>5. Valor de Conectividad Simbólica (Is)</label>
+            <div class="desc">¿Favorece el sentido de pertenencia y el encuentro social espontáneo?</div>
+            <input type="number" id="Is" min="1" max="7" step="0.1">
+        </div>
+        <button onclick="calcular()">Calcular Calidad (Q)</button>
+        <div id="resultado">Resultado de Calidad (Q): -</div>
+    </div>
+    <script>
+        function calcular() {
+            let Ic = parseFloat(document.getElementById('Ic').value) || 0;
+            let Ip = parseFloat(document.getElementById('Ip').value) || 0;
+            let Im = parseFloat(document.getElementById('Im').value) || 0;
+            let Ii = parseFloat(document.getElementById('Ii').value) || 0;
+            let Is = parseFloat(document.getElementById('Is').value) || 0;
+            let q = (Ic + Ip + Im + Ii + Is) / 5;
+            document.getElementById('resultado').innerHTML = "Resultado de Calidad (Q): " + q.toFixed(2);
+        }
+    </script>
+</body>
+</html>

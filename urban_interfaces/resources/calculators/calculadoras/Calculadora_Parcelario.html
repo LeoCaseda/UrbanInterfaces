@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>IMS: Masa Crítica del Parcelario</title>
+    <style>
+        body { font-family: 'Cambria', serif; background: #fdfdfd; padding: 20px; color: #2c3e50; }
+        .container { max-width: 900px; margin: auto; background: white; padding: 25px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .panel { padding: 15px; border: 1px solid #dcdde1; border-radius: 5px; background: #f9f9f9; }
+        label { display: block; font-weight: bold; margin-top: 10px; font-size: 0.9em; }
+        input, select { width: 100%; padding: 8px; margin: 5px 0; border: 1px solid #bdc3c7; border-radius: 4px; box-sizing: border-box; }
+        button { background: #2c3e50; color: white; padding: 15px; width: 100%; border: none; cursor: pointer; font-weight: bold; margin-top: 15px; }
+        .res-box { margin-top: 20px; padding: 20px; background: #2980b9; color: white; text-align: center; border-radius: 5px; }
+        .val { font-size: 1.8em; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>Cálculo: Masa Crítica del Parcelario (Grano)</h1>
+    
+    <div class="grid">
+        <div class="panel">
+            <h3>Configuración de Entrada</h3>
+            <label>Tipo de Manzana:</label>
+            <select id="tipoManzana" onchange="toggleInputs()">
+                <option value="estandar">Estándar (80x80m)</option>
+                <option value="irregular">Irregular (Ingresar Sup. en m²)</option>
+            </select>
+            <label>Cantidad de Lotes (N<sub>lotes</sub>):</label>
+            <input type="number" id="nlotes" value="40">
+            <div id="divArea" style="display:none;">
+                <label>Superficie Manzana (m²):</label>
+                <input type="number" id="area" value="6400">
+            </div>
+            <button onclick="calcular()">Calcular MC Parcelario</button>
+        </div>
+        
+        <div class="panel">
+            <h3>Interpretación Sistémica</h3>
+            <div id="res" class="res-box">Seleccione datos y calcule...</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function toggleInputs() {
+        const tipo = document.getElementById('tipoManzana').value;
+        document.getElementById('divArea').style.display = (tipo === 'irregular') ? 'block' : 'none';
+    }
+
+    function calcular() {
+        const nLotes = parseFloat(document.getElementById('nlotes').value);
+        const tipo = document.getElementById('tipoManzana').value;
+        let gamma;
+        
+        // Lógica de Grano (Gamma)
+        if(tipo === 'estandar') {
+            // Gamma = Nlotes / 40
+            gamma = nLotes / 40;
+        } else {
+            const areaM2 = parseFloat(document.getElementById('area').value);
+            const areaHa = areaM2 / 10000;
+            // Densidad promedio ideal = 40 lotes / 0.64 Ha = 62.5 lotes/Ha
+            const densidadReal = nLotes / areaHa;
+            gamma = densidadReal / 62.5;
+        }
+
+        // Mapeo a Escala 1-7
+        let nivel, descripcion;
+        if (gamma < 0.5) { nivel = 1; descripcion = "Gran escala / Monolítico"; }
+        else if (gamma < 0.7) { nivel = 2; descripcion = "Grano grueso"; }
+        else if (gamma < 0.9) { nivel = 3; descripcion = "Tendencia al grano grueso"; }
+        else if (gamma < 1.0) { nivel = 4; descripcion = "Grano promedio (Equilibrio)"; }
+        else if (gamma < 1.2) { nivel = 5; descripcion = "Tendencia al grano fino"; }
+        else if (gamma <= 1.4) { nivel = 6; descripcion = "Grano fino"; }
+        else { nivel = 7; descripcion = "Grano muy fino"; }
+        
+        document.getElementById('res').innerHTML = `
+            Grano (Γ): <b>${gamma.toFixed(2)}</b><br>
+            <span class="val">Nivel: ${nivel} / 7</span><br>
+            <small>${descripcion}</small>
+        `;
+    }
+</script>
+</body>
+</html>

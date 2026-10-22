@@ -200,7 +200,7 @@ class _HomeCadCanvas(QWidget):
 class Login_Frame(QWidget):
     loggedIn = pyqtSignal()
 
-    def __init__(self, habilitada: bool = False):
+    def __init__(self, habilitada: bool = False, license_info=None):
         super().__init__()
         self.setObjectName("LoginFrame")
         self.setWindowTitle("Interfases | Proyecto de Simulación Ambiental")
@@ -228,6 +228,7 @@ class Login_Frame(QWidget):
 
         # Compatibilidad con main.py: el flujo real sigue en ProjectSession.
         self.habilitada = bool(habilitada)
+        self.license_info = license_info
         self.rules = {}
         self.session = ProjectSession()
         self.rule_requirement_service = RuleRequirementService()
@@ -328,6 +329,21 @@ class Login_Frame(QWidget):
         footer_row.setSpacing(10)
         footer_row.addWidget(_home_label("●", "HomeStatusDot"))
         footer_row.addWidget(_home_label("Entorno de simulación ambiental", "HomeFooterLabel"))
+
+        if self.license_info is not None:
+            footer_row.addWidget(_home_label("·", "HomeFooterSeparator"))
+            license_text = (
+                f"Versión de evaluación · válida hasta "
+                f"{self.license_info.expiration_display}"
+            )
+            self.lbl_licencia_inicio = _home_label(license_text, "HomeLicenseLabel")
+            self.lbl_licencia_inicio.setToolTip(
+                f"{self.license_info.product_name}\n"
+                f"Tipo: Evaluación académica\n"
+                f"Vencimiento: {self.license_info.expiration_time_display}"
+            )
+            footer_row.addWidget(self.lbl_licencia_inicio)
+
         footer_row.addStretch(1)
         self.lbl_proyecto_inicio = _home_label("Sin proyecto activo", "HomeFooterLabel")
         self.lbl_proyecto_inicio.setAlignment(Qt.AlignRight | Qt.AlignVCenter)

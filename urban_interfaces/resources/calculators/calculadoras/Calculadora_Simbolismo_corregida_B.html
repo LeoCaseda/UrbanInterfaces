@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>IMS: Matriz de Diagnóstico</title>
+    <style>
+        body { font-family: 'Cambria', serif; background: #fdfdfd; padding: 20px; color: #2c3e50; }
+        .container { max-width: 1100px; margin: auto; background: white; padding: 25px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .panel { padding: 15px; border: 1px solid #dcdde1; border-radius: 5px; background: #f9f9f9; }
+        select { width: 100%; padding: 8px; margin: 5px 0 15px 0; border: 1px solid #bdc3c7; border-radius: 4px; }
+        button { background: #2c3e50; color: white; padding: 15px; width: 100%; border: none; cursor: pointer; font-weight: bold; }
+        .res-box { margin-top: 20px; padding: 20px; background: #2980b9; color: white; text-align: center; border-radius: 5px; font-size: 1.8em; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>Matriz de Masa Crítica Simbólica (IMS)</h1>
+    
+    <div class="grid">
+        <!-- Panel de Selección -->
+        <div class="panel">
+            <h3>Selección de Factores</h3>
+            
+            <label><b>1. Espacio Público (ICS):</b></label>
+            <select id="ics">
+                <option value="7">7 - Hito: Identidad barrial, orgullo, fundacional.</option>
+                <option value="5">5 - Memoria: Valor histórico, reconocido, punto de encuentro.</option>
+                <option value="4" selected>4 - Neutro: Espacio de transición, sin carga relevante.</option>
+                <option value="2">2 - Estigma: Deterioro, descuido, estigmatización leve.</option>
+                <option value="1">1 - Trauma: Conflicto latente, cicatriz social, abandono.</option>
+            </select>
+
+            <label><b>2. Edificio Singular:</b></label>
+            <select id="edif">
+                <option value="7">7 - Icono: Identidad del barrio, inamovible.</option>
+                <option value="5">5 - Hito: Punto de referencia reconocido.</option>
+                <option value="4" selected>4 - Contexto: Sin impacto social relevante.</option>
+                <option value="2">2 - Deterioro: En desuso, simbolismo de deuda.</option>
+                <option value="1">1 - Ruptura: Trauma, ofensa visual.</option>
+            </select>
+            <label>Factor Visibilidad:</label>
+            <select id="vis">
+                <option value="1.2">1.2 - Estratégica (Esquina, Avenida, Fuga visual)</option>
+                <option value="1.0" selected>1.0 - Integrado (Fachada estándar)</option>
+                <option value="0.8">0.8 - Oculto (Escondido, baja exposición)</option>
+            </select>
+
+            <label><b>3. Actividad / Ritual:</b></label>
+            <select id="rit">
+                <option value="7">7 - Fundacional: Masivo, convoca al barrio completo.</option>
+                <option value="5">5 - Comunitario: Recurrente, agrupa vecinos.</option>
+                <option value="4" selected>4 - Funcional: Uso cotidiano, sin cohesión.</option>
+                <option value="2">2 - En Declive: Memoria débil, práctica residual.</option>
+                <option value="1">1 - Ausencia: Sin pertenencia construida.</option>
+            </select>
+        </div>
+
+        <!-- Panel de Resultado -->
+        <div class="panel">
+            <h3>Diagnóstico del Nodo</h3>
+            <button onclick="calcularIMS()">Calcular IMS Final</button>
+            <div id="res" class="res-box">IMS Final: -</div>
+            <p style="margin-top:20px; font-size: 0.9em; color: #7f8c8d;">
+                *Nota: El valor final es el promedio ponderado de las tres dimensiones, ajustado por visibilidad edilicia. Esto asegura que un hito oculto no distorsione el diagnóstico de la interfase.
+            </p>
+        </div>
+    </div>
+</div>
+
+<script>
+    function calcularIMS() {
+        const ics = parseFloat(document.getElementById('ics').value);
+        const edif = parseFloat(document.getElementById('edif').value);
+        const vis = parseFloat(document.getElementById('vis').value);
+        const rit = parseFloat(document.getElementById('rit').value);
+        
+        // Aplicamos factor de visibilidad al edificio, capado a 7
+        let edifAjustado = Math.min(edif * vis, 7);
+        
+        // IMS como promedio
+        let ims = (ics + edifAjustado + rit) / 3;
+        
+        document.getElementById('res').innerHTML = `IMS Final: <b>${ims.toFixed(2)}</b>`;
+    }
+</script>
+</body>
+</html>

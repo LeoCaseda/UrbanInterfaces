@@ -3,6 +3,8 @@ from PyQt5.QtWidgets import (
     QGraphicsPixmapItem,
     QGraphicsScene,
     QGraphicsView,
+    QMenu,
+    QApplication,
 )
 from PyQt5.QtGui import QBrush, QColor, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from PyQt5.QtCore import QPointF, Qt, QTimer, pyqtSignal
@@ -10,7 +12,7 @@ from PyQt5.QtCore import QPointF, Qt, QTimer, pyqtSignal
 import copy
 import json
 
-from shapely.geometry import GeometryCollection, MultiPolygon, Polygon
+from shapely.geometry import GeometryCollection, LineString, MultiPolygon, Polygon
 
 from .editable_path_item import (
     EditablePathItem,
@@ -41,10 +43,25 @@ from ..commands.edit_project_commands import (
 
 class DrawingView(QGraphicsView):
 
+    # Paleta NIA compartida por MainFrame: nivel 1 (violeta) -> 7 (rojo).
+    # En modo escalonado se usa un color por nivel; en gradiente se interpola
+    # continuamente entre estos mismos puntos de control.
+    NIA_PALETTE_RGB = [
+        (109, 40, 217),   # 1 - violeta
+        (37, 99, 235),    # 2 - azul
+        (6, 182, 212),    # 3 - celeste/cian
+        (34, 197, 94),    # 4 - verde
+        (234, 179, 8),    # 5 - amarillo
+        (249, 115, 22),   # 6 - naranja
+        (220, 38, 38),    # 7 - rojo
+    ]
+
     cursorMoved = pyqtSignal(float, float)
     zoomChanged = pyqtSignal(float)
     selectedShapeChanged = pyqtSignal(object)
     shapeSelected = pyqtSignal(dict)
+    layersChanged = pyqtSignal()
+    copyBufferChanged = pyqtSignal()
 
     def __init__(self, parent=None, enable_drawing: bool = True, current_factors=None, categories_map=None):
         super().__init__(parent)
@@ -75,6 +92,19 @@ class DrawingView(QGraphicsView):
         self.intersection_registry = IntersectionRegistry() # Esta clase se encarga de almacenar intersecciones que se van encontrando (solo props)
         self.intersection_service = IntersectionService( max_order=9, min_area=1.0, min_component_area=1.0,)
         self.shapes = []
+
+        # Sistema de capas derivado automáticamente del componente de cada factor.
+        # Las capas no son entidades persistentes independientes: existen mientras
+        # exista al menos un factor de ese componente. Su visibilidad es estado de UI.
+        self._layer_visibility = {}
+
+        # Capa visual especial de interfases (derivada, no editable).
+        self._interfaces_visible = True
+
+        # Modo de color de interfases. DrawingFrame usa superposición;
+        # MainFrame lo cambia a nia_step o nia_gradient.
+        self._intersection_color_mode = "superposition"
+
         self.file_path = None
         self._background_item = None
         self._pending_background_fit = False
@@ -131,6 +161,11 @@ class DrawingView(QGraphicsView):
         # Este valor se aplicará al próximo tramo dibujado.
         self.edge_value = 0.0
 
+        # El DrawingFrame puede registrar un proveedor del valor visible en su
+        # panel. De esta forma el panel es la fuente de verdad al iniciar una
+        # figura nueva y evitamos desincronizaciones entre UI y DrawingView.
+        self._edge_value_provider = None
+
         # El color del pen se deriva del valor de borde.
         self.pen = make_pen_from_edge_value(self.edge_value, 2.0)
 
@@ -142,6 +177,15 @@ class DrawingView(QGraphicsView):
         self.freehand_chaikin_default = 0.0
 
         self._last_mouse_viewport_pos = None
+
+        # Portapapeles interno de factores. Se guarda una instantánea independiente
+        # de la figura y de su FactorModel para que la copia siga siendo válida
+        # aunque el factor original se edite después.
+        self._factor_copy_buffer = None
+        self._paste_point_mode = False
+        # Evita que el clic derecho usado para cancelar 'Pegar en un punto'
+        # abra inmediatamente el menú contextual normal.
+        self._ignore_next_context_menu = False
 
         # Infraestructura Undo/Redo. La pila pertenece a Drawing_Frame y se
         # inyecta mediante set_undo_stack().
@@ -156,6 +200,277 @@ class DrawingView(QGraphicsView):
         # La carga inicial se dispara desde Drawing_Frame con QTimer.
         # if self.enable_drawing:
         #     self.load_background_image()
+
+    # =================================================================
+    # Capas automáticas por componente
+    # =================================================================
+
+    @staticmethod
+    def _layer_key_from_component(component) -> str:
+        """Devuelve una clave estable de capa a partir del componente."""
+        text = str(component or "").strip()
+
+        try:
+            idx = FactorRegistry.component_index(text)
+        except Exception:
+            idx = None
+
+        if idx is not None:
+            return f"component:{int(idx)}"
+
+        if text:
+            return "text:" + text.casefold()
+
+        return "text:sin_componente"
+
+    def _layer_key_for_model(self, model) -> str:
+        return self._layer_key_from_component(
+            getattr(model, "componente", "") if model is not None else ""
+        )
+
+    def _layer_label_for_model(self, model) -> str:
+        text = str(getattr(model, "componente", "") or "").strip() if model is not None else ""
+        return text or "Sin componente"
+
+    def _layer_records_from_factors(self):
+        """Construye las capas existentes a partir de los factores vivos."""
+        records = {}
+
+        try:
+            models = list(self.factor_registry.all())
+        except Exception:
+            models = []
+
+        for model in models:
+            try:
+                if model is None or not bool(getattr(model, "alive", True)):
+                    continue
+
+                key = self._layer_key_for_model(model)
+                label = self._layer_label_for_model(model)
+
+                rec = records.setdefault(
+                    key,
+                    {
+                        "key": key,
+                        "label": label,
+                        "count": 0,
+                        "component_index": None,
+                    },
+                )
+                rec["count"] += 1
+
+                try:
+                    rec["component_index"] = FactorRegistry.component_index(label)
+                except Exception:
+                    rec["component_index"] = None
+            except Exception:
+                continue
+
+        return records
+
+    def _sync_layers_from_factors(self, *, emit=True, apply_visibility=True):
+        """
+        Sincroniza el registro visual de capas con los factores existentes.
+
+        - capa nueva -> visible por defecto;
+        - capa sin factores -> desaparece;
+        - capa existente -> conserva su estado visible/oculta.
+        """
+        records = self._layer_records_from_factors()
+        old = dict(getattr(self, "_layer_visibility", {}) or {})
+
+        new_visibility = {
+            key: bool(old.get(key, True))
+            for key in records.keys()
+        }
+
+        self._layer_visibility = new_visibility
+
+        if apply_visibility:
+            self._apply_layer_visibility(refresh_intersections_visual=False)
+
+        # Emitir siempre que se solicita: aunque las mismas capas sigan
+        # existiendo, puede haber cambiado el número de factores o su rótulo.
+        if emit:
+            try:
+                self.layersChanged.emit()
+            except Exception:
+                pass
+
+        return records
+
+    def reset_layer_visibility(self, sync=True):
+        """Reinicia la visibilidad de capas; todas vuelven visibles."""
+        self._layer_visibility = {}
+        self._interfaces_visible = True
+        if sync:
+            self._sync_layers_from_factors(emit=True, apply_visibility=True)
+            self._apply_intersection_visual_filters()
+
+    def get_layers(self):
+        """Devuelve capas de componentes + la capa visual especial INTERFASES."""
+        records = self._sync_layers_from_factors(emit=False, apply_visibility=False)
+        out = []
+
+        for key, rec in records.items():
+            item = dict(rec)
+            item["visible"] = bool(self._layer_visibility.get(key, True))
+            item["special"] = False
+            out.append(item)
+
+        def sort_key(rec):
+            idx = rec.get("component_index")
+            if idx is None:
+                return (1, 10**9, str(rec.get("label", "")).casefold())
+            return (0, int(idx), str(rec.get("label", "")).casefold())
+
+        out = sorted(out, key=sort_key)
+
+        try:
+            inter_count = len(list(self.intersection_registry.all()))
+        except Exception:
+            inter_count = 0
+
+        out.append({
+            "key": "__interfaces__",
+            "label": "INTERFASES",
+            "count": int(inter_count),
+            "component_index": None,
+            "visible": bool(getattr(self, "_interfaces_visible", True)),
+            "special": True,
+        })
+        return out
+
+    def _apply_layer_visibility(self, *, refresh_intersections_visual=True):
+        """Aplica únicamente visibilidad gráfica; nunca altera alive ni el cálculo."""
+        selected_became_hidden = False
+
+        for item in list(getattr(self, "shapes", [])):
+            if item is None:
+                continue
+
+            model = self.get_factor_model_for_item(item)
+
+            if model is None or not bool(getattr(model, "alive", True)):
+                try:
+                    item.setVisible(False)
+                except Exception:
+                    pass
+                continue
+
+            key = self._layer_key_for_model(model)
+            visible = bool(self._layer_visibility.get(key, True))
+
+            try:
+                item.setVisible(visible)
+            except Exception:
+                pass
+
+            if not visible and item is getattr(self, "_selected_shape", None):
+                selected_became_hidden = True
+
+        if selected_became_hidden:
+            try:
+                self.clear_selection_state(emit_empty=True)
+            except Exception:
+                pass
+
+        if refresh_intersections_visual:
+            # Las interfases se ocultan si al menos uno de sus factores padre
+            # pertenece a una capa apagada. El modelo lógico no se recalcula.
+            self._apply_intersection_visual_filters()
+
+        try:
+            self.scene.update()
+            self.viewport().update()
+        except Exception:
+            pass
+
+    def set_layer_visible(self, layer_key, visible: bool):
+        key = str(layer_key)
+
+        if key == "__interfaces__":
+            self._interfaces_visible = bool(visible)
+            self._apply_intersection_visual_filters()
+            try:
+                self.layersChanged.emit()
+            except Exception:
+                pass
+            return True
+
+        records = self._layer_records_from_factors()
+        if key not in records:
+            return False
+
+        self._layer_visibility[key] = bool(visible)
+        self._apply_layer_visibility(refresh_intersections_visual=True)
+
+        try:
+            self.layersChanged.emit()
+        except Exception:
+            pass
+
+        return True
+
+    def set_all_layers_visible(self, visible: bool):
+        records = self._layer_records_from_factors()
+
+        for key in records.keys():
+            self._layer_visibility[key] = bool(visible)
+
+        self._interfaces_visible = bool(visible)
+        self._apply_layer_visibility(refresh_intersections_visual=True)
+
+        try:
+            self.layersChanged.emit()
+        except Exception:
+            pass
+
+    def show_only_intersections(self):
+        """Oculta factores y deja visible únicamente la capa derivada INTERFASES."""
+        records = self._layer_records_from_factors()
+        for key in records.keys():
+            self._layer_visibility[key] = False
+        self._interfaces_visible = True
+        self._apply_layer_visibility(refresh_intersections_visual=True)
+        try:
+            self.layersChanged.emit()
+        except Exception:
+            pass
+
+    def delete_layer(self, layer_key) -> int:
+        """Elimina una capa derivada y todos los factores que la componen."""
+        key = str(layer_key)
+        if key == "__interfaces__":
+            return 0
+        victims = []
+
+        for item in list(getattr(self, "shapes", [])):
+            model = self.get_factor_model_for_item(item)
+            if model is not None and self._layer_key_for_model(model) == key:
+                victims.append(item)
+
+        if not victims:
+            self._sync_layers_from_factors(emit=True, apply_visibility=True)
+            return 0
+
+        before_state = self._capture_undo_state() if self._undo_stack is not None else None
+
+        if getattr(self, "_selected_shape", None) in victims:
+            try:
+                self.clear_selection_state(emit_empty=True)
+            except Exception:
+                pass
+
+        for item in victims:
+            self._remove_factor_item(item, sync_layers=False)
+
+        self._sync_layers_from_factors(emit=True, apply_visibility=True)
+        self.refresh_intersections(immediate=True, reason="delete_layer")
+        self.push_undo_from_before(before_state, "Eliminar capa", DeleteFactorCommand)
+
+        return len(victims)
 
     # =================================================================
     # Undo / Redo
@@ -374,23 +689,366 @@ class DrawingView(QGraphicsView):
         )
 
 
-    def _intersection_brush_for_order(self, k: int) -> QBrush:
-        """
-        Devuelve un brush rojo con intensidad (alpha) según el orden k.
-        k=2 más transparente, k grande más intenso.
-        """
-        # Escalón suave (ajustá a gusto)
-        alpha_map = {
-            2: 100,
-            3: 140,
-            4: 180,
-            5: 220,
-            6: 255,
-        }
-        a = alpha_map.get(int(k), 210)
+    def _intersection_nia(self, model) -> float:
+        """Calcula el NIA actual de una interfase a partir de sus props."""
+        if model is None:
+            return 1.0
 
-        # Rojo consistente con tu proyecto
-        return QBrush(QColor(255, 0, 0, a), Qt.SolidPattern)
+        props = getattr(model, "props", None)
+        if not isinstance(props, dict):
+            props = getattr(model, "prev_props", None)
+        if not isinstance(props, dict):
+            return 1.0
+
+        keys = ("masa_critica", "diversidad", "orden", "entropia", "calidad")
+        values = []
+        for key in keys:
+            try:
+                values.append(float(props.get(key, 1.0)))
+            except Exception:
+                values.append(1.0)
+
+        return sum(values) / float(len(values)) if values else 1.0
+
+    @classmethod
+    def _nia_color_for_value(cls, nia: float, *, stepped: bool, alpha: int = 150) -> QColor:
+        """Devuelve el color NIA discreto o interpolado para un valor continuo."""
+        try:
+            value = float(nia)
+        except Exception:
+            value = 1.0
+
+        value = max(1.0, min(7.0, value))
+        palette = cls.NIA_PALETTE_RGB
+
+        if stepped:
+            level = max(1, min(7, int(round(value))))
+            r, g, b = palette[level - 1]
+            return QColor(r, g, b, int(alpha))
+
+        # Gradiente continuo por tramos entre los siete colores base.
+        pos = value - 1.0
+        left = int(pos)
+        if left >= 6:
+            r, g, b = palette[6]
+            return QColor(r, g, b, int(alpha))
+
+        frac = pos - left
+        r1, g1, b1 = palette[left]
+        r2, g2, b2 = palette[left + 1]
+        r = round(r1 + (r2 - r1) * frac)
+        g = round(g1 + (g2 - g1) * frac)
+        b = round(b1 + (b2 - b1) * frac)
+        return QColor(r, g, b, int(alpha))
+
+    def _intersection_brush_for_model(self, model, order: int = 2) -> QBrush:
+        """
+        Color de interfase según contexto.
+
+        DrawingFrame:
+            escala fría por nivel de superposición.
+
+        MainFrame:
+            nia_step     -> siete niveles discretos;
+            nia_gradient -> gradiente continuo usando el NIA exacto.
+        """
+        mode = str(getattr(self, "_intersection_color_mode", "superposition") or "superposition")
+
+        if bool(getattr(self, "read_only_select", False)) and mode in {"nia_step", "nia_gradient"}:
+            nia = self._intersection_nia(model)
+            return QBrush(
+                self._nia_color_for_value(
+                    nia,
+                    stepped=(mode == "nia_step"),
+                    alpha=155,
+                ),
+                Qt.SolidPattern,
+            )
+
+        palette = {
+            2: (186, 230, 253, 125),
+            3: (125, 211, 252, 135),
+            4: (56, 189, 248, 145),
+            5: (14, 165, 233, 155),
+            6: (2, 132, 199, 165),
+            7: (3, 105, 161, 175),
+        }
+        level = max(2, min(int(order), 7))
+        rr, gg, bb, aa = palette.get(level, palette[7])
+        return QBrush(QColor(rr, gg, bb, aa), Qt.SolidPattern)
+
+    def set_intersection_color_mode(self, mode: str):
+        """Cambia la paleta de interfases sin recalcular su geometría."""
+        mode = str(mode or "").strip().lower()
+        if mode not in {"superposition", "nia_step", "nia_gradient"}:
+            mode = "superposition"
+        self._intersection_color_mode = mode
+        self.refresh_intersection_colors()
+
+    def refresh_intersection_colors(self):
+        """Recolorea las interfases existentes usando sus props actuales."""
+        for visual in list(getattr(self, "_intersection_visuals", [])):
+            try:
+                iid = visual.data(0)
+                model = self.intersection_registry.get(iid) if isinstance(iid, str) else None
+                order = int(getattr(model, "order", 2)) if model is not None else 2
+                visual.setBrush(self._intersection_brush_for_model(model, order))
+            except Exception:
+                continue
+
+        try:
+            self.scene.update()
+            self.viewport().update()
+        except Exception:
+            pass
+
+
+    @staticmethod
+    def _xy_close(a, b, tol: float = 1e-6) -> bool:
+        """Compara dos pares (x, y) con una tolerancia pequeña."""
+        try:
+            return (
+                (float(a[0]) - float(b[0])) ** 2
+                + (float(a[1]) - float(b[1])) ** 2
+            ) <= float(tol) ** 2
+        except Exception:
+            return False
+
+    def _interface_offset_rings(self, boundary_segments):
+        """
+        Reconstruye anillos cerrados de una interfase a partir de los
+        subtramos ya derivados por IntersectionService.
+
+        Cada arista del anillo conserva el effective_value del subtramo al que
+        pertenece. Si un valor cambia a mitad de un lado geométrico, ese punto
+        de cambio queda como nodo lógico del anillo, exactamente igual que un
+        handle base de un factor.
+
+        Devuelve una lista de dicts:
+            {"points": [(x,y), ...], "edge_values": [v0, v1, ...]}
+        con len(points) == len(edge_values) para anillos cerrados.
+        """
+        rings = []
+        current_points = []
+        current_values = []
+        tol = 1e-6
+
+        def finalize():
+            nonlocal current_points, current_values
+
+            if len(current_points) < 4 or not current_values:
+                current_points = []
+                current_values = []
+                return
+
+            # Un anillo llega normalmente con el primer punto repetido al final.
+            if self._xy_close(current_points[0], current_points[-1], tol):
+                current_points = current_points[:-1]
+
+            if len(current_points) < 3:
+                current_points = []
+                current_values = []
+                return
+
+            # Para un polígono cerrado debe existir un valor por arista, por
+            # tanto el número de valores coincide con el de vértices únicos.
+            if len(current_values) != len(current_points):
+                # Fallback conservador ante una geometría numéricamente extraña.
+                n = min(len(current_values), len(current_points))
+                current_points = current_points[:n]
+                current_values = current_values[:n]
+
+            if len(current_points) >= 3 and len(current_values) == len(current_points):
+                rings.append({
+                    "points": list(current_points),
+                    "edge_values": [float(v) for v in current_values],
+                })
+
+            current_points = []
+            current_values = []
+
+        for data in list(boundary_segments or []):
+            try:
+                pts = [
+                    (float(x), float(y))
+                    for x, y in list(data.get("points", []) or [])
+                ]
+                if len(pts) < 2:
+                    continue
+
+                effective = float(data.get("effective_value", 0.0))
+
+                # Si empieza una nueva componente de MultiPolygon/hueco,
+                # cerramos primero el anillo anterior.
+                if current_points and not self._xy_close(current_points[-1], pts[0], tol):
+                    finalize()
+
+                if not current_points:
+                    current_points.append(pts[0])
+
+                # Un subtramo puede contener más de dos coordenadas. Todas las
+                # aristas internas del subtramo comparten su valor efectivo.
+                for idx in range(len(pts) - 1):
+                    a = pts[idx]
+                    b = pts[idx + 1]
+
+                    if not self._xy_close(current_points[-1], a, tol):
+                        finalize()
+                        current_points.append(a)
+
+                    current_values.append(effective)
+                    current_points.append(b)
+
+                    # El componente quedó cerrado: guardarlo antes de continuar.
+                    if (
+                        len(current_points) >= 4
+                        and self._xy_close(current_points[-1], current_points[0], tol)
+                    ):
+                        finalize()
+
+            except Exception:
+                continue
+
+        finalize()
+        return rings
+
+    def _create_interface_offset_proxy(self, parent_item, ring_points, edge_values):
+        """
+        Construye el offset de una interfase usando literalmente
+        EditablePathItem, es decir, el mismo motor geométrico empleado por los
+        factores.
+
+        El proxy no es seleccionable ni editable y sus handles/segmentos se
+        ocultan; solamente quedan visibles sus capas internas de offset.
+        """
+        if parent_item is None or len(ring_points or []) < 3:
+            return None
+        if len(ring_points) != len(edge_values or []):
+            return None
+
+        try:
+            qpoints = [QPointF(float(x), float(y)) for x, y in ring_points]
+            base_pen = QPen(Qt.NoPen)
+
+            proxy = EditablePathItem(
+                base_pen,
+                qpoints[0],
+                "Polyline",
+                parent=parent_item,
+                shape_id=None,
+                edge_value_to_next=0.0,
+            )
+            proxy.rebuild_from_points(qpoints, base_pen, update_raw=False)
+            proxy.close(base_pen)
+
+            # Cargar todos los valores en bloque. Evitamos emitir una cascada de
+            # recalculados parciales y sincronizamos el offset una sola vez.
+            for idx, handle in enumerate(list(getattr(proxy, "_handles", []) or [])):
+                value = float(edge_values[idx]) if idx < len(edge_values) else 0.0
+                try:
+                    handle._edge_value_to_next = value
+                    handle._pen_to_next = make_pen_from_edge_value(value, width=1.8)
+                except Exception:
+                    pass
+
+            # El proxy existe únicamente para reutilizar el motor de offset.
+            proxy.setAcceptedMouseButtons(Qt.NoButton)
+            proxy.setFlag(proxy.GraphicsItemFlag.ItemIsSelectable, False)
+            proxy.setFlag(proxy.GraphicsItemFlag.ItemIsFocusable, False)
+            proxy.setZValue(1.0)
+
+            for handle in list(getattr(proxy, "_handles", []) or []):
+                try:
+                    handle.setVisible(False)
+                    handle.setAcceptedMouseButtons(Qt.NoButton)
+                except Exception:
+                    pass
+
+            for seg in list(getattr(proxy, "_segments", []) or []):
+                try:
+                    seg.setVisible(False)
+                    seg.setAcceptedMouseButtons(Qt.NoButton)
+                except Exception:
+                    pass
+
+            # Fuerza el mismo cálculo de nodos internos, anchos variables,
+            # uniones y bandas que usa cualquier factor del editor.
+            proxy._sync_internal_offset()
+
+            # Los items de offset quedan por encima del relleno de la interfase,
+            # pero por debajo de las líneas exactas de borde/tooltip.
+            for offset_item in list(getattr(proxy, "_internal_offset_items", []) or []):
+                try:
+                    offset_item.setZValue(3.25)
+                    offset_item.setAcceptedMouseButtons(Qt.NoButton)
+                except Exception:
+                    pass
+
+            return proxy
+
+        except Exception:
+            return None
+
+    def _intersection_offset_width_for_value(self, geom, edge_value: float) -> float:
+        """Ancho de banda heredada proporcional al tamaño de la interfase y |valor|."""
+        try:
+            v = float(edge_value)
+        except Exception:
+            v = 0.0
+        if abs(v) <= 1e-9 or geom is None or geom.is_empty:
+            return 0.0
+        try:
+            minx, miny, maxx, maxy = geom.bounds
+            min_dim = min(float(maxx - minx), float(maxy - miny))
+            area = abs(float(geom.area))
+        except Exception:
+            return 0.0
+        if min_dim <= 4.0 or area <= 1e-6:
+            return 0.0
+
+        base = 0.03 * (area ** 0.5)
+        upper_base = min(18.0, max(2.0, min_dim * 0.20))
+        lower_base = min(5.0, upper_base)
+        base = max(lower_base, min(base, upper_base))
+
+        magnitude = min(abs(v), 7.0)
+        if magnitude <= 1.0:
+            multiplier = 0.80 + 0.20 * magnitude
+        else:
+            multiplier = 1.00 + ((magnitude - 1.0) / 6.0) * 0.80
+        multiplier = max(0.80, min(multiplier, 1.80))
+
+        upper = min(26.0, max(2.0, min_dim * 0.30))
+        return max(2.0, min(base * multiplier, upper))
+
+    def _intersection_offset_band_qpath(self, geom, points, edge_value: float):
+        """Genera la banda interna del offset heredado para un tramo de interfase."""
+        empty = QPainterPath()
+        width = self._intersection_offset_width_for_value(geom, edge_value)
+        if width <= 0.0 or len(points or []) < 2:
+            return empty
+        try:
+            line = LineString([(float(x), float(y)) for x, y in points])
+            if line.is_empty or line.length <= 1e-9:
+                return empty
+            band = line.buffer(width, cap_style=2, join_style=2).intersection(geom)
+            if not band.is_valid:
+                band = band.buffer(0)
+            if band.is_empty:
+                return empty
+            return self._shapely_geom_to_qpath(band)
+        except Exception:
+            return empty
+
+    @staticmethod
+    def _intersection_offset_brush(edge_value: float) -> QBrush:
+        try:
+            v = float(edge_value)
+        except Exception:
+            v = 0.0
+        c = QColor("#dc2626" if v > 0 else "#111827")
+        c.setAlpha(92)
+        return QBrush(c, Qt.SolidPattern)
 
 
     def _visible_factor_ids(self) -> set:
@@ -437,18 +1095,10 @@ class DrawingView(QGraphicsView):
         if model is None:
             return False
 
-        if visible_factor_ids is None:
-            visible_factor_ids = self._visible_factor_ids()
-
-        # Para reproducir el comportamiento visual esperado de los filtros de
-        # factores, una interfase se muestra solo si todos sus padres están
-        # visibles en ese momento.
-        try:
-            parent_ids = {int(fid) for fid in model.parent_ids}
-        except Exception:
-            return False
-
-        if not parent_ids.issubset(visible_factor_ids):
+        # INTERFASES funciona como una capa derivada independiente. Así es
+        # posible ocultar todas las capas de factores y conservar solo el mapa
+        # de interfases del modelo.
+        if not bool(getattr(self, "_interfaces_visible", True)):
             return False
 
         # 0 significa "sin filtro de superposición".
@@ -493,12 +1143,43 @@ class DrawingView(QGraphicsView):
                 except Exception:
                     pass
 
+        self._sync_factor_offset_masks_from_visible_intersections()
+
         try:
             self.scene.update()
             self.viewport().update()
         except Exception:
             pass
 
+
+    def _sync_factor_offset_masks_from_visible_intersections(self):
+        """Recorta offsets padres únicamente dentro de interfases visibles."""
+        masks_by_factor = {}
+
+        for visual in list(getattr(self, "_intersection_visuals", [])):
+            try:
+                if visual is None or not visual.isVisible():
+                    continue
+                iid = visual.data(0)
+                model = self.intersection_registry.get(iid) if isinstance(iid, str) else None
+                if model is None:
+                    continue
+                scene_path = QPainterPath(visual.path())
+                if scene_path.isEmpty():
+                    continue
+                for fid in list(getattr(model, "parent_ids", []) or []):
+                    masks_by_factor.setdefault(int(fid), []).append(scene_path)
+            except Exception:
+                continue
+
+        for item in list(getattr(self, "shapes", [])):
+            try:
+                fid = int(item.get_id()) if hasattr(item, "get_id") else None
+                masks = masks_by_factor.get(fid, []) if fid is not None else []
+                if hasattr(item, "set_internal_offset_exclusion_paths"):
+                    item.set_internal_offset_exclusion_paths(masks)
+            except Exception:
+                continue
 
     def filter_by_superposition_level(self, level: int):
         """
@@ -590,6 +1271,7 @@ class DrawingView(QGraphicsView):
         shapes = list(getattr(self, "shapes", []))
 
         if len(shapes) < 2:
+            self._sync_factor_offset_masks_from_visible_intersections()
             try:
                 self.scene.update()
                 self.viewport().update()
@@ -638,6 +1320,7 @@ class DrawingView(QGraphicsView):
             return
 
         if not results:
+            self._sync_factor_offset_masks_from_visible_intersections()
             try:
                 self.scene.update()
                 self.viewport().update()
@@ -700,10 +1383,16 @@ class DrawingView(QGraphicsView):
 
                 # Color según orden de intersección.
                 visual_item.setBrush(
-                    self._intersection_brush_for_order(r.order)
+                    self._intersection_brush_for_model(r.model, r.order)
                 )
 
-                visual_item.setZValue(0)
+                # El contorno se dibuja por subtramos derivados de los bordes
+                # de los factores padres. Evitamos el pen único por defecto.
+                visual_item.setPen(QPen(Qt.NoPen))
+
+                # Interfase por encima del relleno de factores, con alpha suficiente
+                # para conservar legibilidad del escenario.
+                visual_item.setZValue(20)
                 visual_item.setAcceptedMouseButtons(Qt.NoButton)
                 visual_item.setFlag(QGraphicsPathItem.ItemIsSelectable, False)
                 visual_item.setFlag(QGraphicsPathItem.ItemIsFocusable, False)
@@ -746,13 +1435,62 @@ class DrawingView(QGraphicsView):
                 if not componentes_txt:
                     componentes_txt = "Componentes no disponibles"
 
-                visual_item.setToolTip(
-                    f"Intersección exacta {r.order}x\n"
-                    f"{nombre_visible}\n"
-                    f"{componentes_txt}\n"
-                    f"Área: {round(area, 2)}\n"
-                    f"Coef. valoración: {round(coef, 2)}"
+                # Sin tooltip técnico: la información de la interfase se consulta
+                # mediante selección y paneles de MainFrame.
+
+
+                # ----------------------------------------------------
+                # Borde de interfase derivado de los factores padres.
+                #
+                # Primero reconstruimos anillos con un valor por segmento y
+                # hacemos que cada anillo pase por EditablePathItem. De esta
+                # forma la interfase usa exactamente el mismo procedimiento de
+                # offset interno que un factor (anchos, normales, esquinas y
+                # uniones), evitando bandas independientes con remates extraños.
+                # ----------------------------------------------------
+                boundary_segments = list(
+                    getattr(r.model, "boundary_segments", []) or []
                 )
+
+                for ring in self._interface_offset_rings(boundary_segments):
+                    self._create_interface_offset_proxy(
+                        visual_item,
+                        ring.get("points", []),
+                        ring.get("edge_values", []),
+                    )
+
+                # Las líneas exactas se conservan aparte para color y tooltip
+                # de procedencia. Ya no generan su propia banda de offset.
+                for boundary_data in boundary_segments:
+                    try:
+                        pts = boundary_data.get("points", [])
+                        if len(pts) < 2:
+                            continue
+
+                        border_path = QPainterPath(
+                            QPointF(float(pts[0][0]), float(pts[0][1]))
+                        )
+                        for x, y in pts[1:]:
+                            border_path.lineTo(QPointF(float(x), float(y)))
+
+                        effective = float(boundary_data.get("effective_value", 0.0))
+
+                        # Línea exacta del límite por encima de la banda.
+                        border_item = QGraphicsPathItem(visual_item)
+                        border_item.setPath(border_path)
+                        border_item.setBrush(QBrush(Qt.NoBrush))
+                        border_item.setPen(make_pen_from_edge_value(effective, width=1.8))
+                        border_item.setZValue(2)
+                        border_item.setAcceptedMouseButtons(Qt.NoButton)
+                        border_item.setFlag(QGraphicsPathItem.ItemIsSelectable, False)
+                        border_item.setFlag(QGraphicsPathItem.ItemIsFocusable, False)
+
+                        # Sin tooltip técnico. La procedencia completa, los aportes
+                        # dominantes y el valor efectivo permanecen disponibles
+                        # dentro de boundary_data/modelo para cálculo y trazabilidad.
+
+                    except Exception:
+                        continue
 
                 self.scene.addItem(visual_item)
                 self._intersection_visuals.append(visual_item)
@@ -761,7 +1499,13 @@ class DrawingView(QGraphicsView):
                 print(f"[intersections] No se pudo dibujar una intersección: {e}")
 
         # ------------------------------------------------------------
-        # 10. Refrescar vista
+        # 10. Aplicar la visibilidad final de INTERFASES y recortar los
+        #     offsets padres absorbidos por las interfases visibles.
+        # ------------------------------------------------------------
+        self._apply_intersection_visual_filters()
+
+        # ------------------------------------------------------------
+        # 11. Refrescar vista
         # ------------------------------------------------------------
         try:
             self.scene.update()
@@ -1133,6 +1877,30 @@ class DrawingView(QGraphicsView):
         else:
             self.set_edge_value(0.0)
 
+    def set_edge_value_provider(self, provider):
+        """Registra una función que devuelve el valor de borde visible en la UI."""
+        self._edge_value_provider = provider if callable(provider) else None
+
+    def _active_edge_value(self) -> float:
+        """
+        Obtiene el valor de borde vigente para iniciar una operación de dibujo.
+        Prioriza el panel de DrawingFrame si está disponible y usa el estado
+        interno como fallback.
+        """
+        provider = getattr(self, "_edge_value_provider", None)
+        if callable(provider):
+            try:
+                value = provider()
+                if value is not None:
+                    return float(value)
+            except Exception:
+                pass
+
+        try:
+            return float(getattr(self, "edge_value", 0.0))
+        except Exception:
+            return 0.0
+
     def set_edge_value(self, edge):
         """
         Define el valor de borde activo.
@@ -1225,68 +1993,202 @@ class DrawingView(QGraphicsView):
 
         return super().mouseMoveEvent(event)
 
+    def _intersection_visual_from_item(self, item):
+        """
+        Resuelve el QGraphicsPathItem raíz de una interfase a partir de cualquier
+        item visual perteneciente a ella (relleno, línea de borde, proxy de
+        offset, banda interna, etc.).
+        """
+        current = item
+        visuals = getattr(self, "_intersection_visuals", [])
+
+        while current is not None:
+            try:
+                if current in visuals:
+                    return current
+            except Exception:
+                pass
+
+            try:
+                current = current.parentItem()
+            except Exception:
+                break
+
+        return None
+
+    def _intersection_visual_rank(self, visual):
+        """
+        Prioridad de selección de interfases solapadas.
+
+        1) mayor orden (3x antes que 2x);
+        2) a igual orden, menor área = región más específica;
+        3) a igualdad, mayor Z.
+        """
+        order = 0
+        area = float("inf")
+        z = 0.0
+
+        try:
+            iid = visual.data(0)
+            model = self.intersection_registry.get(iid) if iid else None
+            if model is not None:
+                order = int(getattr(model, "order", 0) or 0)
+                area = float(getattr(model, "area", float("inf")) or float("inf"))
+        except Exception:
+            pass
+
+        try:
+            z = float(visual.zValue())
+        except Exception:
+            pass
+
+        # max() elegirá mayor orden, luego menor área, luego mayor Z.
+        return (order, -area, z)
+
+    def _intersection_visual_candidates_at_scene_pos(self, scene_pos):
+        """Devuelve todas las interfases visibles que contienen scene_pos."""
+        candidates = []
+        seen = set()
+
+        def add_candidate(visual):
+            if visual is None:
+                return
+            try:
+                if not visual.isVisible():
+                    return
+            except Exception:
+                return
+
+            key = id(visual)
+            if key in seen:
+                return
+            seen.add(key)
+            candidates.append(visual)
+
+        # Items/hijos directamente bajo el cursor.
+        try:
+            for item in self.scene.items(scene_pos):
+                add_candidate(self._intersection_visual_from_item(item))
+        except Exception:
+            pass
+
+        # Respaldo geométrico: importante para proxies transparentes al mouse y
+        # para regiones de orden alto completamente contenidas en otras.
+        for visual in list(getattr(self, "_intersection_visuals", [])):
+            try:
+                if visual is None or not visual.isVisible():
+                    continue
+                local_pos = visual.mapFromScene(scene_pos)
+                if visual.path().contains(local_pos):
+                    add_candidate(visual)
+            except Exception:
+                continue
+
+        return candidates
+
+    def _intersection_visual_at_scene_pos(self, scene_pos):
+        """
+        Devuelve la interfase más específica bajo scene_pos. Si conviven una
+        interfase 2x y una 3x, siempre gana la de mayor orden.
+        """
+        candidates = self._intersection_visual_candidates_at_scene_pos(scene_pos)
+        if not candidates:
+            return None
+
+        try:
+            return max(candidates, key=self._intersection_visual_rank)
+        except Exception:
+            return candidates[0]
+
+    def _select_intersection_visual(self, inter):
+        """Selecciona una interfase visual y emite sus datos al panel."""
+        if inter is None:
+            return False
+
+        self._clear_selection_overlay()
+        self._highlight_intersection(inter)
+
+        iid = inter.data(0)
+        if not isinstance(iid, str) or not iid.startswith("I:"):
+            return False
+
+        model = self.intersection_registry.get(iid)
+        if model is None:
+            return False
+
+        try:
+            props_out = model.to_panel_dict(self.factor_registry)
+        except Exception:
+            props_out = {
+                "id": model.intersection_id,
+                "nombre_factor": model.name,
+                "tipo_factor": "Intersección",
+                "masa_critica": float(model.props.get("masa_critica", 0.0)),
+                "diversidad": float(model.props.get("diversidad", 0.0)),
+                "orden": float(model.props.get("orden", 0.0)),
+                "entropia": float(model.props.get("entropia", 0.0)),
+                "calidad": float(model.props.get("calidad", 0.0)),
+                "coef_valoracion": float(model.coef_valoracion),
+            }
+
+        self.shapeSelected.emit(props_out)
+        return True
+
     def mouseDoubleClickEvent(self, event):
-        # Solo para Main_frame (solo visual)
+        """
+        En MainFrame la selección ya se resuelve con un solo clic. Consumimos
+        el doble clic sobre una interfase para evitar que Qt cambie la selección
+        o dispare comportamientos secundarios.
+        """
         if not self.read_only_select or self.draw_mode != "Select" or event.button() != Qt.LeftButton:
             return super().mouseDoubleClickEvent(event)
 
         scene_pos = self.mapToScene(event.pos())
-        items = self.scene.items(scene_pos)
-
-        # Buscar intersección bajo el cursor
-        inter = None
-        for it in items:
-            if it in self._intersection_visuals:
-                inter = it
-                break
+        inter = self._intersection_visual_at_scene_pos(scene_pos)
 
         if inter is not None:
-            # limpiar highlight de figura
-            self._clear_selection_overlay()
-
-            # resaltar intersección
-            self._highlight_intersection(inter)
-
-            # ✅ ahora el item guarda SOLO intersection_id
-            iid = inter.data(0)
-
-            # defensivo: si no es string válido, no hacemos nada
-            if not isinstance(iid, str) or not iid.startswith("I:"):
-                event.accept()
-                return
-
-            # ✅ lookup en el registry (fuente de verdad)
-            model = self.intersection_registry.get(iid)
-            if model is None:
-                event.accept()
-                return
-
-            # ✅ emitir datos al panel desde el modelo
-            try:
-                props_out = model.to_panel_dict(self.factor_registry)
-            except Exception:
-                props_out = {
-                    "id": model.intersection_id,
-                    "nombre_factor": model.name,
-                    "tipo_factor": "Intersección",
-                    "masa_critica": float(model.props.get("masa_critica", 0.0)),
-                    "diversidad": float(model.props.get("diversidad", 0.0)),
-                    "orden": float(model.props.get("orden", 0.0)),
-                    "entropia": float(model.props.get("entropia", 0.0)),
-                    "calidad": float(model.props.get("calidad", 0.0)),
-                    "coef_valoracion": float(model.coef_valoracion),
-                }
-
-            self.shapeSelected.emit(props_out)
-
+            self._select_intersection_visual(inter)
             event.accept()
             return
 
         event.accept()
-        return super().mouseDoubleClickEvent(event)
+        return
 
 
     def mousePressEvent(self, event):
+        # Modo temporal "Pegar en un punto": el siguiente clic izquierdo
+        # fija el centro de la copia. Clic derecho cancela.
+        if getattr(self, "_paste_point_mode", False):
+            if event.button() == Qt.RightButton:
+                self._ignore_next_context_menu = True
+                self.cancel_paste_at_point()
+                event.accept()
+                return
+
+            if event.button() == Qt.LeftButton:
+                scene_pos = self.mapToScene(event.pos())
+                self._paste_point_mode = False
+                self.setCursor(Qt.ArrowCursor)
+
+                pasted = self.paste_copied_factor(target_scene_pos=scene_pos)
+
+                try:
+                    win = self.window()
+                    if hasattr(win, "statusBar"):
+                        if pasted is not None:
+                            win.statusBar().showMessage(
+                                "Factor pegado en la posición elegida.", 3000
+                            )
+                        else:
+                            win.statusBar().showMessage(
+                                "Pegado cancelado.", 2500
+                            )
+                except Exception:
+                    pass
+
+                event.accept()
+                return
+
         if self.pan_mode and event.button() == Qt.LeftButton:
             self._disable_background_autofit_for_manual_navigation()
             self._panning = True
@@ -1324,86 +2226,33 @@ class DrawingView(QGraphicsView):
             # A) MAIN_FRAME: SOLO VISUAL (click = figura)
             # =========================================================
             if self.read_only_select:
-                # click simple: siempre “figura”, nunca intersección
-                self._unhighlight_intersection()   # si había una intersección resaltada, se apaga
+                candidates = self._factor_candidates_from_scene_items(items)
 
-                clicked_shape = None
-                for it in items:
-                    editable = self._editable_from_clicked_item(it)
-                    if editable is not None and editable in self.shapes:
-                        clicked_shape = editable
-                        break
+                # En MainFrame una interfase tiene prioridad en el clic izquierdo:
+                # la consulta debe ser inmediata y no depender de un timeout ni
+                # de un doble clic. Alt+clic fuerza la selección de factores.
+                force_factor_selection = bool(event.modifiers() & Qt.AltModifier)
 
-                self._clear_selection_overlay()
+                if not force_factor_selection:
+                    inter = self._intersection_visual_at_scene_pos(scene_pos)
+                    if inter is not None:
+                        self._select_intersection_visual(inter)
+                        event.accept()
+                        return
 
-                if clicked_shape is not None:
-                    # no editable
-                    try:
-                        clicked_shape.setEditable(False)
-                    except Exception:
-                        pass
+                # Fuera de interfases (o con Alt presionado) se mantiene la
+                # selección de factores. Si hay varios, el menú abre de inmediato.
+                clicked_shape, selection_cancelled, _used_menu = self._resolve_factor_candidate(
+                    candidates,
+                    event=event,
+                )
 
-                    self._selected_shape = clicked_shape
-                    self.selectedShapeChanged.emit(clicked_shape)
+                if selection_cancelled:
+                    event.accept()
+                    return
 
-                    # overlay estético
-                    self._highlight_shape_readonly(clicked_shape)
-
-                    # props al panel (formato PLANO compatible con Main_frame.py)
-                    data_out = {"tipo": "figura"}
-
-                    try:
-                        factor_id = clicked_shape.get_id() if hasattr(clicked_shape, "get_id") else None
-                        data_out["id"] = factor_id
-
-                        model = self.factor_registry.get(int(factor_id)) if (factor_id is not None and hasattr(self, "factor_registry")) else None
-
-                        if model is not None:
-                            # --- Metadata ---
-                            data_out.update({
-                                "tipo_factor": model.tipo_factor,
-                                "componente": model.componente,
-                                "nombre_factor": model.nombre,
-                                "tipo_rol": model.tipo_rol,
-                                "tipo_permeabilidad": model.permeabilidad,
-                                "evaluacion_social": model.evaluacion_social,
-                            })
-
-                            # --- Props actuales ---
-                            data_out.update({
-                                "masa_critica": float(model.prev_props.get("masa_critica", 0.0)),
-                                "diversidad": float(model.prev_props.get("diversidad", 0.0)),
-                                "orden": float(model.prev_props.get("orden", 0.0)),
-                                "entropia": float(model.prev_props.get("entropia", 0.0)),
-                                "calidad": float(model.prev_props.get("calidad", 0.0)),
-                            })
-
-                            # --- Coefs ---
-                            data_out.update({
-                                "coef_crecimiento": float(model.coef_crecimiento),
-                                "coef_mantenimiento": float(model.coef_mantenimiento),
-                            })
-
-                            # opcional si tu panel los quiere:
-                            # data_out["I_raw"] = float(model.I_raw)
-                            # data_out["alive"] = bool(model.alive)
-
-                        else:
-                            # fallback transición (archivos viejos / modelo no creado)
-                            if hasattr(clicked_shape, "get_properties"):
-                                data_out.update(clicked_shape.get_properties())
-
-                    except Exception:
-                        if hasattr(clicked_shape, "get_properties"):
-                            data_out.update(clicked_shape.get_properties())
-
-                    self.shapeSelected.emit(data_out)
-
-                else:
-                    # click en vacío
-                    self._selected_shape = None
-                    self.selectedShapeChanged.emit(None)
-                    self.shapeSelected.emit({})
+                self._unhighlight_intersection()
+                self._apply_readonly_factor_selection(clicked_shape)
 
                 event.accept()
                 return
@@ -1429,21 +2278,48 @@ class DrawingView(QGraphicsView):
 
                         return super().mousePressEvent(event)
 
-            # 2) Si tocó una figura o segmento, seleccionarla.
-            editable = None
+            # 2) Si la figura actualmente seleccionada ya está en modo edición y
+            #    el usuario vuelve a presionar uno de SUS segmentos, ese gesto
+            #    tiene prioridad sobre la desambiguación. De este modo, después
+            #    de elegir un factor del menú es posible arrastrarlo normalmente
+            #    aunque existan otras figuras exactamente superpuestas.
+            #
+            #    Para volver a elegir otro factor superpuesto basta con hacer clic
+            #    en vacío (deseleccionar) y volver a pulsar sobre la zona común.
+            current_selected = getattr(self, "_selected_shape", None)
 
-            for it in items:
-                if it in self._intersection_visuals:
-                    continue
+            if current_selected is not None:
+                for it in items:
+                    if not isinstance(it, SegmentItem):
+                        continue
 
-                candidate = self._editable_from_clicked_item(it)
+                    editable = self._editable_from_clicked_item(it)
 
-                if candidate is not None and candidate in self.shapes:
-                    editable = candidate
-                    break
+                    if editable is current_selected and editable in self.shapes:
+                        self.editable_item = editable
+
+                        try:
+                            editable.setEditable(True)
+                        except Exception:
+                            pass
+
+                        self.begin_undo_transaction("Mover figura", MoveShapeCommand)
+                        return super().mousePressEvent(event)
+
+            # 3) Si tocó una o más figuras/segmentos y no estamos manipulando
+            #    directamente la figura ya seleccionada, resolver la selección.
+            candidates = self._factor_candidates_from_scene_items(items)
+            editable, selection_cancelled, used_menu = self._resolve_factor_candidate(
+                candidates,
+                event
+            )
+
+            # Cerrar el menú sin elegir no debe borrar la selección previa.
+            if selection_cancelled:
+                event.accept()
+                return
 
             if editable is not None:
-                self.begin_undo_transaction("Mover o editar figura", MoveShapeCommand)
                 if self._selected_shape is not None and self._selected_shape is not editable:
                     self._selected_shape.setEditable(False)
 
@@ -1452,9 +2328,18 @@ class DrawingView(QGraphicsView):
                 self.editable_item = editable
                 editable.setEditable(True)
 
+                # Cuando hubo desambiguación, este primer clic se usa únicamente
+                # para elegir el factor. No se lo mueve accidentalmente al cerrar
+                # el menú. Un clic/arrastre posterior conserva el comportamiento
+                # normal de edición.
+                if used_menu:
+                    event.accept()
+                    return
+
+                self.begin_undo_transaction("Mover o editar figura", MoveShapeCommand)
                 return super().mousePressEvent(event)
 
-            # 3) Recién acá, si no tocó ni handle ni figura, es click vacío.
+            # 4) Recién acá, si no tocó ni handle ni figura, es click vacío.
             if self._selected_shape is not None:
                 self._selected_shape.setEditable(False)
 
@@ -1487,7 +2372,11 @@ class DrawingView(QGraphicsView):
             # Freehand (cuando editable_item es None)
             new_id = self._allocate_shape_id()
 
-            current_edge = getattr(self, "edge_value", 0.0)
+            # Tomar siempre el valor actual visible en el panel como fuente
+            # de verdad al comenzar una nueva figura. Esto evita que una figura
+            # posterior reutilice un estado interno obsoleto.
+            current_edge = self._active_edge_value()
+            self.set_edge_value(current_edge)
 
             self.editable_item = EditablePathItem(self.pen, scene_pos, "Freehand", shape_id=new_id, edge_value_to_next=current_edge)
 
@@ -1581,6 +2470,11 @@ class DrawingView(QGraphicsView):
 
 
     def keyPressEvent(self, event):
+        if getattr(self, "_paste_point_mode", False) and event.key() == Qt.Key_Escape:
+            self.cancel_paste_at_point()
+            event.accept()
+            return
+
         if self.draw_mode == "Select" and self._selected_shape is not None:
             if event.key() in (Qt.Key_Delete, Qt.Key_Backspace):
                 h = self._current_selected_handle()
@@ -1687,6 +2581,383 @@ class DrawingView(QGraphicsView):
         while it is not None and not isinstance(it, EditablePathItem):
             it = it.parentItem()
         return it if isinstance(it, EditablePathItem) else None
+
+    def _factor_candidates_from_scene_items(self, items):
+        """
+        Devuelve, sin duplicados, los factores reales presentes bajo el cursor.
+
+        Un mismo factor puede aparecer varias veces en ``scene.items()`` porque
+        Qt también devuelve sus handles o segmentos hijos. Para la selección
+        desambiguada solo interesa el ``EditablePathItem`` padre.
+        """
+        candidates = []
+        seen = set()
+
+        for it in items or []:
+            try:
+                if it in getattr(self, "_intersection_visuals", []):
+                    continue
+            except Exception:
+                pass
+
+            editable = self._editable_from_clicked_item(it)
+
+            if editable is None or editable not in self.shapes:
+                continue
+
+            key = id(editable)
+            if key in seen:
+                continue
+
+            seen.add(key)
+            candidates.append(editable)
+
+        return candidates
+
+    def _factor_candidate_label(self, item) -> str:
+        """Etiqueta legible del selector: ID · componente · nombre."""
+        factor_id = None
+        component = "Sin componente"
+        name = "Sin nombre"
+
+        try:
+            factor_id = item.get_id() if hasattr(item, "get_id") else None
+        except Exception:
+            factor_id = None
+
+        model = None
+        try:
+            if factor_id is not None:
+                model = self.factor_registry.get(int(factor_id))
+        except Exception:
+            model = None
+
+        if model is not None:
+            component = str(getattr(model, "componente", "") or "Sin componente").strip()
+            name = str(getattr(model, "nombre", "") or "Sin nombre").strip()
+        elif hasattr(item, "get_properties"):
+            try:
+                props = item.get_properties() or {}
+                component = str(props.get("componente", "") or "Sin componente").strip()
+                name = str(props.get("nombre_factor", props.get("nombre", "")) or "Sin nombre").strip()
+            except Exception:
+                pass
+
+        # Evitar que un nombre muy largo haga inmanejable el menú.
+        if len(name) > 60:
+            name = name[:57] + "..."
+
+        fid_text = str(factor_id) if factor_id is not None else "—"
+        return f"ID {fid_text} · {component} · {name}"
+
+    def _exec_menu_immediate(self, menu, global_pos):
+        """Muestra un QMenu sin las animaciones de fade/slide de Qt.
+
+        En Windows, QMenu puede respetar los efectos UI_FadeMenu y
+        UI_AnimateMenu del estilo del sistema. Durante ese fade la ventana ya
+        existe pero todavía se compone con opacidad parcial, lo que produce la
+        sensacion de demora al intentar elegir una accion. Deshabilitamos esos
+        efectos solo mientras este menu esta abierto y restauramos la
+        configuracion anterior al cerrarlo.
+        """
+        previous = []
+
+        for attr_name in ("UI_AnimateMenu", "UI_FadeMenu"):
+            effect = getattr(Qt, attr_name, None)
+            if effect is None:
+                continue
+
+            try:
+                was_enabled = QApplication.isEffectEnabled(effect)
+                previous.append((effect, bool(was_enabled)))
+                QApplication.setEffectEnabled(effect, False)
+            except Exception:
+                pass
+
+        try:
+            # Evita una primera composicion incompleta del popup.
+            try:
+                menu.ensurePolished()
+                menu.adjustSize()
+                menu.setWindowOpacity(1.0)
+            except Exception:
+                pass
+
+            return menu.exec_(global_pos)
+        finally:
+            for effect, was_enabled in previous:
+                try:
+                    QApplication.setEffectEnabled(effect, was_enabled)
+                except Exception:
+                    pass
+
+
+    def _resolve_factor_candidate(self, candidates, event=None, global_pos=None):
+        """
+        Resuelve la selección cuando varias figuras ocupan el mismo punto.
+
+        Retorna ``(item, cancelled, used_menu)``:
+        - 0 candidatos -> (None, False, False)
+        - 1 candidato  -> selección directa
+        - 2+ candidatos -> menú contextual de desambiguación
+        """
+        candidates = list(candidates or [])
+
+        if not candidates:
+            return None, False, False
+
+        if len(candidates) == 1:
+            return candidates[0], False, False
+
+        menu = QMenu(self)
+        menu.setTitle("Seleccionar factor")
+
+        header = menu.addAction("Seleccionar factor")
+        header.setEnabled(False)
+        menu.addSeparator()
+
+        action_to_item = {}
+
+        for item in candidates:
+            action = menu.addAction(self._factor_candidate_label(item))
+            action_to_item[action] = item
+
+            # Marcar visualmente el factor actualmente seleccionado.
+            if item is getattr(self, "_selected_shape", None):
+                action.setCheckable(True)
+                action.setChecked(True)
+
+        if global_pos is None:
+            try:
+                global_pos = event.globalPos()
+            except Exception:
+                try:
+                    global_pos = self.viewport().mapToGlobal(event.pos())
+                except Exception:
+                    global_pos = self.viewport().mapToGlobal(self.viewport().rect().center())
+
+        chosen_action = self._exec_menu_immediate(menu, global_pos)
+
+        if chosen_action is None:
+            return None, True, True
+
+        chosen_item = action_to_item.get(chosen_action)
+        if chosen_item is None:
+            return None, True, True
+
+        return chosen_item, False, True
+
+    def _apply_readonly_factor_selection(self, clicked_shape):
+        """Aplica en MainFrame una seleccion de factor ya resuelta."""
+        self._clear_selection_overlay()
+
+        if clicked_shape is not None:
+            try:
+                clicked_shape.setEditable(False)
+            except Exception:
+                pass
+
+            self._selected_shape = clicked_shape
+            self.selectedShapeChanged.emit(clicked_shape)
+            self._highlight_shape_readonly(clicked_shape)
+
+            data_out = {"tipo": "figura"}
+
+            try:
+                factor_id = clicked_shape.get_id() if hasattr(clicked_shape, "get_id") else None
+                data_out["id"] = factor_id
+
+                model = self.factor_registry.get(int(factor_id)) if (factor_id is not None and hasattr(self, "factor_registry")) else None
+
+                if model is not None:
+                    data_out.update({
+                        "tipo_factor": model.tipo_factor,
+                        "componente": model.componente,
+                        "nombre_factor": model.nombre,
+                        "tipo_rol": model.tipo_rol,
+                        "tipo_permeabilidad": model.permeabilidad,
+                        "evaluacion_social": model.evaluacion_social,
+                        "masa_critica": float(model.prev_props.get("masa_critica", 0.0)),
+                        "diversidad": float(model.prev_props.get("diversidad", 0.0)),
+                        "orden": float(model.prev_props.get("orden", 0.0)),
+                        "entropia": float(model.prev_props.get("entropia", 0.0)),
+                        "calidad": float(model.prev_props.get("calidad", 0.0)),
+                        "coef_crecimiento": float(model.coef_crecimiento),
+                        "coef_mantenimiento": float(model.coef_mantenimiento),
+                    })
+                elif hasattr(clicked_shape, "get_properties"):
+                    data_out.update(clicked_shape.get_properties())
+
+            except Exception:
+                if hasattr(clicked_shape, "get_properties"):
+                    try:
+                        data_out.update(clicked_shape.get_properties())
+                    except Exception:
+                        pass
+
+            self.shapeSelected.emit(data_out)
+            return
+
+        self._selected_shape = None
+        self.selectedShapeChanged.emit(None)
+        self.shapeSelected.emit({})
+
+    def _notify_context_copy(self, info):
+        """Actualiza la UI principal luego de copiar desde el menú contextual."""
+        if not info:
+            return
+
+        try:
+            win = self.window()
+            if hasattr(win, "_update_copy_paste_actions"):
+                win._update_copy_paste_actions()
+
+            nombre = str(info.get("name", "") or "").strip()
+            fid = info.get("source_id", "")
+            detail = f"ID {fid}"
+            if nombre:
+                detail += f" · {nombre}"
+
+            if hasattr(win, "statusBar"):
+                win.statusBar().showMessage(
+                    f"Factor copiado: {detail}.", 3500
+                )
+        except Exception:
+            pass
+
+    def _notify_context_paste(self, pasted, at_point=False):
+        """Actualiza la UI principal luego de pegar desde menú contextual."""
+        if pasted is None:
+            return
+
+        try:
+            win = self.window()
+            if hasattr(win, "_update_copy_paste_actions"):
+                win._update_copy_paste_actions()
+            if hasattr(win, "statusBar"):
+                msg = (
+                    "Factor pegado en el punto elegido. Se creó un nuevo ID."
+                    if at_point
+                    else "Factor pegado en el mismo lugar. Se creó un nuevo ID."
+                )
+                win.statusBar().showMessage(msg, 3500)
+        except Exception:
+            pass
+
+    def contextMenuEvent(self, event):
+        """
+        Menú contextual de edición de factores.
+
+        - Sobre una figura: permite copiarla directamente, sin exigir una
+          selección previa. Si hay varias figuras superpuestas, el submenú
+          identifica cada factor mediante ID, componente y nombre.
+        - Sobre el lienzo: si existe una copia en memoria, permite pegarla en el
+          mismo lugar del original o directamente en el punto del clic derecho.
+        """
+        if getattr(self, "_ignore_next_context_menu", False):
+            self._ignore_next_context_menu = False
+            event.accept()
+            return
+
+        try:
+            scene_pos = self.mapToScene(event.pos())
+            items = self.scene.items(scene_pos)
+            candidates = self._factor_candidates_from_scene_items(items)
+        except Exception:
+            candidates = []
+            scene_pos = self.mapToScene(event.pos())
+
+        # MainFrame: clic derecho permite consultar directamente los factores
+        # que quedan debajo de una interfase. Se usa un menu PLANO, sin
+        # submenu, para evitar el retardo nativo de apertura de submenus de Qt
+        # y permitir seleccionar el factor con un unico clic adicional.
+        if self.read_only_select or not self.enable_drawing:
+            if not candidates:
+                return super().contextMenuEvent(event)
+
+            menu = QMenu(self)
+
+            header = menu.addAction("Seleccionar factor")
+            header.setEnabled(False)
+            menu.addSeparator()
+
+            action_to_item = {}
+
+            for item in candidates:
+                act = menu.addAction(self._factor_candidate_label(item))
+                action_to_item[act] = item
+
+                if item is getattr(self, "_selected_shape", None):
+                    act.setCheckable(True)
+                    act.setChecked(True)
+
+            chosen = self._exec_menu_immediate(menu, event.globalPos())
+            selected = action_to_item.get(chosen)
+
+            if selected is not None:
+                self._unhighlight_intersection()
+                self._apply_readonly_factor_selection(selected)
+
+            event.accept()
+            return
+
+        menu = QMenu(self)
+
+        # ---------------------------------------------------------
+        # Clic derecho sobre uno o varios factores: COPIAR
+        # ---------------------------------------------------------
+        if candidates:
+            if len(candidates) == 1:
+                item = candidates[0]
+                header = menu.addAction(self._factor_candidate_label(item))
+                header.setEnabled(False)
+                menu.addSeparator()
+                act_copy = menu.addAction("Copiar factor")
+                chosen = self._exec_menu_immediate(menu, event.globalPos())
+                if chosen is act_copy:
+                    info = self.copy_factor(item)
+                    self._notify_context_copy(info)
+                event.accept()
+                return
+
+            copy_menu = menu.addMenu("Copiar factor")
+            action_to_item = {}
+            for item in candidates:
+                act = copy_menu.addAction(self._factor_candidate_label(item))
+                action_to_item[act] = item
+
+            chosen = self._exec_menu_immediate(menu, event.globalPos())
+            item = action_to_item.get(chosen)
+            if item is not None:
+                info = self.copy_factor(item)
+                self._notify_context_copy(info)
+
+            event.accept()
+            return
+
+        # ---------------------------------------------------------
+        # Clic derecho sobre lienzo: PEGAR
+        # ---------------------------------------------------------
+        if self.has_factor_copy_buffer():
+            paste_menu = menu.addMenu("Pegar factor")
+            act_same = paste_menu.addAction("En el mismo lugar")
+            act_here = paste_menu.addAction("En este punto")
+
+            chosen = self._exec_menu_immediate(menu, event.globalPos())
+
+            if chosen is act_same:
+                pasted = self.paste_copied_factor(target_scene_pos=None)
+                self._notify_context_paste(pasted, at_point=False)
+            elif chosen is act_here:
+                pasted = self.paste_copied_factor(target_scene_pos=scene_pos)
+                self._notify_context_paste(pasted, at_point=True)
+
+            event.accept()
+            return
+
+        # Sin factor bajo el cursor ni contenido copiado: conservar el
+        # comportamiento estándar de Qt.
+        return super().contextMenuEvent(event)
 
     def apply_edge_value_to_selected_shape(self, value=None, width=None) -> bool:
         """
@@ -1834,6 +3105,456 @@ class DrawingView(QGraphicsView):
     def set_freehand_chaikin(self, val):
         self.freehand_chaikin_default = int(val)
 
+    # =================================================================
+    # Copiar / pegar factores
+    # =================================================================
+
+    def has_factor_copy_buffer(self) -> bool:
+        """Indica si existe un factor copiado dentro de la sesión actual."""
+        return isinstance(getattr(self, "_factor_copy_buffer", None), dict)
+
+    def _factor_item_copy_snapshot(self, item) -> dict:
+        """
+        Captura toda la información geométrica necesaria para recrear una figura.
+
+        La instantánea es independiente del proyecto serializado: además de los
+        puntos conserva posición del item, Freehand, valores de borde y grosores.
+        No conserva el ID porque cada pegado debe crear un factor nuevo.
+        """
+        if item is None or not hasattr(item, "to_dict"):
+            return {}
+
+        data = copy.deepcopy(item.to_dict() or {})
+        data.pop("id", None)
+
+        # zValue alto puede provenir únicamente de estar seleccionada/editable.
+        # No debe propagarse a la copia.
+        data.pop("z_value", None)
+
+        try:
+            pos = item.pos()
+            data["item_pos"] = [float(pos.x()), float(pos.y())]
+        except Exception:
+            data["item_pos"] = [0.0, 0.0]
+
+        try:
+            center = item.mapRectToScene(item.boundingRect()).boundingRect().center()
+            data["scene_center"] = [float(center.x()), float(center.y())]
+        except Exception:
+            data["scene_center"] = None
+
+        try:
+            data["initial_edge_value"] = float(
+                getattr(item, "_initial_edge_value", 0.0)
+            )
+        except Exception:
+            data["initial_edge_value"] = 0.0
+
+        try:
+            hs = item.handles() if hasattr(item, "handles") else []
+            handle_pens = []
+            edge_values = []
+
+            for h in hs:
+                try:
+                    pen = h.penToNext()
+                    handle_pens.append({
+                        "color": pen.color().name(),
+                        "width": float(pen.widthF()),
+                    })
+                except Exception:
+                    handle_pens.append({})
+
+                try:
+                    edge_values.append(float(h.edgeValueToNext()))
+                except Exception:
+                    edge_values.append(0.0)
+
+            data["handle_pens"] = handle_pens
+            data["edge_values"] = edge_values
+        except Exception:
+            data["handle_pens"] = []
+            data["edge_values"] = []
+
+        return data
+
+    def copy_factor(self, item=None):
+        """
+        Copia un factor concreto al portapapeles interno del editor.
+
+        Si ``item`` es None utiliza la figura seleccionada. Esto permite reutilizar
+        exactamente la misma lógica desde Ctrl+C y desde el menú contextual.
+        """
+        if item is None:
+            item = getattr(self, "_selected_shape", None)
+
+        if item is None or item not in getattr(self, "shapes", []):
+            return None
+
+        model = self.get_factor_model_for_item(item)
+        if model is None:
+            return None
+
+        geometry = self._factor_item_copy_snapshot(item)
+        factor_data = copy.deepcopy(self.factor_model_to_dialog_data(model))
+
+        if not geometry or not factor_data:
+            return None
+
+        # El ID de origen es solo informativo. El pegado nunca lo reutiliza.
+        source_id = int(getattr(model, "factor_id", item.get_id()))
+        factor_data.pop("factor_id", None)
+
+        self._factor_copy_buffer = {
+            "source_id": source_id,
+            "geometry": geometry,
+            "factor_data": factor_data,
+        }
+
+        try:
+            self.copyBufferChanged.emit()
+        except Exception:
+            pass
+
+        return {
+            "source_id": source_id,
+            "name": str(getattr(model, "nombre", "") or ""),
+            "component": str(getattr(model, "componente", "") or ""),
+        }
+
+    def copy_selected_factor(self):
+        """Copia la figura actualmente seleccionada."""
+        return self.copy_factor(getattr(self, "_selected_shape", None))
+
+    def _build_item_from_copy_snapshot(self, snapshot: dict, new_id: int, target_scene_pos=None):
+        """Reconstruye un EditablePathItem a partir del portapapeles interno."""
+        if not isinstance(snapshot, dict):
+            return None
+
+        points = snapshot.get("points", []) or []
+        if len(points) < 2:
+            return None
+
+        try:
+            qpoints = [QPointF(float(p[0]), float(p[1])) for p in points]
+        except Exception:
+            return None
+
+        try:
+            base_color = QColor(snapshot.get("pen_color", "#000000"))
+        except Exception:
+            base_color = QColor("#000000")
+
+        try:
+            base_width = float(snapshot.get("pen_width", 2.0))
+        except Exception:
+            base_width = 2.0
+
+        base_pen = QPen(base_color, base_width)
+        shape_type = str(snapshot.get("shape_type", "Freehand"))
+
+        try:
+            initial_edge = float(snapshot.get("initial_edge_value", 0.0))
+        except Exception:
+            initial_edge = 0.0
+
+        try:
+            new_item = EditablePathItem(
+                base_pen,
+                qpoints[0],
+                shape_type,
+                shape_id=int(new_id),
+                edge_value_to_next=initial_edge,
+            )
+        except Exception:
+            return None
+
+        # Freehand: restaurar parámetros antes de reconstruir la geometría.
+        freehand_data = snapshot.get("freehand", {}) or {}
+        if shape_type == "Freehand":
+            try:
+                new_item.min_step = float(freehand_data.get("min_step", 2.0))
+                new_item.rdp_eps = float(freehand_data.get("rdp_eps", 3.0))
+                new_item.chaikin = int(freehand_data.get("chaikin", 0))
+                new_item._manual_edit_applied = bool(
+                    freehand_data.get("manual_edit_applied", False)
+                )
+            except Exception:
+                pass
+
+        source_indices = (
+            freehand_data.get("base_source_indices", None)
+            if shape_type == "Freehand"
+            else None
+        )
+
+        try:
+            new_item.rebuild_from_points(
+                qpoints,
+                base_pen,
+                update_raw=False if shape_type == "Freehand" else True,
+                source_indices=source_indices,
+            )
+        except Exception:
+            return None
+
+        if shape_type == "Freehand":
+            try:
+                raw_original = [
+                    QPointF(float(p[0]), float(p[1]))
+                    for p in (freehand_data.get("raw_original_points", []) or [])
+                ]
+                raw_working = [
+                    QPointF(float(p[0]), float(p[1]))
+                    for p in (freehand_data.get("raw_working_points", []) or [])
+                ]
+
+                new_item._raw_original_points = (
+                    raw_original or [QPointF(p) for p in qpoints]
+                )
+                new_item._raw_working_points = (
+                    raw_working or [QPointF(p) for p in qpoints]
+                )
+
+                if source_indices:
+                    new_item._base_source_indices = [int(i) for i in source_indices]
+                else:
+                    new_item._base_source_indices = list(range(len(qpoints)))
+            except Exception:
+                new_item._raw_original_points = [QPointF(p) for p in qpoints]
+                new_item._raw_working_points = [QPointF(p) for p in qpoints]
+                new_item._base_source_indices = list(range(len(qpoints)))
+
+        try:
+            if bool(snapshot.get("closed", False)):
+                new_item.close(base_pen)
+        except Exception:
+            pass
+
+        # Restaurar posición global original antes de una posible traslación.
+        try:
+            pos = snapshot.get("item_pos", [0.0, 0.0]) or [0.0, 0.0]
+            new_item.setPos(QPointF(float(pos[0]), float(pos[1])))
+        except Exception:
+            new_item.setPos(QPointF(0.0, 0.0))
+
+        # Restaurar ancho de tramos y luego el valor semántico del borde.
+        try:
+            hs = new_item.handles() if hasattr(new_item, "handles") else []
+            handle_pens = snapshot.get("handle_pens", []) or []
+            edge_values = snapshot.get("edge_values", []) or []
+
+            for i, h in enumerate(hs):
+                width = base_width
+
+                if i < len(handle_pens):
+                    hp = handle_pens[i] or {}
+                    try:
+                        width = float(hp.get("width", base_width))
+                    except Exception:
+                        width = base_width
+
+                if i < len(edge_values):
+                    try:
+                        h.setEdgeValueToNext(float(edge_values[i]), width=width)
+                    except Exception:
+                        pass
+
+            try:
+                new_item._after_geometry_changed()
+            except Exception:
+                pass
+        except Exception:
+            pass
+
+        # Pegar en un punto: el punto elegido representa el centro visual de la
+        # figura. Calculamos el desplazamiento respecto del centro EN ESCENA que
+        # se guardó al copiar. Esta estrategia es más robusta que consultar
+        # mapRectToScene() antes de incorporar el nuevo item a la escena.
+        if target_scene_pos is not None:
+            try:
+                target = QPointF(target_scene_pos)
+                stored_center = snapshot.get("scene_center", None)
+
+                if (
+                    isinstance(stored_center, (list, tuple))
+                    and len(stored_center) >= 2
+                ):
+                    source_center = QPointF(
+                        float(stored_center[0]),
+                        float(stored_center[1]),
+                    )
+                else:
+                    # Fallback para buffers antiguos: como los factores no usan
+                    # rotación/escala propia, pos + centro local equivale al
+                    # centro de escena.
+                    local_center = new_item.boundingRect().center()
+                    source_center = new_item.pos() + local_center
+
+                delta_scene = target - source_center
+                new_item.setPos(new_item.pos() + delta_scene)
+            except Exception as e:
+                print(f"[paste factor point] No se pudo trasladar la copia: {e}")
+
+        try:
+            new_item.setEditable(False)
+        except Exception:
+            pass
+
+        return new_item
+
+    def paste_copied_factor(self, target_scene_pos=None):
+        """
+        Pega el factor copiado.
+
+        - target_scene_pos=None: conserva exactamente la posición original.
+        - target_scene_pos=QPointF: mueve el centro de la copia al punto elegido.
+
+        Antes de crear el nuevo factor se abre FactorDialog precargado para que
+        el usuario pueda cambiar componente, rol, propiedades, etc.
+        """
+        buffer = copy.deepcopy(getattr(self, "_factor_copy_buffer", None))
+        if not isinstance(buffer, dict):
+            return None
+
+        initial_data = copy.deepcopy(buffer.get("factor_data", {}) or {})
+        captured = {}
+
+        def save_callback(props):
+            captured.clear()
+            captured.update(copy.deepcopy(props or {}))
+
+        dlg = FactorDialog(
+            on_save_callback=save_callback,
+            parent=self.window(),
+            allowed_factors=self.current_factors,
+            categories_map=self.categories_map,
+            initial_data=initial_data,
+            edit_mode=False,
+        )
+
+        try:
+            dlg.setWindowTitle("Pegar factor")
+        except Exception:
+            pass
+
+        if not dlg.exec_():
+            return None
+
+        if not captured:
+            return None
+
+        before_state = self._capture_undo_state() if self._undo_stack is not None else None
+        new_id = self._allocate_shape_id()
+        new_item = self._build_item_from_copy_snapshot(
+            buffer.get("geometry", {}) or {},
+            new_id,
+            target_scene_pos=target_scene_pos,
+        )
+
+        if new_item is None:
+            return None
+
+        try:
+            self.scene.addItem(new_item)
+            self.shapes.append(new_item)
+        except Exception:
+            try:
+                self.scene.removeItem(new_item)
+            except Exception:
+                pass
+            return None
+
+        model = self.upsert_factor_for_item(new_item, captured)
+        if model is None:
+            self._remove_factor_item(new_item)
+            return None
+
+        # La copia solo debe quedar seleccionada/editable cuando el usuario
+        # realmente está trabajando con la herramienta Selección.
+        #
+        # IMPORTANTE:
+        # El menú contextual de copiar/pegar está disponible también mientras
+        # Polilínea, Forma libre, Pincel borde o Mano/Pan son la herramienta
+        # activa. En esos casos NO debemos asignar la copia a editable_item,
+        # porque editable_item es justamente el estado que las herramientas de
+        # dibujo utilizan para saber si hay una figura nueva en curso. Si se
+        # dejaba allí el factor pegado, la barra seguía mostrando Polilínea o
+        # Forma libre pero el siguiente clic intentaba continuar la figura
+        # pegada y parecía que la herramienta había quedado bloqueada.
+        normal_select_mode = (
+            self.draw_mode == "Select"
+            and not bool(getattr(self, "segment_paint_mode", False))
+            and not bool(getattr(self, "pan_mode", False))
+        )
+
+        try:
+            if new_item.isVisible() and normal_select_mode:
+                if self._selected_shape is not None and self._selected_shape is not new_item:
+                    self._selected_shape.setEditable(False)
+
+                self._selected_shape = new_item
+                self.editable_item = new_item
+                new_item.setEditable(True)
+                self.selectedShapeChanged.emit(new_item)
+
+            elif normal_select_mode:
+                # Si la capa del nuevo factor está oculta, no puede quedar
+                # seleccionado visualmente.
+                self.clear_selection_state(emit_empty=True)
+
+            else:
+                # Pegado contextual desde otra herramienta: conservar el modo
+                # activo y no contaminar su estado interno. La copia existe y
+                # participa del modelo, pero no pasa a ser editable_item.
+                try:
+                    new_item.setEditable(False)
+                except Exception:
+                    pass
+        except Exception:
+            pass
+
+        try:
+            self.refresh_intersections(immediate=True, reason="paste_factor")
+        except Exception:
+            pass
+
+        self.push_undo_from_before(before_state, "Pegar factor", CreateFactorCommand)
+        return new_item
+
+    def begin_paste_at_point(self) -> bool:
+        """Activa un modo de un solo clic para elegir dónde pegar la copia."""
+        if not self.has_factor_copy_buffer():
+            return False
+
+        self._paste_point_mode = True
+        self.setCursor(Qt.CrossCursor)
+        self.setFocus()
+        return True
+
+    def cancel_paste_at_point(self):
+        if not getattr(self, "_paste_point_mode", False):
+            return
+
+        self._paste_point_mode = False
+
+        try:
+            if self.pan_mode:
+                self.setCursor(Qt.OpenHandCursor)
+            elif getattr(self, "segment_paint_mode", False):
+                self.setCursor(Qt.CrossCursor)
+            else:
+                self.setCursor(Qt.ArrowCursor)
+        except Exception:
+            pass
+
+        try:
+            win = self.window()
+            if hasattr(win, "statusBar"):
+                win.statusBar().showMessage("Pegado en un punto cancelado.", 2500)
+        except Exception:
+            pass
+
     def _allocate_shape_id(self) -> int:
         v = int(getattr(self, "_next_shape_id", 1))
         self._next_shape_id = v + 1
@@ -1858,7 +3579,7 @@ class DrawingView(QGraphicsView):
 
         self._next_shape_id = max_id + 1
 
-    def _remove_factor_item(self, item):
+    def _remove_factor_item(self, item, sync_layers=True):
         """Remueve un factor de shapes, scene y factor_registry (si existe)."""
         if item is None:
             return
@@ -1882,6 +3603,12 @@ class DrawingView(QGraphicsView):
             self.scene.removeItem(item)
         except Exception:
             pass
+
+        if sync_layers:
+            try:
+                self._sync_layers_from_factors(emit=True, apply_visibility=True)
+            except Exception:
+                pass
 
     def get_factor_model_for_item(self, item):
         """
@@ -2071,6 +3798,11 @@ class DrawingView(QGraphicsView):
 
         try:
             item.setToolTip(f"{model.nombre} ({model.componente})")
+        except Exception:
+            pass
+
+        try:
+            self._sync_layers_from_factors(emit=True, apply_visibility=True)
         except Exception:
             pass
 
@@ -2892,7 +4624,15 @@ class DrawingView(QGraphicsView):
             pass
 
         # ------------------------------------------------------------
-        # 4. Recalcular intersecciones visuales
+        # 4. Reconstruir capas automáticas y aplicar su visibilidad
+        # ------------------------------------------------------------
+        try:
+            self._sync_layers_from_factors(emit=True, apply_visibility=True)
+        except Exception as e:
+            print(f"[load] No se pudieron reconstruir capas: {e}")
+
+        # ------------------------------------------------------------
+        # 5. Recalcular intersecciones visuales
         # ------------------------------------------------------------
         try:
             self.refresh_intersections(immediate=True, reason="load_scene_from_data")
@@ -2900,7 +4640,7 @@ class DrawingView(QGraphicsView):
             print(f"[load] No se pudieron recalcular intersecciones: {e}")
 
         # ------------------------------------------------------------
-        # 5. Refrescar vista
+        # 6. Refrescar vista
         # ------------------------------------------------------------
         try:
             self.scene.update()

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Calculadora de Diversidad - Modelo de Interfases</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; margin: 30px; background: #f4f7f6; }
+        .dim-box { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .explanation { font-style: italic; color: #555; font-size: 0.9em; margin-bottom: 15px; border-left: 3px solid #004a99; padding-left: 10px; }
+        .grid-inputs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; }
+        .input-group { display: flex; flex-direction: column; }
+        label { font-size: 11px; font-weight: bold; margin-bottom: 5px; }
+        input { padding: 8px; border: 1px solid #ccc; border-radius: 4px; }
+        .res-box { font-weight: bold; color: #004a99; margin-top: 20px; padding: 15px; background: #eef; border-radius: 5px; font-size: 1.2em; }
+    </style>
+</head>
+<body>
+    <h1>Factor 1: Población</h1>
+    
+    <div class="dim-box">
+        <h3>1. Dimensión Demográfica (Peso: 0.20)</h3>
+        <div class="explanation">Refiere a la composición de la población según sus rangos etarios.</div>
+        <div class="grid-inputs" id="dem-inputs"></div>
+    </div>
+
+    <div class="dim-box">
+        <h3>2. Dimensión Estructural (Peso: 0.35)</h3>
+        <div class="explanation">Refiere al nivel de ocupación laboral y condiciones socioeconómicas.</div>
+        <div class="grid-inputs" id="est-inputs"></div>
+    </div>
+
+    <div class="dim-box">
+        <h3>3. Dimensión de Vulnerabilidad (Peso: 0.45)</h3>
+        <div class="explanation">Refiere a la prevalencia de Necesidades Básicas Insatisfechas (NBI) en el área.</div>
+        <div class="grid-inputs" id="vul-inputs"></div>
+    </div>
+
+    <button onclick="calcularTodo()" style="padding:15px 30px; font-size:16px; background:#004a99; color:white; border:none; border-radius:5px; cursor:pointer;">Calcular Diversidad Final</button>
+    <div id="resultado"></div>
+
+    <script>
+        const config = {
+            dem: { label: "Demográfica", cats: ["0-3 años", "4-5 años", "6-12 años", "13-17 años", "18-29 años", "30-54 años", "55-69 años", "70+ años"] },
+            est: { label: "Estructural", cats: ["Desempleado", "Ocupado Informal", "Ocupado Formal"] },
+            vul: { label: "Vulnerabilidad", cats: [">50% NBI", "51-65% NBI", "66-75% NBI", "76%+ NBI"] }
+        };
+
+        function renderInputs() {
+            for (let key in config) {
+                let container = document.getElementById(key + '-inputs');
+                config[key].cats.forEach((cat, i) => {
+                    container.innerHTML += `
+                        <div class="input-group">
+                            <label>${cat}</label>
+                            <input type="number" id="${key}_${i}" value="0">
+                        </div>`;
+                });
+            }
+        }
+
+        function calcularShannon(arr) {
+            let total = arr.reduce((a, b) => a + b, 0);
+            if (total <= 0) return 0;
+            let h = 0;
+            arr.forEach(val => {
+                if (val > 0) {
+                    let p = val / total;
+                    h -= p * Math.log(p);
+                }
+            });
+            return h;
+        }
+
+        function normalizar(h, numCategorias) {
+            let hMax = Math.log(numCategorias);
+            let rel = hMax > 0 ? (h / hMax) : 0;
+            return 1 + (Math.min(rel, 1) * 6);
+        }
+
+        function calcularTodo() {
+            let getVals = (key) => config[key].cats.map((_, i) => parseFloat(document.getElementById(key + '_' + i).value || 0));
+            
+            let vDem = normalizar(calcularShannon(getVals('dem')), 8);
+            let vEst = normalizar(calcularShannon(getVals('est')), 3);
+            let vVul = normalizar(calcularShannon(getVals('vul')), 4);
+
+            let final = (0.20 * vDem) + (0.35 * vEst) + (0.45 * vVul);
+
+            document.getElementById('resultado').innerHTML = `
+                <div class="res-box">
+                    Resultados Normalizados (1-7):<br>
+                    Demográfica: ${vDem.toFixed(2)} | Estructural: ${vEst.toFixed(2)} | Vulnerabilidad: ${vVul.toFixed(2)}<br>
+                    <hr>
+                    DIVERSIDAD FINAL (Factor Población): ${final.toFixed(2)} / 7.00
+                </div>
+            `;
+        }
+
+        renderInputs();
+    </script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Calculadora Q - Ambiente Social</title>
+    <style>
+        body { font-family: sans-serif; background: #fdfbf7; padding: 20px; }
+        .container { max-width: 500px; margin: auto; background: white; padding: 20px; border-radius: 8px; border: 1px solid #ccc; }
+        input { width: 100%; margin-bottom: 10px; }
+        button { width: 100%; padding: 10px; background: #27ae60; color: white; border: none; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>Calidad de Ambiente Social (Q)</h2>
+        <p>Ingrese valores del 1 (bajo) al 7 (alto):</p>
+        <label>Cohesión Territorial (Ic):</label> <input type="number" id="Ic" min="1" max="7">
+        <label>Redes de Soporte (Ir):</label> <input type="number" id="Ir" min="1" max="7">
+        <label>Seguridad Percibida (Isp - 1=Baja, 7=Alta):</label> <input type="number" id="Isp" min="1" max="7">
+        <label>Diversidad (Id):</label> <input type="number" id="Id" min="1" max="7">
+        <label>Acceso a Espacio Público (Iap):</label> <input type="number" id="Iap" min="1" max="7">
+        <button onclick="calcular()">Calcular Calidad (Q)</button>
+        <h3 id="resultado"></h3>
+    </div>
+    <script>
+        function calcular() {
+            let Ic = parseFloat(document.getElementById('Ic').value);
+            let Ir = parseFloat(document.getElementById('Ir').value);
+            let Isp = parseFloat(document.getElementById('Isp').value);
+            let Id = parseFloat(document.getElementById('Id').value);
+            let Iap = parseFloat(document.getElementById('Iap').value);
+            
+            // Fórmula: Promedio simple normalizado
+            let q = (Ic + Ir + Isp + Id + Iap) / 5;
+            
+            document.getElementById('resultado').innerHTML = "Resultado de Calidad (Q): " + q.toFixed(2);
+        }
+    </script>
+</body>
+</html>

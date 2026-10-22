@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Calculadora: Valor del Suelo</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f4f8; padding: 20px; }
+        .container { max-width: 800px; background: #fff; padding: 30px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        h2 { color: #2c3e50; border-bottom: 2px solid #f1c40f; }
+        .dimension { margin-bottom: 25px; padding: 15px; border: 1px solid #dee2e6; border-radius: 5px; }
+        .help { font-size: 0.85em; color: #555; margin-bottom: 10px; font-style: italic; }
+        input[type="number"] { width: 60px; padding: 5px; }
+        .result-box { margin-top: 30px; padding: 20px; background: #f39c12; color: #fff; border-radius: 5px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Factor: Valor del Suelo - Diagnóstico</h2>
+    <p>Evalúe cómo el mercado y la percepción asignan valor a la interfase.</p>
+
+    <div class="dimension">
+        <strong>1. Dimensión Física (Localización/Infraestructura):</strong>
+        <p class="help">1 = Suelo carente de condiciones mínimas; 7 = Localización estratégica con servicios de élite.</p>
+        Valor (1-7): <input type="number" id="fisica" min="1" max="7" value="4" oninput="calcular()">
+    </div>
+
+    <div class="dimension">
+        <strong>2. Dimensión Social (Presión e Inclusión):</strong>
+        <p class="help">1 = Vacío de mercado/abandono; 7 = Gentrificación/exclusión por alta presión inmobiliaria.</p>
+        Valor (1-7): <input type="number" id="social" min="1" max="7" value="4" oninput="calcular()">
+    </div>
+
+    <div class="dimension">
+        <strong>3. Dimensión Simbólica (Prestigio/Desirabilidad):</strong>
+        <p class="help">1 = Estigmatización (percepción negativa); 7 = Alta aspiracionalidad (prestigio absoluto).</p>
+        Valor (1-7): <input type="number" id="simbolica" min="1" max="7" value="4" oninput="calcular()">
+    </div>
+
+    <div class="result-box">
+        <h3>Resultados:</h3>
+        <p>Orden (O): <span id="resOrden">4</span></p>
+        <p>Entropía (S): <span id="resEntropia">4</span></p>
+        <p id="diagnostico"></p>
+    </div>
+</div>
+
+<script>
+    function calcular() {
+        const f = parseInt(document.getElementById('fisica').value) || 0;
+        const s = parseInt(document.getElementById('social').value) || 0;
+        const si = parseInt(document.getElementById('simbolica').value) || 0;
+        const o = Math.round((f + s + si) / 3);
+        const entropia = 8 - o;
+
+        document.getElementById('resOrden').innerText = o;
+        document.getElementById('resEntropia').innerText = entropia;
+
+        const diag = (o <= 2) ? "Suelo marginal: La alta entropía denota descontrol del mercado o abandono sistemático." : 
+                     (o <= 4) ? "Valor equilibrado: Suelo accesible que permite una mezcla diversa de usos." : 
+                     "Suelo sobre-valorado: El exceso de orden (especulación) tiende a homogeneizar y excluir la diversidad.";
+        
+        document.getElementById('diagnostico').innerText = "Diagnóstico: " + diag;
+    }
+</script>
+</html>

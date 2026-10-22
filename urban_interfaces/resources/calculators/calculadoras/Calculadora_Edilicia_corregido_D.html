@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Calculadora de Masa Crítica Edilicia Integrada</title>
+    <style>
+        body { font-family: 'Cambria', serif; background: #fdfdfd; padding: 20px; color: #333; }
+        .container { max-width: 1100px; margin: auto; background: white; padding: 30px; border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.15); }
+        h1 { text-align: center; color: #2c3e50; }
+        .grid-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; }
+        .panel { background: #f9f9f9; padding: 20px; border-radius: 8px; border: 1px solid #dcdde1; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { border: 1px solid #bdc3c7; padding: 8px; text-align: center; }
+        th { background: #34495e; color: white; }
+        input { width: 80px; padding: 5px; text-align: center; }
+        button { background: #2980b9; color: white; border: none; padding: 15px; width: 100%; cursor: pointer; font-weight: bold; border-radius: 4px; margin-top: 15px; }
+        .highlight { background-color: #d5f5e3; border: 1px solid #2ecc71; padding: 10px; border-radius: 5px; }
+        .res-box { margin-top: 20px; padding: 15px; background: #2c3e50; color: white; border-radius: 5px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Panel Integrado: Masa Crítica Edilicia</h1>
+    <div class="grid-layout">
+        
+        <div class="panel">
+            <h3>A. Manzana de Referencia (Benchmark)</h3>
+            <label>H<sub>permitida</sub>:</label> <input type="number" id="hRef" value="14.0" step="0.5">
+            <table id="tblRef">
+                <tr><th>Nivel</th><th>m²</th><th>H_cm</th></tr>
+                <tr><td>PB</td><td><input type="number" class="ref-area" value="4480"></td><td><input type="number" class="ref-hmid" value="2.0"></td></tr>
+                <tr><td>N1</td><td><input type="number" class="ref-area" value="2560"></td><td><input type="number" class="ref-hmid" value="5.5"></td></tr>
+                <tr><td>N2</td><td><input type="number" class="ref-area" value="1920"></td><td><input type="number" class="ref-hmid" value="9.0"></td></tr>
+                <tr><td>N3</td><td><input type="number" class="ref-area" value="1280"></td><td><input type="number" class="ref-hmid" value="12.5"></td></tr>
+                <tr><td>N4</td><td><input type="number" class="ref-area" value="640"></td><td><input type="number" class="ref-hmid" value="16.0"></td></tr>
+                <tr><td>>5</td><td><input type="number" class="ref-area" value="0"></td><td><input type="number" class="ref-hmid" value="20.0"></td></tr>
+            </table>
+            <button class="highlight" onclick="fijarReferencia()">1. Calcular y Fijar MC<sub>ref</sub></button>
+            <div id="refResult" style="margin-top:10px; font-weight:bold;">MC<sub>ref</sub> actual: No fijado</div>
+        </div>
+
+        <div class="panel">
+            <h3>B. Nodo a Analizar</h3>
+            <table id="tblTarget">
+                <tr><th>Nivel</th><th>m²</th><th>H_cm</th></tr>
+                <tr><td>PB</td><td><input type="number" class="tgt-area" value="4480"></td><td><input type="number" class="tgt-hmid" value="2.0"></td></tr>
+                <tr><td>N1</td><td><input type="number" class="tgt-area" value="2560"></td><td><input type="number" class="tgt-hmid" value="5.5"></td></tr>
+                <tr><td>N2</td><td><input type="number" class="tgt-area" value="1920"></td><td><input type="number" class="tgt-hmid" value="9.0"></td></tr>
+                <tr><td>N3</td><td><input type="number" class="tgt-area" value="1280"></td><td><input type="number" class="tgt-hmid" value="12.5"></td></tr>
+                <tr><td>N4</td><td><input type="number" class="tgt-area" value="640"></td><td><input type="number" class="tgt-hmid" value="16.0"></td></tr>
+                <tr><td>>5</td><td><input type="number" class="tgt-area" value="0"></td><td><input type="number" class="tgt-hmid" value="20.0"></td></tr>
+            </table>
+            <button style="background:#2c3e50;" onclick="calcularNodo()">2. Calcular Nodo (Normalizado 1-7)</button>
+            <div id="resResult" class="res-box">Resultados: -</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let globalMcRef = 0;
+
+    function calcularVol(areas, hmids) {
+        let totalVol = 0; let sumVolHmid = 0;
+        for (let i = 0; i < areas.length; i++) {
+            let area = parseFloat(areas[i].value) || 0;
+            let hmid = parseFloat(hmids[i].value) || 0;
+            if (area > 0) {
+                let vol = area * 3.5;
+                totalVol += vol;
+                sumVolHmid += (vol * hmid);
+            }
+        }
+        return { vol: totalVol, hcm: totalVol > 0 ? sumVolHmid / totalVol : 0 };
+    }
+
+    function fijarReferencia() {
+        const hRef = parseFloat(document.getElementById('hRef').value);
+        const data = calcularVol(document.querySelectorAll('.ref-area'), document.querySelectorAll('.ref-hmid'));
+        let fc = data.hcm / hRef;
+        globalMcRef = data.vol * fc;
+        document.getElementById('refResult').innerText = "MC_ref fijado en: " + globalMcRef.toFixed(2);
+    }
+
+    function calcularNodo() {
+        if(globalMcRef === 0) { alert("¡Error! Primero debes calcular y fijar la Manzana de Referencia (Paso A)."); return; }
+        const hRef = parseFloat(document.getElementById('hRef').value);
+        const data = calcularVol(document.querySelectorAll('.tgt-area'), document.querySelectorAll('.tgt-hmid'));
+        
+        let fc = data.hcm / hRef;
+        let mce = data.vol * fc;
+        let imcn = mce / globalMcRef;
+        let scale = Math.min(Math.max(1 + (imcn * 6), 1), 7);
+
+        document.getElementById('resResult').innerHTML = 
+            `MC<sub>e</sub> Nodo: ${mce.toFixed(2)}<br>
+             Ratio vs Ref: ${imcn.toFixed(3)}<br>
+             Índice Normalizado (1-7): ${scale.toFixed(2)}`;
+    }
+</script>
+</body>
+</html>

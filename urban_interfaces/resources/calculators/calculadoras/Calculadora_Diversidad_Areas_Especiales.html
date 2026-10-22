@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Diversidad - Áreas Especiales</title>
+    <style>
+        body { font-family: sans-serif; margin: 30px; background: #fdfdfd; }
+        .dim-box { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #ccc; }
+        .res-box { font-weight: bold; color: #d35400; margin-top: 15px; font-size: 1.2em; }
+        .ref-box { background: #f9f9f9; border: 1px solid #ddd; padding: 10px; margin-top: 10px; font-size: 0.85em; color: #555; }
+        input { padding: 5px; width: 60px; margin: 2px; }
+    </style>
+</head>
+<body>
+    <h1>Factor 11: Áreas Especiales</h1>
+
+    <div class="dim-box">
+        <h3>1. Funcionalidad Interna (Peso: 0.40)</h3>
+        <p><small> Diversidad de sub-usos presentes (escala 1-10):</small></p>
+        <input type="number" id="func1"><input type="number" id="func2"><input type="number" id="func3">
+        <input type="number" id="func4"><input type="number" id="func5"><input type="number" id="func6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Uso único/monofuncional; 10 = Alta diversidad de actividades internas.</div>
+    </div>
+
+    <div class="dim-box">
+        <h3>2. Diferenciación Parcelaria (Peso: 0.30)</h3>
+        <p><small>Variabilidad en tamaño/forma de lotes respecto al entorno (escala 1-10):</small></p>
+        <input type="number" id="parc1"><input type="number" id="parc2"><input type="number" id="parc3">
+        <input type="number" id="parc4"><input type="number" id="parc5"><input type="number" id="parc6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Homogéneo al entorno; 10 = Morfología radicalmente distinta (ej. grandes huellas industriales).</div>
+    </div>
+
+    <div class="dim-box">
+        <h3>3. Asimilación/Conexión (Peso: 0.30)</h3>
+        <p><small>Nivel de apertura y conexión con el tejido urbano (escala 1-10):</small></p>
+        <input type="number" id="asim1"><input type="number" id="asim2"><input type="number" id="asim3">
+        <input type="number" id="asim4"><input type="number" id="asim5"><input type="number" id="asim6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Área cerrada/aislada; 10 = Integración sistémica completa con la trama urbana.</div>
+    </div>
+
+    <button onclick="calcularEspecial()" style="padding:15px 30px; cursor:pointer;">Calcular DI Áreas Especiales</button>
+    <div id="res-especial"></div>
+
+    <script>
+        function shannon(arr) {
+            let total = arr.reduce((a, b) => a + b, 0);
+            if (total === 0) return 0;
+            let h = 0;
+            arr.forEach(val => { if (val > 0) { let p = val / total; h -= p * Math.log(p); }});
+            return h;
+        }
+        function normalizar(h, n) {
+            let hMax = Math.log(n);
+            let rel = hMax > 0 ? (h / hMax) : 0;
+            return 1 + (Math.min(rel, 1) * 6);
+        }
+        function calcularEspecial() {
+            let func = [document.getElementById('func1').value, document.getElementById('func2').value, document.getElementById('func3').value, document.getElementById('func4').value, document.getElementById('func5').value, document.getElementById('func6').value].map(Number);
+            let parc = [document.getElementById('parc1').value, document.getElementById('parc2').value, document.getElementById('parc3').value, document.getElementById('parc4').value, document.getElementById('parc5').value, document.getElementById('parc6').value].map(Number);
+            let asim = [document.getElementById('asim1').value, document.getElementById('asim2').value, document.getElementById('asim3').value, document.getElementById('asim4').value, document.getElementById('asim5').value, document.getElementById('asim6').value].map(Number);
+
+            let vFunc = normalizar(shannon(func), 6);
+            let vParc = normalizar(shannon(parc), 6);
+            let vAsim = normalizar(shannon(asim), 6);
+
+            let final = (0.40 * vFunc) + (0.30 * vParc) + (0.30 * vAsim);
+
+            document.getElementById('res-especial').innerHTML = `
+                <p>Normalización (1-7): Funcional ${vFunc.toFixed(2)} | Parcelario ${vParc.toFixed(2)} | Asimilación ${vAsim.toFixed(2)}</p>
+                <div class="res-box">DI ÁREAS ESPECIALES: ${final.toFixed(2)} / 7.00</div>
+            `;
+        }
+    </script>
+</body>
+</html>

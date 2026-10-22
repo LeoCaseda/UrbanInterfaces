@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Calculadora Q - Accesibilidad Reforzada</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #fdfbf7; padding: 20px; }
+        .container { max-width: 650px; margin: auto; background: white; padding: 30px; border-radius: 8px; border: 1px solid #ccc; }
+        h2 { color: #2c3e50; border-bottom: 2px solid #2c3e50; padding-bottom: 10px; }
+        .ref-box { background: #eef2f7; padding: 10px; border-radius: 4px; font-size: 0.85em; margin-bottom: 15px; }
+        .input-group { margin-bottom: 15px; }
+        label { display: block; font-weight: bold; }
+        input { width: 100%; padding: 8px; box-sizing: border-box; }
+        button { width: 100%; padding: 12px; background: #2c3e50; color: white; border: none; cursor: pointer; }
+        #resultado { margin-top: 20px; font-size: 1.4em; text-align: center; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>Calidad de Accesibilidad (Q)</h2>
+        
+        <div class="ref-box">
+            <strong>Referencias para cálculo:</strong><br>
+            - Equipamiento: 400m (barrial) a 1000m (urbano).<br>
+            - Espacios Verdes: R = √Superficie.<br>
+            - Comercios: Diario (300m), Periódico (800m), Ocasional (2000m).
+        </div>
+
+        <div class="input-group">
+            <label>1. % Superficie servida por Equipamiento:</label>
+            <input type="number" id="F1" min="0" max="100">
+        </div>
+        <div class="input-group">
+            <label>2. Superficie Espacio Verde (m²) para calcular cobertura:</label>
+            <input type="number" id="evArea" placeholder="Ingrese superficie (m²)">
+        </div>
+        <div class="input-group">
+            <label>3. % Superficie servida por Comercios (Diario/Periódico/Ocasional):</label>
+            <input type="number" id="F3" min="0" max="100">
+        </div>
+        <div class="input-group">
+            <label>4. % Superficie servida por Transporte (Radio 300m):</label>
+            <input type="number" id="F4" min="0" max="100">
+        </div>
+
+        <button onclick="calcular()">Calcular Calidad (Q)</button>
+        <h3 id="resultado">Resultado de Calidad (Q): -</h3>
+    </div>
+
+    <script>
+        function calcular() {
+            let f1 = parseFloat(document.getElementById('F1').value) || 0;
+            let evArea = parseFloat(document.getElementById('evArea').value) || 0;
+            let f3 = parseFloat(document.getElementById('F3').value) || 0;
+            let f4 = parseFloat(document.getElementById('F4').value) || 0;
+
+            // El espacio verde genera un radio R = sqrt(Area)
+            // Asumimos que la superficie servida es el círculo resultante (Pi * R^2)
+            // Se normaliza respecto a una superficie de referencia teórica
+            let s_ev_servida = Math.PI * evArea; 
+            let f2 = Math.min(100, (s_ev_servida / 50000) * 100); // Normalizado base 50k m²
+
+            let avg = (f1 + f2 + f3 + f4) / 4;
+            let q = 1 + (avg / 100 * 6);
+            
+            document.getElementById('resultado').innerHTML = "Resultado de Calidad (Q): " + q.toFixed(2);
+        }
+    </script>
+</body>
+</html>

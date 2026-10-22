@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Diversidad - Confort</title>
+    <style>
+        body { font-family: sans-serif; margin: 30px; background: #fdfdfd; }
+        .dim-box { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #ccc; }
+        .res-box { font-weight: bold; color: #2980b9; margin-top: 15px; font-size: 1.2em; }
+        .ref-box { background: #f9f9f9; border: 1px solid #ddd; padding: 10px; margin-top: 10px; font-size: 0.85em; color: #555; }
+        input { padding: 5px; width: 60px; margin: 2px; }
+    </style>
+</head>
+<body>
+    <h1>Factor 10: Confort (Dimensión Ambiental)</h1>
+
+    <div class="dim-box">
+        <h3>1. Protección Radiante (Peso: 0.50)</h3>
+        <p><small>Diversidad de niveles de sombra/sol en 6 puntos de medición (escala 1-10):</small></p>
+        <input type="number" id="rad1"><input type="number" id="rad2"><input type="number" id="rad3">
+        <input type="number" id="rad4"><input type="number" id="rad5"><input type="number" id="rad6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Exposición solar total; 10 = Protección radiante total (sombra densa).</div>
+    </div>
+
+    <div class="dim-box">
+        <h3>2. Calidad Lumínica (Peso: 0.25)</h3>
+        <p><small>Diversidad en la calidad de iluminación en 6 sectores (escala 1-10):</small></p>
+        <input type="number" id="lum1"><input type="number" id="lum2"><input type="number" id="lum3">
+        <input type="number" id="lum4"><input type="number" id="lum5"><input type="number" id="lum6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Iluminación uniforme/plana; 10 = Alto contraste/acentuación lumínica.</div>
+    </div>
+
+    <div class="dim-box">
+        <h3>3. Protección Climática (Peso: 0.25)</h3>
+        <p><small>Diversidad de mitigación de viento/lluvia en 6 sectores (escala 1-10):</small></p>
+        <input type="number" id="prot1"><input type="number" id="prot2"><input type="number" id="prot3">
+        <input type="number" id="prot4"><input type="number" id="prot5"><input type="number" id="prot6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Exposición total al viento; 10 = Protección climática integral.</div>
+    </div>
+
+    <button onclick="calcularConfort()" style="padding:15px 30px; cursor:pointer;">Calcular DI Confort</button>
+    <div id="res-confort"></div>
+
+    <script>
+        function shannon(arr) {
+            let total = arr.reduce((a, b) => a + b, 0);
+            if (total === 0) return 0;
+            let h = 0;
+            arr.forEach(val => { if (val > 0) { let p = val / total; h -= p * Math.log(p); }});
+            return h;
+        }
+        function normalizar(h, n) {
+            let hMax = Math.log(n);
+            let rel = hMax > 0 ? (h / hMax) : 0;
+            return 1 + (Math.min(rel, 1) * 6);
+        }
+        function calcularConfort() {
+            let rad = [document.getElementById('rad1').value, document.getElementById('rad2').value, document.getElementById('rad3').value, document.getElementById('rad4').value, document.getElementById('rad5').value, document.getElementById('rad6').value].map(Number);
+            let lum = [document.getElementById('lum1').value, document.getElementById('lum2').value, document.getElementById('lum3').value, document.getElementById('lum4').value, document.getElementById('lum5').value, document.getElementById('lum6').value].map(Number);
+            let prot = [document.getElementById('prot1').value, document.getElementById('prot2').value, document.getElementById('prot3').value, document.getElementById('prot4').value, document.getElementById('prot5').value, document.getElementById('prot6').value].map(Number);
+
+            let vRad = normalizar(shannon(rad), 6);
+            let vLum = normalizar(shannon(lum), 6);
+            let vProt = normalizar(shannon(prot), 6);
+
+            let final = (0.50 * vRad) + (0.25 * vLum) + (0.25 * vProt);
+
+            document.getElementById('res-confort').innerHTML = `
+                <p>Normalización (1-7): Radiación ${vRad.toFixed(2)} | Lumínica ${vLum.toFixed(2)} | Protección ${vProt.toFixed(2)}</p>
+                <div class="res-box">DI CONFORT: ${final.toFixed(2)} / 7.00</div>
+            `;
+        }
+    </script>
+</body>
+</html>

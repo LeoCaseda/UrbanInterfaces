@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Calculadora: Factor Actividad en el Espacio Público</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f4f8; padding: 20px; }
+        .container { max-width: 800px; background: #fff; padding: 30px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        h2 { color: #2c3e50; border-bottom: 2px solid #27ae60; }
+        .dimension { margin-bottom: 25px; padding: 15px; border: 1px solid #dee2e6; border-radius: 5px; }
+        .help { font-size: 0.85em; color: #555; margin-bottom: 10px; font-style: italic; }
+        input[type="number"] { width: 60px; padding: 5px; }
+        .result-box { margin-top: 30px; padding: 20px; background: #27ae60; color: #fff; border-radius: 5px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Factor: Actividad en el Espacio Público</h2>
+    <p>Evalúe las dimensiones de actividad para determinar el estado de la interfase.</p>
+
+    <div class="dimension">
+        <strong>1. Dimensión Física (Capacidad de Flujos):</strong>
+        <p class="help">1 = Subutilización/Vacío; 7 = Saturación funcional (uso intensivo del suelo).</p>
+        Valor (1-7): <input type="number" id="fisica" min="1" max="7" value="4" oninput="calcular()">
+    </div>
+
+    <div class="dimension">
+        <strong>2. Dimensión Social (Diversidad de Agentes):</strong>
+        <p class="help">1 = Homogeneidad excluyente; 7 = Alta diversidad de usuarios y actividades intergeneracionales.</p>
+        Valor (1-7): <input type="number" id="social" min="1" max="7" value="4" oninput="calcular()">
+    </div>
+
+    <div class="dimension">
+        <strong>3. Dimensión Simbólica (Creatividad/Apropiación):</strong>
+        <p class="help">1 = Uso mecánico/sin rastro identitario; 7 = Apropiación simbólica activa y creativa.</p>
+        Valor (1-7): <input type="number" id="simbolica" min="1" max="7" value="4" oninput="calcular()">
+    </div>
+
+    <div class="result-box">
+        <h3>Resultados:</h3>
+        <p>Orden (O): <span id="resOrden">4</span></p>
+        <p>Entropía (S): <span id="resEntropia">4</span></p>
+        <p id="diagnostico"></p>
+    </div>
+</div>
+
+<script>
+    function calcular() {
+        const f = parseInt(document.getElementById('fisica').value) || 0;
+        const s = parseInt(document.getElementById('social').value) || 0;
+        const si = parseInt(document.getElementById('simbolica').value) || 0;
+        const o = Math.round((f + s + si) / 3);
+        const entropia = 8 - o;
+
+        document.getElementById('resOrden').innerText = o;
+        document.getElementById('resEntropia').innerText = entropia;
+
+        const diag = (o <= 2) ? "Estado de baja actividad: Potencial de entropía alto por desuso o abandono." : 
+                     (o <= 4) ? "Estado de vitalidad equilibrada: Espacio público como interfase viva." : 
+                     "Estado de sobre-regulación: El exceso de orden (control) inhibe la espontaneidad urbana.";
+        
+        document.getElementById('diagnostico').innerText = "Diagnóstico: " + diag;
+    }
+</script>
+</body>
+</html>

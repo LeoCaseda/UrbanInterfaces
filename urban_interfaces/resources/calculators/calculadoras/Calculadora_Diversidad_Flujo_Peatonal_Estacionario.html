@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Diversidad - Flujo Peatonal (Estacionario)</title>
+    <style>
+        body { font-family: sans-serif; margin: 30px; background: #f9f9f9; }
+        .dim-box { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #ddd; }
+        .res-box { font-weight: bold; color: #8e44ad; margin-top: 15px; font-size: 1.2em; }
+        .note { background: #f3e5f5; padding: 12px; border-left: 5px solid #8e44ad; margin-bottom: 20px; font-size: 0.9em; }
+        input { padding: 5px; width: 60px; margin: 2px; }
+    </style>
+</head>
+<body>
+    <h1>Factor 7: Flujo Peatonal (Estacionario)</h1>
+    
+    <div class="note">
+        <strong>Referencia:</strong> Ingrese el número de personas o intensidad observada en 6 puntos de estancia distintos. 
+        Las dimensiones miden la diversidad de actividades (ej: ocio, espera, social), la diversidad de grupos presentes y la calidad del soporte ambiental[cite: 74, 96].
+    </div>
+
+    <div class="dim-box">
+        <h3>1. Tipología de Actividades (Peso: 0.40)</h3>
+        <input type="number" id="act1"><input type="number" id="act2"><input type="number" id="act3">
+        <input type="number" id="act4"><input type="number" id="act5"><input type="number" id="act6">
+    </div>
+
+    <div class="dim-box">
+        <h3>2. Diversidad de Grupos Sociales (Peso: 0.35)</h3>
+        <input type="number" id="grp1"><input type="number" id="grp2"><input type="number" id="grp3">
+        <input type="number" id="grp4"><input type="number" id="grp5"><input type="number" id="grp6">
+    </div>
+
+    <div class="dim-box">
+        <h3>3. Calidad de Soporte Ambiental (Peso: 0.25)</h3>
+        <input type="number" id="conf1"><input type="number" id="conf2"><input type="number" id="conf3">
+        <input type="number" id="conf4"><input type="number" id="conf5"><input type="number" id="conf6">
+    </div>
+
+    <button onclick="calcularEstacionario()" style="padding:15px 30px; cursor:pointer;">Calcular DI Estacionario</button>
+    <div id="res-estacionario"></div>
+
+    <script>
+        function shannon(arr) {
+            let total = arr.reduce((a, b) => a + b, 0);
+            if (total === 0) return 0;
+            let h = 0;
+            arr.forEach(val => { if (val > 0) { let p = val / total; h -= p * Math.log(p); }});
+            return h;
+        }
+        function normalizar(h, n) {
+            let hMax = Math.log(n);
+            let rel = hMax > 0 ? (h / hMax) : 0;
+            return 1 + (Math.min(rel, 1) * 6);
+        }
+        function calcularEstacionario() {
+            let act = [document.getElementById('act1').value, document.getElementById('act2').value, document.getElementById('act3').value, document.getElementById('act4').value, document.getElementById('act5').value, document.getElementById('act6').value].map(Number);
+            let grp = [document.getElementById('grp1').value, document.getElementById('grp2').value, document.getElementById('grp3').value, document.getElementById('grp4').value, document.getElementById('grp5').value, document.getElementById('grp6').value].map(Number);
+            let conf = [document.getElementById('conf1').value, document.getElementById('conf2').value, document.getElementById('conf3').value, document.getElementById('conf4').value, document.getElementById('conf5').value, document.getElementById('conf6').value].map(Number);
+
+            let vAct = normalizar(shannon(act), 6);
+            let vGrp = normalizar(shannon(grp), 6);
+            let vConf = normalizar(shannon(conf), 6);
+
+            let final = (0.40 * vAct) + (0.35 * vGrp) + (0.25 * vConf);
+
+            document.getElementById('res-estacionario').innerHTML = `
+                <p>Normalización (1-7): Actividades ${vAct.toFixed(2)} | Grupos ${vGrp.toFixed(2)} | Soporte ${vConf.toFixed(2)}</p>
+                <div class="res-box">DI ESTACIONARIO: ${final.toFixed(2)} / 7.00</div>
+            `;
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Calculadora Q - Parcelario</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #fdfbf7; padding: 20px; }
+        .container { max-width: 600px; margin: auto; background: white; padding: 30px; border-radius: 8px; border: 1px solid #ccc; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        h2 { color: #d35400; border-bottom: 2px solid #d35400; padding-bottom: 10px; }
+        .input-group { margin-bottom: 20px; }
+        label { display: block; font-weight: bold; margin-bottom: 5px; }
+        .desc { font-size: 0.85em; color: #555; margin-bottom: 5px; font-style: italic; }
+        input { width: 100%; padding: 8px; box-sizing: border-box; border: 1px solid #ddd; border-radius: 4px; }
+        button { width: 100%; padding: 12px; background: #d35400; color: white; border: none; cursor: pointer; border-radius: 4px; }
+        #resultado { margin-top: 20px; font-size: 1.4em; text-align: center; font-weight: bold; background: #f9f9f9; padding: 15px; border-radius: 4px; border: 1px solid #ddd; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>Calidad de Parcelario (Q)</h2>
+        <p>Evalúe del 1 (rígido/excluyente) al 7 (poroso/flexible):</p>
+        
+        <div class="input-group">
+            <label>1. Granularidad y Mixidad (Ig)</label>
+            <div class="desc">¿Existe variedad en el tamaño de las parcelas que permita diversas escalas de uso e inversión?</div>
+            <input type="number" id="Ig" min="1" max="7" step="0.1">
+        </div>
+        <div class="input-group">
+            <label>2. Permeabilidad Parcelaria (Ip)</label>
+            <div class="desc">¿Los límites permiten la relación visual y funcional con el espacio público o son muros ciegos?</div>
+            <input type="number" id="Ip" min="1" max="7" step="0.1">
+        </div>
+        <div class="input-group">
+            <label>3. Potencial de Edificabilidad (Ie)</label>
+            <div class="desc">¿La normativa permite una arquitectura que aporte calidad y vida a la interfase urbana?</div>
+            <input type="number" id="Ie" min="1" max="7" step="0.1">
+        </div>
+        <div class="input-group">
+            <label>4. Flexibilidad de Agregación (If)</label>
+            <div class="desc">Capacidad de unir o subdividir lotes para adaptarse a demandas futuras.</div>
+            <input type="number" id="If" min="1" max="7" step="0.1">
+        </div>
+        <div class="input-group">
+            <label>5. Legibilidad del Límite (Il)</label>
+            <div class="desc">Calidad del encuentro entre frente de parcela y espacio público (fachadas activas).</div>
+            <input type="number" id="Il" min="1" max="7" step="0.1">
+        </div>
+        <button onclick="calcular()">Calcular Calidad (Q)</button>
+        <div id="resultado">Resultado de Calidad (Q): -</div>
+    </div>
+    <script>
+        function calcular() {
+            let Ig = parseFloat(document.getElementById('Ig').value) || 0;
+            let Ip = parseFloat(document.getElementById('Ip').value) || 0;
+            let Ie = parseFloat(document.getElementById('Ie').value) || 0;
+            let If = parseFloat(document.getElementById('If').value) || 0;
+            let Il = parseFloat(document.getElementById('Il').value) || 0;
+            let q = (Ig + Ip + Ie + If + Il) / 5;
+            document.getElementById('resultado').innerHTML = "Resultado de Calidad (Q): " + q.toFixed(2);
+        }
+    </script>
+</body>
+</html>

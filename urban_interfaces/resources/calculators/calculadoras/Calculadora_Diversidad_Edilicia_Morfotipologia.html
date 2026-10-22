@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Diversidad - Tipología Edilicia</title>
+    <style>
+        body { font-family: sans-serif; margin: 30px; background: #fdfdfd; }
+        .dim-box { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #ccc; }
+        .res-box { font-weight: bold; color: #8e44ad; margin-top: 15px; font-size: 1.2em; }
+        .ref-box { background: #f9f9f9; border: 1px solid #ddd; padding: 10px; margin-top: 10px; font-size: 0.85em; color: #555; }
+        input { padding: 5px; width: 60px; margin: 2px; }
+    </style>
+</head>
+<body>
+    <h1>Factor 25: Tipología Edilicia</h1>
+
+    <div class="dim-box">
+        <h3>1. Morfología de Implantación (Peso: 0.40)</h3>
+        <p><small>Diversidad de tipos de implantación en 6 manzanas (1-10):</small></p>
+        <input type="number" id="mor1"><input type="number" id="mor2"><input type="number" id="mor3">
+        <input type="number" id="mor4"><input type="number" id="mor5"><input type="number" id="mor6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Morfología única (ej. solo medianeras); 10 = Alta mezcla de tipos (torres, tiras, patios).</div>
+    </div>
+
+    <div class="dim-box">
+        <h3>2. Antigüedad y Estilo (Peso: 0.30)</h3>
+        <p><small>Variabilidad en la estratificación histórica en 6 manzanas (1-10):</small></p>
+        <input type="number" id="ant1"><input type="number" id="ant2"><input type="number" id="ant3">
+        <input type="number" id="ant4"><input type="number" id="ant5"><input type="number" id="ant6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Construcción coetánea/uniforme; 10 = Alta estratificación histórica.</div>
+    </div>
+
+    <div class="dim-box">
+        <h3>3. Flexibilidad Interna (Peso: 0.30)</h3>
+        <p><small>Grado de adaptabilidad del espacio construido (1-10):</small></p>
+        <input type="number" id="flex1"><input type="number" id="flex2"><input type="number" id="flex3">
+        <input type="number" id="flex4"><input type="number" id="flex5"><input type="number" id="flex6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Inadaptable; 10 = Altamente adaptable/reconvertible.</div>
+    </div>
+
+    <button onclick="calcularTipologia()" style="padding:15px 30px; cursor:pointer;">Calcular DI Tipología</button>
+    <div id="res-tipo"></div>
+
+    <script>
+        function shannon(arr) {
+            let total = arr.reduce((a, b) => a + b, 0);
+            if (total === 0) return 0;
+            let h = 0;
+            arr.forEach(val => { if (val > 0) { let p = val / total; h -= p * Math.log(p); }});
+            return h;
+        }
+        function normalizar(h, n) {
+            let hMax = Math.log(n);
+            let rel = hMax > 0 ? (h / hMax) : 0;
+            return 1 + (Math.min(rel, 1) * 6);
+        }
+        function calcularTipologia() {
+            let mor = [document.getElementById('mor1').value, document.getElementById('mor2').value, document.getElementById('mor3').value, document.getElementById('mor4').value, document.getElementById('mor5').value, document.getElementById('mor6').value].map(Number);
+            let ant = [document.getElementById('ant1').value, document.getElementById('ant2').value, document.getElementById('ant3').value, document.getElementById('ant4').value, document.getElementById('ant5').value, document.getElementById('ant6').value].map(Number);
+            let flex = [document.getElementById('flex1').value, document.getElementById('flex2').value, document.getElementById('flex3').value, document.getElementById('flex4').value, document.getElementById('flex5').value, document.getElementById('flex6').value].map(Number);
+
+            let vMor = normalizar(shannon(mor), 6);
+            let vAnt = normalizar(shannon(ant), 6);
+            let vFlex = normalizar(shannon(flex), 6);
+
+            let final = (0.40 * vMor) + (0.30 * vAnt) + (0.30 * vFlex);
+
+            document.getElementById('res-tipo').innerHTML = `
+                <p>Normalización (1-7): Morfología ${vMor.toFixed(2)} | Antigüedad ${vAnt.toFixed(2)} | Flexibilidad ${vFlex.toFixed(2)}</p>
+                <div class="res-box">DI TIPOLOGÍA EDILICIA: ${final.toFixed(2)} / 7.00</div>
+            `;
+        }
+    </script>
+</body>
+</html>

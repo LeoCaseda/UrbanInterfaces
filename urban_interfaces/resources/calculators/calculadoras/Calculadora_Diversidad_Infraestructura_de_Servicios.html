@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Diversidad - Infraestructura de Servicios</title>
+    <style>
+        body { font-family: sans-serif; margin: 30px; background: #fdfdfd; }
+        .dim-box { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #ccc; }
+        .res-box { font-weight: bold; color: #2980b9; margin-top: 15px; font-size: 1.2em; }
+        .ref-box { background: #f9f9f9; border: 1px solid #ddd; padding: 10px; margin-top: 10px; font-size: 0.85em; color: #555; }
+        input { padding: 5px; width: 60px; margin: 2px; }
+    </style>
+</head>
+<body>
+    <h1>Factor 19: Infraestructura de Servicios</h1>
+
+    <div class="dim-box">
+        <h3>1. Redes de Saneamiento y Agua (Peso: 0.50)</h3>
+        <p><small>Diversidad en cobertura/calidad de saneamiento en 6 zonas (1-10):</small></p>
+        <input type="number" id="san1"><input type="number" id="san2"><input type="number" id="san3">
+        <input type="number" id="san4"><input type="number" id="san5"><input type="number" id="san6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Deficiente/ausente; 10 = Cobertura total y moderna en todas las redes.</div>
+    </div>
+
+    <div class="dim-box">
+        <h3>2. Tipología de Pavimentos (Peso: 0.25)</h3>
+        <p><small>Variabilidad en tipo de calzada en 6 tramos (1-10):</small></p>
+        <input type="number" id="pav1"><input type="number" id="pav2"><input type="number" id="pav3">
+        <input type="number" id="pav4"><input type="number" id="pav5"><input type="number" id="pav6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Homogéneo (todo igual); 10 = Alta diversidad funcional (permite escurrimiento y jerarquización).</div>
+    </div>
+
+    <div class="dim-box">
+        <h3>3. Redes de Energía/Gas (Peso: 0.25)</h3>
+        <p><small>Estabilidad y diversidad de fuentes en 6 zonas (1-10):</small></p>
+        <input type="number" id="gas1"><input type="number" id="gas2"><input type="number" id="gas3">
+        <input type="number" id="gas4"><input type="number" id="gas5"><input type="number" id="gas6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Precario; 10 = Red moderna, redundante y eficiente.</div>
+    </div>
+
+    <button onclick="calcularServicios()" style="padding:15px 30px; cursor:pointer;">Calcular DI Servicios</button>
+    <div id="res-servicios"></div>
+
+    <script>
+        function shannon(arr) {
+            let total = arr.reduce((a, b) => a + b, 0);
+            if (total === 0) return 0;
+            let h = 0;
+            arr.forEach(val => { if (val > 0) { let p = val / total; h -= p * Math.log(p); }});
+            return h;
+        }
+        function normalizar(h, n) {
+            let hMax = Math.log(n);
+            let rel = hMax > 0 ? (h / hMax) : 0;
+            return 1 + (Math.min(rel, 1) * 6);
+        }
+        function calcularServicios() {
+            let san = [document.getElementById('san1').value, document.getElementById('san2').value, document.getElementById('san3').value, document.getElementById('san4').value, document.getElementById('san5').value, document.getElementById('san6').value].map(Number);
+            let pav = [document.getElementById('pav1').value, document.getElementById('pav2').value, document.getElementById('pav3').value, document.getElementById('pav4').value, document.getElementById('pav5').value, document.getElementById('pav6').value].map(Number);
+            let gas = [document.getElementById('gas1').value, document.getElementById('gas2').value, document.getElementById('gas3').value, document.getElementById('gas4').value, document.getElementById('gas5').value, document.getElementById('gas6').value].map(Number);
+
+            let vSan = normalizar(shannon(san), 6);
+            let vPav = normalizar(shannon(pav), 6);
+            let vGas = normalizar(shannon(gas), 6);
+
+            let final = (0.50 * vSan) + (0.25 * vPav) + (0.25 * vGas);
+
+            document.getElementById('res-servicios').innerHTML = `
+                <p>Normalización (1-7): Saneamiento ${vSan.toFixed(2)} | Pavimentos ${vPav.toFixed(2)} | Energía/Gas ${vGas.toFixed(2)}</p>
+                <div class="res-box">DI SERVICIOS: ${final.toFixed(2)} / 7.00</div>
+            `;
+        }
+    </script>
+</body>
+</html>

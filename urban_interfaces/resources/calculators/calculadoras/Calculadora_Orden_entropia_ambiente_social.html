@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Calculadora: Factor Ambiente Social</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f4f8; padding: 20px; }
+        .container { max-width: 800px; background: #fff; padding: 30px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        h2 { color: #2c3e50; border-bottom: 2px solid #3498db; }
+        .dimension { margin-bottom: 25px; padding: 15px; border: 1px solid #dee2e6; border-radius: 5px; }
+        .help { font-size: 0.85em; color: #555; margin-bottom: 10px; font-style: italic; }
+        input[type="number"] { width: 60px; padding: 5px; }
+        .result-box { margin-top: 30px; padding: 20px; background: #2c3e50; color: #fff; border-radius: 5px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Factor: Ambiente Social - Diagnóstico</h2>
+    <p>Evalúe cada dimensión de 1 a 7 para determinar el estado del ambiente social.</p>
+
+    <div class="dimension">
+        <strong>1. Dimensión Física (Soporte del encuentro):</strong>
+        <p class="help">1 = Espacio público deteriorado o inexistente; 7 = Infraestructura urbana óptima que promueve la reunión social.</p>
+        Valor (1-7): <input type="number" id="fisica" min="1" max="7" value="4" oninput="calcular()">
+    </div>
+
+    <div class="dimension">
+        <strong>2. Dimensión Social (Intensidad de red):</strong>
+        <p class="help">1 = Aislamiento/Conflictividad; 7 = Redes sociales densas, solidarias y proactivas.</p>
+        Valor (1-7): <input type="number" id="social" min="1" max="7" value="4" oninput="calcular()">
+    </div>
+
+    <div class="dimension">
+        <strong>3. Dimensión Simbólica (Clima de convivencia):</strong>
+        <p class="help">1 = Hostilidad/Desconfianza total; 7 = Convivencia armoniosa basada en el respeto y la confianza mutua.</p>
+        Valor (1-7): <input type="number" id="simbolica" min="1" max="7" value="4" oninput="calcular()">
+    </div>
+
+    <div class="result-box">
+        <h3>Resultados:</h3>
+        <p>Orden (O): <span id="resOrden">4</span></p>
+        <p>Entropía (S): <span id="resEntropia">4</span></p>
+        <p id="diagnostico"></p>
+    </div>
+</div>
+
+<script>
+    function calcular() {
+        const f = parseInt(document.getElementById('fisica').value) || 0;
+        const s = parseInt(document.getElementById('social').value) || 0;
+        const si = parseInt(document.getElementById('simbolica').value) || 0;
+        const o = Math.round((f + s + si) / 3);
+        const entropia = 8 - o;
+
+        document.getElementById('resOrden').innerText = o;
+        document.getElementById('resEntropia').innerText = entropia;
+
+        const diag = (o <= 2) ? "Ambiente de alta entropía crítica: Riesgo de ruptura del tejido social." : 
+                     (o <= 4) ? "Ambiente resiliente: Equilibrio entre estructura y espontaneidad social." : 
+                     "Ambiente de orden rígido: Estabilidad mecánica que puede inhibir la diversidad social.";
+        
+        document.getElementById('diagnostico').innerText = "Diagnóstico: " + diag;
+    }
+</script>
+</body>
+</html>

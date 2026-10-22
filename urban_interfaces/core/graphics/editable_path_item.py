@@ -441,6 +441,11 @@ class EditablePathItem(QGraphicsObject):
         self._internal_offset_items = []
         self._internal_offset_enabled = True
 
+        # Regiones de escena donde el offset del factor es sustituido visualmente
+        # por el offset derivado de una interfase. Son solo máscaras de render:
+        # no modifican valores de borde ni geometría del factor.
+        self._internal_offset_exclusion_scene_paths = []
+
         # Segmentos visuales usados para dibujar la curva suavizada con colores por tramo.
         # Cada item representa un pequeño tramo de la curva Chaikin.
         self._visual_segment_items = []
@@ -617,10 +622,44 @@ class EditablePathItem(QGraphicsObject):
         return seg
 
 
-    def rebuild_from_points(self, points: list, pen: QPen, update_raw: bool = True, source_indices: list | None = None):
+    def rebuild_from_points(
+        self,
+        points: list,
+        pen: QPen,
+        update_raw: bool = True,
+        source_indices: list | None = None,
+        edge_values: list | None = None,
+    ):
+        """
+        Reconstruye la geometría base.
+
+        ``edge_values`` es opcional y, cuando se informa, contiene el valor
+        semántico de borde que sale desde cada punto hacia el siguiente.
+        Esto evita inferir nuevamente el valor a partir del color del ``QPen``
+        (que solo permite distinguir positivo/no positivo y pierde el número
+        exacto, además de convertir valores negativos en 0).
+        """
 
         if not points or len(points) < 2:
             return
+
+        normalized_edge_values = None
+        if edge_values is not None:
+            try:
+                normalized_edge_values = [float(v) for v in edge_values]
+            except Exception:
+                normalized_edge_values = None
+
+            if normalized_edge_values is not None and len(normalized_edge_values) != len(points):
+                normalized_edge_values = None
+
+        def edge_value_at(index):
+            if normalized_edge_values is None:
+                return None
+            try:
+                return normalized_edge_values[index]
+            except Exception:
+                return None
 
         was_closed = bool(getattr(self, "_closed", False))
         was_editing = bool(getattr(self, "_editing", False))
@@ -636,16 +675,33 @@ class EditablePathItem(QGraphicsObject):
             self._closed = False
             self._default_pen = QPen(pen)
 
-            h0 = HandleItem(points[0], radius=4.0, parent=self, pen_to_next=self._default_pen)
+            h0 = HandleItem(
+                points[0],
+                radius=4.0,
+                parent=self,
+                pen_to_next=self._default_pen,
+                edge_value_to_next=edge_value_at(0),
+            )
             self._connect_handle(h0)
             self._handles.append(h0)
 
-            for pt in points[1:]:
-                h_new = HandleItem(pt, radius=4.0, parent=self, pen_to_next=self._default_pen)
+            for point_index, pt in enumerate(points[1:], start=1):
+                h_new = HandleItem(
+                    pt,
+                    radius=4.0,
+                    parent=self,
+                    pen_to_next=self._default_pen,
+                    edge_value_to_next=edge_value_at(point_index),
+                )
                 self._connect_handle(h_new)
 
                 h_last = self._handles[-1]
-                h_last.setPenToNext(pen)
+
+                # Compatibilidad con llamadas antiguas que solo informaban QPen.
+                # Si tenemos valores semánticos explícitos, no debemos pisarlos
+                # volviendo a inferirlos desde el color.
+                if normalized_edge_values is None:
+                    h_last.setPenToNext(pen)
 
                 seg = SegmentItem(h_last, h_new, parent=self)
                 self._segments.append(seg)
@@ -746,6 +802,76 @@ class EditablePathItem(QGraphicsObject):
                 values.append(0.0)
 
         return values
+
+
+    def boundary_segments_scene(self) -> list:
+        """
+        Devuelve los tramos del borde REAL/VISUAL de la figura en coordenadas
+        de escena, junto con el valor de borde y su segmento base de origen.
+
+        Esta API se usa para derivar los bordes de las interfases. No persiste
+        información nueva: los valores siguen viviendo únicamente en los
+        segmentos del factor.
+
+        En Freehand con Chaikin, cada pequeño tramo visual se asocia al
+        segmento base más cercano, exactamente con el mismo criterio usado
+        para colorear el borde y calcular el offset interno.
+        """
+        visual_pts = list(self._get_visual_points() or [])
+        base_pts = list(self._get_base_points() or [])
+
+        if len(visual_pts) < 2 or len(base_pts) < 2:
+            return []
+
+        closed = bool(getattr(self, "_closed", False))
+        seg_count = len(visual_pts) if closed else len(visual_pts) - 1
+
+        if seg_count <= 0:
+            return []
+
+        out = []
+
+        for i in range(seg_count):
+            a = visual_pts[i]
+            b = visual_pts[(i + 1) % len(visual_pts)]
+
+            # Identificar el segmento base del que proviene este tramo visual.
+            if len(visual_pts) == len(base_pts):
+                base_idx = int(i)
+            else:
+                mid = QPointF(
+                    (a.x() + b.x()) / 2.0,
+                    (a.y() + b.y()) / 2.0,
+                )
+                base_idx = int(self._nearest_base_segment_index(mid, base_pts))
+
+            try:
+                edge_value = float(self._edge_value_for_base_segment(base_idx))
+            except Exception:
+                edge_value = 0.0
+
+            try:
+                sa = self.mapToScene(a)
+                sb = self.mapToScene(b)
+            except Exception:
+                sa = QPointF(a)
+                sb = QPointF(b)
+
+            # Evitar tramos degenerados.
+            dx = float(sb.x()) - float(sa.x())
+            dy = float(sb.y()) - float(sa.y())
+            if (dx * dx + dy * dy) <= 1e-16:
+                continue
+
+            out.append({
+                "visual_segment_index": int(i),
+                "base_segment_index": int(base_idx),
+                "edge_value": float(edge_value),
+                "a": (float(sa.x()), float(sa.y())),
+                "b": (float(sb.x()), float(sb.y())),
+            })
+
+        return out
 
 
     def has_custom_edge_values(self, eps: float = 1e-9) -> bool:
@@ -1070,11 +1196,17 @@ class EditablePathItem(QGraphicsObject):
             pts3 = pts2 if len(pts2) >= 2 else raw
             idx3 = idx2 if len(pts2) >= 2 else list(range(len(raw)))
 
+        # Durante el dibujo inicial de una figura Freehand todos sus tramos
+        # nacen con el mismo valor numérico. La simplificación no debe degradar
+        # ese valor a 1/0 por inferencia de color.
+        initial_edge_value = float(getattr(self, "_initial_edge_value", 0.0))
+
         self.rebuild_from_points(
             pts3,
             self._default_pen,
             update_raw=False,
-            source_indices=idx3
+            source_indices=idx3,
+            edge_values=[initial_edge_value] * len(pts3),
         )
 
         self._sync_visual_path()
@@ -1346,6 +1478,61 @@ class EditablePathItem(QGraphicsObject):
             return target_path
 
 
+    def set_internal_offset_exclusion_paths(self, scene_paths):
+        """
+        Define regiones (en coordenadas de escena) que deben recortarse del
+        offset interno del factor.
+
+        Se usa cuando una interfase visible hereda un tramo de borde: el dato
+        original del factor se conserva, pero su banda de offset deja de
+        dibujarse dentro de la interfase para evitar superposición visual.
+        """
+        clean = []
+        for path in list(scene_paths or []):
+            try:
+                if path is not None and not path.isEmpty():
+                    clean.append(QPainterPath(path))
+            except Exception:
+                continue
+
+        self._internal_offset_exclusion_scene_paths = clean
+        self._sync_internal_offset()
+
+    def clear_internal_offset_exclusion_paths(self):
+        self.set_internal_offset_exclusion_paths([])
+
+    def _apply_internal_offset_exclusions(self, path):
+        """Recorta del path local las máscaras de interfase dadas en escena."""
+        if path is None or path.isEmpty():
+            return path
+
+        masks = list(getattr(self, "_internal_offset_exclusion_scene_paths", []) or [])
+        if not masks:
+            return path
+
+        try:
+            inv, ok = self.sceneTransform().inverted()
+        except Exception:
+            return path
+
+        if not ok:
+            return path
+
+        result = QPainterPath(path)
+        result.setFillRule(Qt.WindingFill)
+
+        for scene_path in masks:
+            try:
+                local_mask = inv.map(scene_path)
+                if local_mask is not None and not local_mask.isEmpty():
+                    result = result.subtracted(local_mask)
+                    result.setFillRule(Qt.WindingFill)
+            except Exception:
+                continue
+
+        return result
+
+
     def _create_internal_offset_item(self, path, edge_value):
         """
         Crea el item gráfico final del offset interno.
@@ -1572,7 +1759,14 @@ class EditablePathItem(QGraphicsObject):
                 )
 
         # ------------------------------------------------------------
-        # 7. Crear como máximo dos capas visuales.
+        # 7. Recortar las zonas absorbidas visualmente por interfases.
+        #    Los valores originales de borde permanecen intactos.
+        # ------------------------------------------------------------
+        positive_path = self._apply_internal_offset_exclusions(positive_path)
+        negative_path = self._apply_internal_offset_exclusions(negative_path)
+
+        # ------------------------------------------------------------
+        # 8. Crear como máximo dos capas visuales.
         # ------------------------------------------------------------
         positive_item = self._create_internal_offset_item(
             positive_path,

@@ -51,6 +51,7 @@ QLineEdit, QComboBox, QDoubleSpinBox, QSpinBox {
     font-size: 13px; 
 }
 QLineEdit#ReadOnly { background: #1e293b; color: #94a3b8; font-weight: bold; border: 1px solid #334155; }
+QLineEdit#NIAField { background: #1e293b; color: #38bdf8; font-size: 16px; font-weight: 700; border: 1px solid #2563eb; }
 QComboBox::drop-down { border: 0px; padding-right: 10px; }
 QComboBox QAbstractItemView { background: #1e293b; color: #e5e7eb; border: 1px solid #334155; selection-background-color: #2563eb; selection-color: white; padding: 4px; outline: 0px; }
 QComboBox QAbstractItemView::item:disabled { color: #93a3b8; background: #0b1220; }
@@ -295,5 +296,49 @@ QWidget#LoginFrame QFrame#HomeFooter {
     background-color: #0b1220; border: none; border-top: 1px solid #334155;
 }
 QWidget#LoginFrame QLabel#HomeFooterLabel { color: #94a3b8; font-size: 10px; }
+QWidget#LoginFrame QLabel#HomeFooterSeparator { color: #475569; font-size: 10px; }
+QWidget#LoginFrame QLabel#HomeLicenseLabel { color: #cbd5e1; font-size: 10px; }
 QWidget#LoginFrame QLabel#HomeStatusDot { color: #3b82f6; font-size: 12px; }
+
+
+/* =======================================================
+   CAPAS - CONTROL COMPACTO TIPO CAD
+   ======================================================= */
+QToolButton#LayersButton {
+    background: #111827;
+    color: #e2e8f0;
+    border: 1px solid #334155;
+    border-radius: 4px;
+    padding: 4px 8px;
+    font-weight: 600;
+}
+QToolButton#LayersButton:hover {
+    background: #1e293b;
+    border-color: #475569;
+}
+QToolButton#LayersQuickToggle {
+    background: #111827;
+    color: #93c5fd;
+    border: 1px solid #334155;
+    border-radius: 4px;
+    padding: 3px;
+    font-weight: 700;
+}
+QToolButton#LayersQuickToggle:hover {
+    background: #1e293b;
+    border-color: #475569;
+    color: #dbeafe;
+}
+QWidget#LayersPopupPanel {
+    background: #1e293b;
+}
+QWidget#LayerRow {
+    background: #111827;
+    border: 1px solid #334155;
+    border-radius: 4px;
+}
+QWidget#LayerRow:hover {
+    background: #172033;
+    border-color: #475569;
+}
 """
