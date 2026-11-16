@@ -2,6 +2,7 @@ import sys
 import os
 import pandas as pd  
 import json
+import copy
 from PyQt5.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, 
     QMenuBar, QAction, QComboBox, QLabel, QPushButton, QFrame, 
@@ -20,6 +21,7 @@ from ..utils.component_catalog import (
 
 from ..utils.paths import project_root, resource_path, rules_dir
 from ..application.services.rule_requirement_service import RuleRequirementService
+from .guided_tour import launch_guided_tour, offer_tour_once
 
 PROJECT_ROOT = str(project_root())
 
@@ -426,6 +428,176 @@ class RulesFrameWindow(QMainWindow):
         self._load_current_grid_from_memory()
         self.last_saved_state = self._get_current_state_string()
 
+        offer_tour_once(
+            self,
+            "rules",
+            "¿Querés conocer el editor de reglas?",
+            "Este recorrido explica cómo elegir componentes, recorrer sus combinaciones "
+            "y configurar las relaciones en la matriz.",
+            self.start_guided_tour,
+        )
+
+    def _tutorial_rule_cell(self):
+        """La celda Masa Crítica / Orden admite condiciones en ambos tipos de relación."""
+        widget = self.matriz_widgets.get((0, 1))
+        return widget if isinstance(widget, MatrixCellWidget) else None
+
+    def _capture_tutorial_condition(self):
+        """Captura solo la celda de práctica; no altera otras reglas del usuario."""
+        cell = self._tutorial_rule_cell()
+        if cell is None:
+            return None
+        key = self._get_combination_key(self.combo_f1.currentText(), self.combo_f2.currentText())
+        snapshot = {
+            "key": key,
+            "value": copy.deepcopy(self._ui_to_df().at[1, 2]),
+            "rows": sum(isinstance(cell.rows_layout.itemAt(i).widget(), ConditionRow)
+                        for i in range(cell.rows_layout.count())),
+        }
+        self._tutorial_condition_practice_active = True
+        return snapshot
+
+    def _check_tutorial_condition(self, snapshot):
+        if not isinstance(snapshot, dict):
+            return False
+        key = self._get_combination_key(self.combo_f1.currentText(), self.combo_f2.currentText())
+        if key != snapshot["key"]:
+            return False
+        cell = self._tutorial_rule_cell()
+        if cell is None:
+            return False
+        current_rows = sum(isinstance(cell.rows_layout.itemAt(i).widget(), ConditionRow)
+                           for i in range(cell.rows_layout.count()))
+        return current_rows > snapshot["rows"]
+
+    def _restore_tutorial_condition(self, snapshot):
+        """Al dejar la práctica, deshace SOLO su celda, incluso al omitir el tutorial.
+
+        Preserva el resto de las reglas y cualquier cambio previo sin guardar.
+        """
+        self._tutorial_condition_practice_active = False
+        if not isinstance(snapshot, dict):
+            return
+        key = snapshot["key"]
+        current_key = self._get_combination_key(self.combo_f1.currentText(), self.combo_f2.currentText())
+        if key == current_key:
+            # Capturar el resto de la matriz como está ahora; restaurar SOLO (MC, Orden).
+            data = self._ui_to_df()
+            data.at[1, 2] = copy.deepcopy(snapshot["value"])
+            self._df_to_ui(data)
+            self.all_combinations_data[key] = data.copy(deep=True)
+        else:
+            # Si se cambió de par, la matriz vieja pudo volcarse a memoria.
+            stored = self.all_combinations_data.get(key)
+            if stored is not None:
+                stored.at[1, 2] = copy.deepcopy(snapshot["value"])
+
+    def start_guided_tour(self):
+        """Recorrido práctico; las modificaciones de entrenamiento se deshacen."""
+        steps = [
+            {
+                "title": "Conocer el catálogo",
+                "description": (
+                    "La aplicación utiliza 32 componentes fijos. El catálogo te ayuda a "
+                    "identificar el componente que participa en cada relación."
+                ),
+                "target": self.btn_ver_mas,
+                "instruction": "Hacé clic en Ver más para observar el catálogo completo.",
+            },
+        ]
+        if self.project_scope_mode:
+            steps.append({
+                "title": "Relaciones requeridas por el proyecto",
+                "description": (
+                    "Este editor está asociado a un proyecto y solo muestra combinaciones "
+                    "necesarias. Por eso los dos selectores están bloqueados: usá las flechas "
+                    "Anterior y Siguiente para navegar entre ellas."
+                ),
+                "target": self.btn_next,
+                "instruction": "Observá los componentes del par activo en la parte superior.",
+            })
+            if len(self._required_pairs) > 1:
+                steps.append({
+                    "title": "Practicar la navegación entre combinaciones",
+                    "description": "Pulsá Siguiente (el del editor de reglas, no el del tutorial).",
+                    "target": self.btn_next,
+                    "capture": lambda: self._required_pair_index,
+                    "check": lambda old: self._required_pair_index != old,
+                    "instruction": "La flecha del editor cambia el par de componentes activo.",
+                })
+        else:
+            steps.extend([
+                {
+                    "title": "Elegir el primer componente",
+                    "description": "Elegí un componente distinto en el primer selector.",
+                    "target": self.combo_f1,
+                    "capture": lambda: self.combo_f1.currentIndex(),
+                    "check": lambda old: self.combo_f1.currentIndex() != old,
+                    "instruction": "Al cambiarlo, se actualiza la combinación y su matriz.",
+                },
+                {
+                    "title": "Elegir el segundo componente",
+                    "description": (
+                        "Seleccioná otro componente en el segundo selector. Podés "
+                        "trabajar con relaciones internas o entre componentes diferentes."
+                    ),
+                    "target": self.combo_f2,
+                    "capture": lambda: self.combo_f2.currentIndex(),
+                    "check": lambda old: self.combo_f2.currentIndex() != old,
+                    "instruction": "La matriz inferior representa el par que elegiste.",
+                },
+            ])
+        steps.extend([
+            {
+                "title": "Interpretar la matriz de relaciones",
+                "description": (
+                    "Las filas y columnas corresponden a Masa Crítica, Orden, Calidad, "
+                    "Entropía y Diversidad. Una celda define las condiciones de esa relación; "
+                    "los campos Int. y Prob. ajustan su intensidad y probabilidad."
+                ),
+                "target": self.matriz_container,
+                "before": lambda: self.global_scroll.ensureWidgetVisible(self.matriz_container, 16, 16),
+                "instruction": "Los coeficientes y las propiedades autorreforzantes usan otras celdas.",
+            },
+            {
+                "title": "Agregar una condición de prueba",
+                "description": (
+                    "En la celda Masa Crítica → Orden, pulsá Ag. para crear una condición. "
+                    "La práctica es temporal: al continuar, retroceder u omitir el recorrido "
+                    "se restaurará ESTA celda, sin guardar cambios."
+                ),
+                "target": lambda: (self._tutorial_rule_cell().btn_add
+                                   if self._tutorial_rule_cell() is not None else self.matriz_container),
+                "before": lambda: self.global_scroll.ensureWidgetVisible(
+                    self._tutorial_rule_cell().btn_add, 16, 16
+                ) if self._tutorial_rule_cell() is not None else None,
+                "capture": self._capture_tutorial_condition,
+                "check": self._check_tutorial_condition,
+                "cleanup": self._restore_tutorial_condition,
+                "instruction": "Hacé clic en Ag. de la celda resaltada. Siguiente se habilita al agregar la fila.",
+            },
+            {
+                "title": "Conectores y parámetros",
+                "description": (
+                    "Si una celda tiene varias condiciones, aparecen conectores AND, OR y XOR. "
+                    "Int. y Prob. controlan la intensidad y probabilidad de la relación. "
+                    "La condición temporal anterior ya fue retirada automáticamente."
+                ),
+                "target": self.matriz_container,
+                "instruction": "Podés inspeccionar los controles sin modificar las reglas actuales.",
+            },
+            {
+                "title": "Guardar una configuración real",
+                "description": (
+                    "Usá Opciones → Guardar o Guardar como para persistir reglas reales. "
+                    "La práctica del tutorial no queda almacenada en el archivo."
+                ),
+                "target": self.menuBar(),
+                "instruction": "Guardá únicamente cuando quieras conservar las reglas de tu proyecto.",
+            },
+        ])
+        launch_guided_tour(self, "rules", steps)
+
     def _init_ui(self):
         central_widget = QWidget(self)
         self.setCentralWidget(central_widget)
@@ -584,6 +756,11 @@ class RulesFrameWindow(QMainWindow):
         guardar_como_action = QAction(QIcon(), "Guardar como...", self)
         guardar_como_action.triggered.connect(self._guardar_como)
         opciones_menu.addAction(guardar_como_action)
+
+        ayuda_menu = menu_bar.addMenu("Ayuda")
+        self.act_guided_tour = ayuda_menu.addAction("Recorrido guiado de reglas")
+        self.act_guided_tour.setToolTip("Conocer la configuración de combinaciones y relaciones.")
+        self.act_guided_tour.triggered.connect(self.start_guided_tour)
 
     def _set_icon(self):
         icon_path = resource_path("images", "logo_interfases.ico")
@@ -1112,6 +1289,10 @@ class RulesFrameWindow(QMainWindow):
             return False
         
     def _guardar_archivo(self):
+        if getattr(self, "_tutorial_condition_practice_active", False):
+            QMessageBox.information(self, "Práctica en curso",
+                                    "Terminá o salteá la práctica antes de guardar reglas.")
+            return
         # En modo proyecto, Guardar confirma el snapshot asociado al proyecto.
         # Login_Frame escucha la señal y lo persiste dentro del JSON activo.
         if self.project_scope_mode:
@@ -1169,6 +1350,10 @@ class RulesFrameWindow(QMainWindow):
             self._show_styled_info("Error", f"Ocurrió un error: {e}", QMessageBox.Critical)
     
     def _guardar_como(self):
+        if getattr(self, "_tutorial_condition_practice_active", False):
+            QMessageBox.information(self, "Práctica en curso",
+                                    "Terminá o salteá la práctica antes de guardar reglas.")
+            return
         # 1. Pedir el nombre usando tu propia función de Input estilizada
         nombre, ok = self._show_styled_input(
             "Guardar Reglas", 
@@ -1220,6 +1405,10 @@ class RulesFrameWindow(QMainWindow):
             self._show_styled_info("Error", f"{str(e)}", QMessageBox.Critical)
 
     def _abrir_archivo(self):
+        if getattr(self, "_tutorial_condition_practice_active", False):
+            QMessageBox.information(self, "Práctica en curso",
+                                    "Terminá o salteá la práctica antes de abrir otras reglas.")
+            return
         start_dir = str(rules_dir(create=True))
         path, _ = QFileDialog.getOpenFileName(self, "Abrir Reglas", start_dir, "Archivos JSON (*.json)")
         if not path: return
@@ -1319,6 +1508,11 @@ class RulesFrameWindow(QMainWindow):
         return False
     
     def closeEvent(self, event):
+        # No comparar ni persistir una condición temporal del tutorial.
+        if getattr(self, "_tutorial_condition_practice_active", False):
+            controller = getattr(self, "_guided_tour_controller", None)
+            if controller is not None:
+                controller.close()  # Revierte la celda antes de confirmar el cierre.
         """
         Maneja el cierre de la ventana de forma segura e inteligente:
         1. Bloquea la salida si no hay reglas mínimas.

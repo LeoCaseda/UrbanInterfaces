@@ -1,0 +1,158 @@
+{
+  "caso": "GEO-05",
+  "fecha_utc": "2026-11-12T22:32:22+00:00",
+  "metodo": "IntersectionService.compute_exclusive_intersections + referencia Shapely directa",
+  "alcance": "Dos estados JSON guardados desde DrawingFrame; una figura Freehand cerrada y suavizada superpuesta con una Polyline. Se valida geometría persistida, validez poligonal, intersección exclusiva y efecto de variar la simplificación. La ejecución headless no sustituye la evidencia visual de dibujo y respuesta GUI.",
+  "criterio": "En ambas variantes: dos polígonos válidos, una única interfase 2x exclusiva, área y geometría coincidentes con la intersección de referencia directa. Entre variantes: parámetros de simplificación distintos, cambio efectivo de la geometría Freehand y Polyline sin modificaciones.",
+  "tolerancia_area": 1e-06,
+  "estados": [
+    {
+      "estado": "01_muy_fiel",
+      "archivo": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\fixtures\\GEO-05_01_muy_fiel.json",
+      "sha256_proyecto": "cd3dc24f18f3d1fc30767c5bd707bcee60db4ada23a5720ecb6b2a34b42d14f0",
+      "cantidad_figuras": 2,
+      "figuras": [
+        {
+          "id": 2,
+          "tipo": "Freehand",
+          "validez": true,
+          "area": 98706.14598372053,
+          "bounds": [
+            52.19347581552305,
+            157.70528683914506,
+            408.3239595050618,
+            669.5163104611922
+          ],
+          "parametros": {
+            "min_step": 1.0,
+            "rdp_eps": 1.5,
+            "chaikin": 1,
+            "raw_original_points": 164,
+            "raw_working_points": 164,
+            "base_points": 54,
+            "visual_points": 108
+          }
+        },
+        {
+          "id": 3,
+          "tipo": "Polyline",
+          "validez": true,
+          "area": 37700.1243798406,
+          "bounds": [
+            126.88413948256465,
+            141.28233970753655,
+            363.5545556805399,
+            661.4173228346456
+          ]
+        }
+      ],
+      "referencia_interseccion": {
+        "valida": true,
+        "area": 24008.861502906406,
+        "tipo": "Polygon",
+        "componentes": 1
+      },
+      "interfases_obtenidas": [
+        {
+          "id": "I:2-3",
+          "factor_ids": [
+            2,
+            3
+          ],
+          "orden": 2,
+          "exclusiva": true,
+          "area_modelo": 24008.861502906406,
+          "area_geometria_servicio": 24008.861502906406,
+          "area_referencia_directa": 24008.861502906406,
+          "diferencia_simetrica_area": 0.0,
+          "geometria_valida": true,
+          "coincide": true
+        }
+      ],
+      "resultado": "APROBADO"
+    },
+    {
+      "estado": "02_simplificado",
+      "archivo": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\fixtures\\GEO-05_02_simplificado.json",
+      "sha256_proyecto": "63f7b378a14e7c274cba72d326ebc10d8e72a3335c8b84134cf0a3a895821265",
+      "cantidad_figuras": 2,
+      "figuras": [
+        {
+          "id": 2,
+          "tipo": "Freehand",
+          "validez": true,
+          "area": 98147.36037635336,
+          "bounds": [
+            53.54330708661416,
+            160.1799775028121,
+            406.29921259842513,
+            667.7165354330707
+          ],
+          "parametros": {
+            "min_step": 4.0,
+            "rdp_eps": 6.0,
+            "chaikin": 1,
+            "raw_original_points": 164,
+            "raw_working_points": 164,
+            "base_points": 27,
+            "visual_points": 54
+          }
+        },
+        {
+          "id": 3,
+          "tipo": "Polyline",
+          "validez": true,
+          "area": 37700.1243798406,
+          "bounds": [
+            126.88413948256465,
+            141.28233970753655,
+            363.5545556805399,
+            661.4173228346456
+          ]
+        }
+      ],
+      "referencia_interseccion": {
+        "valida": true,
+        "area": 23849.66826321283,
+        "tipo": "Polygon",
+        "componentes": 1
+      },
+      "interfases_obtenidas": [
+        {
+          "id": "I:2-3",
+          "factor_ids": [
+            2,
+            3
+          ],
+          "orden": 2,
+          "exclusiva": true,
+          "area_modelo": 23849.668263212832,
+          "area_geometria_servicio": 23849.668263212832,
+          "area_referencia_directa": 23849.66826321283,
+          "diferencia_simetrica_area": 0.0,
+          "geometria_valida": true,
+          "coincide": true
+        }
+      ],
+      "resultado": "APROBADO"
+    }
+  ],
+  "comparacion_variantes": {
+    "min_step_muy_fiel": 1.0,
+    "rdp_eps_muy_fiel": 1.5,
+    "chaikin_muy_fiel": 1,
+    "min_step_simplificado": 4.0,
+    "rdp_eps_simplificado": 6.0,
+    "chaikin_simplificado": 1,
+    "parametros_de_simplificacion_diferentes": true,
+    "diferencia_simetrica_area_freehand": 2862.685519857357,
+    "geometria_freehand_modificada": true,
+    "diferencia_simetrica_area_polyline": 0.0,
+    "polyline_sin_modificaciones": true,
+    "resultado": "APROBADO"
+  },
+  "evidencia_gui": "Debe acompañarse con capturas de ambas variantes desde DrawingFrame.",
+  "servicio_real": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\urban_interfaces\\application\\services\\intersection_service.py",
+  "sha256_servicio": "e9c1df2bfa8df94cbe57c6fad8aa077396d69d7474baf2338b67b97f557b0c56",
+  "resultado": "APROBADO"
+}

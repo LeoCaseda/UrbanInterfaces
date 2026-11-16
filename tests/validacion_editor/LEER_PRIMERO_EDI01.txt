@@ -1,0 +1,72 @@
+EDI-01 - DIBUJAR, SELECCIONAR, MOVER Y PAN
+========================================
+
+Objetivo del plan 6.1: verificar que el editor gráfico permite seleccionar y
+mover independientemente una figura Polyline y una figura Freehand sin
+modificar el plano base, la otra figura ni sus atributos. Comprobar además
+que Pan desplaza el encuadre sin modificar coordenadas de las figuras.
+
+CONSERVAR LOS RECURSOS DEL PLANO BASE
+------------------------------------
+Usá como base el escenario real que creaste para GEO-05, especialmente
+GEO-05_02_simplificado.json, acompañado de su carpeta
+GEO-05_02_simplificado_assets/ con plano_base.jpg.
+
+No hace falta redibujar las figuras: las capturas de GEO-05 ya documentan el
+dibujo original con Freehand y Polyline. En EDI-01 aislaremos la selección,
+el desplazamiento y la herramienta Pan.
+
+PASOS DESDE DRAWINGFRAME (NO EDITAR LOS JSON A MANO)
+---------------------------------------------------
+1. Abrí GEO-05_02_simplificado.json con su plano base. Verificá que tenés
+   una figura Freehand y una Polyline, ambas cerradas y superpuestas.
+2. Usá Guardar como para crear tests/fixtures/EDI-01_00_inicial.json.
+   La aplicación deberá guardar también el plano base en su carpeta _assets.
+   Captura: EDI01_00_inicial.png.
+3. Activá Selección (V). Seleccioná la figura POLYLINE haciendo clic en su
+   interior, evitando los puntos de control, y arrastrala unas decenas de
+   píxeles. Comprobá que la FREEHAND y el plano no se mueven.
+   Guardá como tests/fixtures/EDI-01_01_polilinea_movida.json.
+   Captura: EDI01_01_polilinea_movida.png.
+4. REABRÍ EDI-01_00_inicial.json; no continúes sobre el estado 01.
+   Activá Selección (V). Seleccioná la FREEHAND por su interior y arrastrala.
+   Comprobá que la POLYLINE y el plano no cambian.
+   Guardá como tests/fixtures/EDI-01_02_freehand_movida.json.
+   Captura: EDI01_02_freehand_movida.png.
+5. REABRÍ EDI-01_00_inicial.json. Capturá el encuadre ANTES de Pan.
+   Activá Mano/Pan (H), arrastrá el lienzo por una zona sin figuras y
+   verificá que desplaza la vista completa sin cambiar la posición relativa
+   entre los factores y el plano. Captura: EDI01_03_pan_despues.png.
+   Guardá como tests/fixtures/EDI-01_03_pan.json.
+6. Volvé a Selección (V). Podés verificar opcionalmente que las figuras
+   continúan siendo seleccionables después de Pan.
+
+VALIDADOR AUTOMATIZADO
+----------------------
+Desde PowerShell en la raíz del proyecto, ejecutá:
+
+  python tests/validacion_editor/validar_edi_01.py
+
+Produce:
+  tests/validacion_editor/resultados/EDI-01_resultado.json
+
+El script compara los cuatro JSON, comprueba que solo cambie item_pos de
+la figura que moviste, que la otra se mantenga idéntica y que tras Pan
+las dos posiciones permanezcan como en el estado inicial. Valida que los
+cuatro proyectos conserven el mismo contenido del archivo de plano base
+mediante SHA-256, aunque las rutas relativas de las carpetas _assets cambien.
+
+IMPORTANTE: el script no simula clics ni comprueba cambios del viewport
+por sí solo. La evidencia de Pan y selección es visual y se coteja con
+las capturas originales. Si una figura no se deja mover desde su interior,
+no inventes los estados: avisanos y lo registramos como incidencia.
+
+ENTREGAR PARA EL CIERRE DEL CASO
+--------------------------------
+- EDI-01_resultado.json
+- los cuatro proyectos EDI-01_*.json
+- cuatro capturas mínimas: inicial, Polyline movida, Freehand movida, Pan
+- salida completa de PowerShell
+
+Conservar las carpetas *_assets/ junto a sus respectivos JSON. No es
+necesario adjuntar cada carpeta ahora, pero sí al archivar el caso completo.

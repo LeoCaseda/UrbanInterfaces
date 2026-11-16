@@ -1,0 +1,113 @@
+GEO-05 · GEOMETRÍA IRREGULAR Y DIBUJO A MANO ALZADA
+
+Objetivo
+--------
+Comprobar que una figura Freehand cerrada, con suavizado Chaikin, puede
+superponerse con otra figura y producir una interfase geométricamente válida.
+También se verifica que cambiar el nivel de simplificación modifica la
+geometría Freehand sin alterar la segunda figura ni romper el cálculo.
+
+El kit no modifica archivos de producción dentro de urban_interfaces/.
+
+Archivos que genera el usuario
+------------------------------
+Guardar dos copias del mismo proyecto en:
+
+  tests/fixtures/GEO-05_01_muy_fiel.json
+  tests/fixtures/GEO-05_02_simplificado.json
+
+El proyecto debe contener exactamente:
+  - una figura cerrada de tipo Freehand;
+  - una figura cerrada de tipo Polyline;
+  - una superposición de área positiva entre ambas;
+  - dos factores asociados a esas figuras.
+
+Preparación en DrawingFrame
+---------------------------
+1. Extraer el ZIP en la raíz del repositorio, conservando la estructura tests/.
+   No reemplazar urban_interfaces/ ni los archivos de producción.
+2. Abrir un proyecto nuevo en el Editor de Proyecto.
+3. Dibujar una figura Freehand cerrada, irregular y sin autointersecciones.
+   Conviene realizar un contorno con suficientes puntos/detalles para que la
+   simplificación produzca una diferencia observable.
+4. Antes de dibujar, seleccionar el preset "Muy fiel" y establecer
+   "Suavizado de borde" en 1.
+   Los parámetros previstos en el código actual son:
+      min_step = 1.0
+      rdp_eps = 1.5
+      chaikin = 1
+5. Dibujar una segunda figura cerrada con la herramienta Polilínea. Puede ser
+   un rectángulo o polígono simple que atraviese parcialmente la Freehand.
+   Debe quedar una zona de superposición suficientemente grande y visible.
+6. No mover ni modificar la Polyline entre las dos variantes.
+7. Guardar una copia como:
+      tests/fixtures/GEO-05_01_muy_fiel.json
+   Capturar la interfaz con las dos figuras, la región de intersección y los
+   parámetros Freehand visibles (GEO05_01_muy_fiel.png).
+8. Seleccionar la figura Freehand y cambiar el preset a "Simplificado".
+   Mantener "Suavizado de borde" en 1.
+   Los parámetros previstos en el código actual son:
+      min_step = 4.0
+      rdp_eps = 6.0
+      chaikin = 1
+   Aplicar el cambio y esperar a que la aplicación actualice la figura y las
+   interfases. No modificar la Polyline.
+9. Guardar otra copia como:
+      tests/fixtures/GEO-05_02_simplificado.json
+   Capturar nuevamente la interfaz y los parámetros (GEO05_02_simplificado.png).
+10. Confirmar visualmente que la aplicación sigue respondiendo, que las figuras
+    permanecen cerradas y que la región de intersección se actualiza.
+
+Importante
+----------
+- No editar manualmente los JSON para fabricar los resultados.
+- Si el preset no cambia los puntos/contorno, registrar la observación; no
+  modificar retroactivamente los archivos.
+- Si el contorno Freehand se autointersecta, rehacerlo con un recorrido simple.
+- Mantener una superposición positiva en ambas variantes.
+- El test requiere Chaikin=1 en ambas variantes para aislar el efecto de la
+  simplificación (min_step/RDP).
+- La Polyline debe permanecer idéntica entre ambas variantes.
+- Los parámetros de los presets indicados corresponden a la versión de
+  DrawingFrame revisada para preparar este kit. Si la interfaz muestra otros
+  valores, registrar los valores reales y no forzarlos.
+
+Ejecución automatizada
+---------------------
+Desde PowerShell, en la raíz del repositorio:
+
+  python tests/validacion_geometrica/validar_geo_05.py
+
+El script:
+- importa el IntersectionService real del repositorio;
+- reconstruye la geometría visual Freehand aplicando el mismo Chaikin cerrado;
+- verifica que ambos polígonos sean válidos;
+- calcula una referencia directa de la intersección con Shapely;
+- compara área, geometría, orden, exclusividad e IDs con el resultado del servicio;
+- compara las dos variantes para comprobar que la Freehand cambió y la Polyline no.
+
+La referencia directa y el servicio utilizan Shapely, pero siguen caminos de
+construcción distintos: Polygon/intersection frente a la conversión del servicio
+mediante LineString, unary_union y polygonize. Por eso la comparación verifica
+la coherencia del servicio para los puntos efectivamente persistidos; no es una
+validación independiente de la biblioteca geométrica subyacente.
+
+Evidencia a conservar
+---------------------
+- GEO-05_01_muy_fiel.json
+- GEO-05_02_simplificado.json
+- GEO05_01_muy_fiel.png
+- GEO05_02_simplificado.png
+- tests/validacion_geometrica/resultados/GEO-05_resultado.json
+- salida completa de la terminal
+
+Criterio de aprobación
+----------------------
+Ambas variantes deben producir una interfase exclusiva 2x, de área positiva,
+con geometría válida y coincidente con la referencia directa dentro de 1e-6 u².
+Además, los parámetros min_step/RDP deben diferir, la geometría Freehand debe
+cambiar efectivamente y la Polyline debe conservarse sin modificaciones.
+
+La aprobación automatizada no sustituye la revisión visual de la aplicación.
+El dictamen final se completa al revisar los JSON, las capturas y la salida de
+consola.

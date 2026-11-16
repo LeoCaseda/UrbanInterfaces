@@ -4,6 +4,7 @@ from copy import deepcopy
 
 from PyQt5.QtWidgets import (
     QWidget,
+    QDialog,
     QVBoxLayout,
     QPushButton,
     QLabel,
@@ -24,6 +25,9 @@ from ..application.project_session import ProjectSession
 from ..application.services.rule_requirement_service import RuleRequirementService
 from ..persistence.project_repository import ProjectRepository, ProjectRepositoryError
 from ..utils.paths import resource_path
+from .guided_tour import (
+    FirstRunWelcomeDialog, launch_guided_tour, tutorial_settings
+)
 
 
 def _home_label(text, name):
@@ -256,6 +260,14 @@ class Login_Frame(QWidget):
         header_row.addWidget(_home_label("│", "HomeHeaderSeparator"))
         header_row.addWidget(_home_label("Simulación ambiental", "HomeHeaderSubtitle"))
         header_row.addStretch(1)
+        self.btn_tutoriales = QPushButton("Tutoriales")
+        self.btn_tutoriales.setObjectName("Ghost")
+        self.btn_tutoriales.setFixedHeight(32)
+        self.btn_tutoriales.setAccessibleName("Tutoriales y primeros pasos")
+        self.btn_tutoriales.setToolTip("Abrir el recorrido guiado del inicio y conocer el flujo de trabajo.")
+        self.btn_tutoriales.clicked.connect(self.start_guided_tour)
+        header_row.addWidget(self.btn_tutoriales)
+        header_row.addSpacing(12)
         header_row.addWidget(_home_label("INICIO", "HomeEyebrow"))
         root.addWidget(header)
 
@@ -358,7 +370,90 @@ class Login_Frame(QWidget):
         self.actualizar_disponibilidad_modulos()
         
         self.showMaximized()
+        QTimer.singleShot(900, self._maybe_show_first_run_welcome)
 
+
+    def _maybe_show_first_run_welcome(self):
+        settings = tutorial_settings()
+        if not settings.value("onboarding/auto_welcome", True, type=bool):
+            return
+        if settings.value("onboarding/welcome_handled", False, type=bool):
+            return
+
+        dialog = FirstRunWelcomeDialog(self)
+        result = dialog.exec_()
+        if result == QDialog.Accepted:
+            settings.setValue("onboarding/welcome_handled", True)
+            settings.setValue("onboarding/auto_welcome", False)
+            settings.sync()
+            self.start_guided_tour()
+        elif dialog.dont_show_again:
+            settings.setValue("onboarding/auto_welcome", False)
+            settings.sync()
+
+    def start_guided_tour(self):
+        steps = [
+            {
+                "title": "Crear o editar un proyecto",
+                "description": (
+                    "Abre el editor de factores. Allí podés cargar un plano base, "
+                    "dibujar factores, asignar sus propiedades y organizar el escenario. "
+                    "Es el punto de partida habitual para construir un modelo."
+                ),
+                "target": self.btn_crear,
+                "instruction": "Este botón abre el editor. No hace falta activarlo durante este recorrido.",
+            },
+            {
+                "title": "Abrir un proyecto existente",
+                "description": (
+                    "Permite continuar un trabajo guardado previamente. Los proyectos "
+                    "se conservan como archivos independientes y pueden volver a abrirse "
+                    "desde este acceso."
+                ),
+                "target": self.btn_abrir,
+                "instruction": "Elegí esta opción cuando quieras recuperar un proyecto guardado.",
+            },
+            {
+                "title": "Configurar reglas",
+                "description": (
+                    "El editor de reglas permite definir las relaciones necesarias "
+                    "entre componentes. Su disponibilidad depende de que exista un "
+                    "proyecto válido con factores."
+                ),
+                "target": self.btn_cargar,
+                "instruction": "La opción se habilita cuando el proyecto cumple sus requisitos.",
+            },
+            {
+                "title": "Simular el proyecto",
+                "description": (
+                    "Abre el entorno de simulación para analizar la evolución del modelo. "
+                    "Se habilita cuando el proyecto y las reglas requeridas están completos."
+                ),
+                "target": self.btn_simular,
+                "instruction": "Primero se construye el proyecto y se configuran las reglas.",
+            },
+            {
+                "title": "Estado y requisitos del proyecto",
+                "description": (
+                    "Este sector resume en qué estado se encuentra el proyecto y qué "
+                    "acción falta para continuar: agregar factores, actualizar el proyecto "
+                    "o completar relaciones requeridas."
+                ),
+                "target": self.lbl_estado_inicio,
+                "instruction": "Consultá este resumen cuando algún módulo todavía no esté habilitado.",
+            },
+            {
+                "title": "Ayuda disponible en cada módulo",
+                "description": (
+                    "El editor de factores, el editor de reglas y la simulación cuentan "
+                    "con sus propios recorridos guiados. Podés volver a iniciarlos desde "
+                    "Ayuda o desde el botón de tutoriales de cada módulo."
+                ),
+                "target": self.btn_tutoriales,
+                "instruction": "Podés repetir este recorrido desde el botón Tutoriales del encabezado.",
+            },
+        ]
+        launch_guided_tour(self, "home", steps)
 
     def keyPressEvent(self, event):
         if event.key() == Qt.Key_F11:

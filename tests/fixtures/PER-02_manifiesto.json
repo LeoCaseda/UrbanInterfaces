@@ -1,0 +1,28 @@
+{
+  "caso": "PER-02",
+  "fecha_utc": "2026-11-16T20:18:16+00:00",
+  "fuente": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\PER-01_01_guardado.json",
+  "sha256_fuente": "549083d1ff03d3dc9833006806dc0a5c7d206bf6f5f1304d95fd57936ff049c0",
+  "plano_fuente": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\PER-01_01_guardado_assets\\plano_base.jpg",
+  "sha256_plano": "6d1f6928c7d43591a41bd102992c83cc7a427e0d9adfffe989d2458e0f67db6a",
+  "cantidad_figuras_fuente": 2,
+  "cantidad_factores_fuente": 2,
+  "casos": {
+    "A": {
+      "archivo": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\fixtures\\PER-02_A_json_malformado.json",
+      "sha256": "deaa595d442459e57845e855fbd28fe715497c265f27c0e8910ffe2327c3ec61",
+      "estado": "CREADO"
+    },
+    "B": {
+      "archivo": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\fixtures\\PER-02_B_items_no_lista.json",
+      "sha256": "90e7b919acc3c5afc6b7871ab2823c3259c4b628047546211070807b4313ce00",
+      "estado": "CREADO"
+    },
+    "C": {
+      "archivo": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\fixtures\\PER-02_C_plano_ausente.json",
+      "sha256": "422189b6cd3c6d10b032444d6e56dd9e95aefa53dea4775ab8291623677331d2",
+      "estado": "CREADO"
+    }
+  },
+  "nota": "Generador de casos intencionalmente defectuosos; no se evaluo la GUI."
+}

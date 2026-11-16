@@ -1,0 +1,99 @@
+{
+  "version": "2.1",
+  "canvas_width": 800.0,
+  "canvas_height": 800.0,
+  "items": {
+    "error_inyectado": "items debe ser una lista"
+  },
+  "factors": [
+    {
+      "factor_id": 2,
+      "tipo_factor": "Fisicos",
+      "componente": "1 - TRAZADO",
+      "nombre": "Factor A EDI-03",
+      "tipo_rol": "Transmisor",
+      "permeabilidad": "Abierto",
+      "valoracion_social": "Alta",
+      "prev_props": {
+        "masa_critica": 4.0,
+        "orden": 3.0,
+        "calidad": 6.0,
+        "entropia": 2.0,
+        "diversidad": 5.0
+      },
+      "props": {
+        "masa_critica": 4.0,
+        "orden": 3.0,
+        "calidad": 6.0,
+        "entropia": 2.0,
+        "diversidad": 5.0
+      },
+      "coef_crecimiento": 1.2,
+      "coef_mantenimiento": 0.8,
+      "init_mode": "manual",
+      "init_trends": [
+        1,
+        0,
+        -1,
+        1,
+        0
+      ],
+      "trends": [
+        1,
+        0,
+        -1,
+        1,
+        0
+      ],
+      "alive": true,
+      "death_iter": null
+    },
+    {
+      "factor_id": 3,
+      "tipo_factor": "Fisicos",
+      "componente": "1 - TRAZADO",
+      "nombre": "factor b",
+      "tipo_rol": "Gestor",
+      "permeabilidad": "Cerrado",
+      "valoracion_social": "Media",
+      "prev_props": {
+        "masa_critica": 1.0,
+        "orden": 1.0,
+        "calidad": 1.0,
+        "entropia": 1.0,
+        "diversidad": 1.0
+      },
+      "props": {
+        "masa_critica": 1.0,
+        "orden": 1.0,
+        "calidad": 1.0,
+        "entropia": 1.0,
+        "diversidad": 1.0
+      },
+      "coef_crecimiento": 1.0,
+      "coef_mantenimiento": 1.0,
+      "init_mode": "auto",
+      "init_trends": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "trends": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "alive": true,
+      "death_iter": null
+    }
+  ],
+  "required_rules": [
+    "1 - TRAZADO|1 - TRAZADO"
+  ],
+  "rules": {},
+  "background_image": "../../projects/PER-01_01_guardado_assets/plano_base.jpg"
+}

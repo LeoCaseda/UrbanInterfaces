@@ -1,0 +1,989 @@
+{
+  "version": "2.1",
+  "canvas_width": 800.0,
+  "canvas_height": 800.0,
+  "items": [
+    {
+      "type": "EditablePathItem",
+      "id": 1,
+      "shape_type": "Polyline",
+      "closed": true,
+      "points": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          100.0,
+          0.0
+        ],
+        [
+          100.0,
+          100.0
+        ],
+        [
+          0.0,
+          100.0
+        ]
+      ],
+      "pen_color": "#00cde8",
+      "pen_width": 3.0,
+      "item_pos": [
+        0.0,
+        0.0
+      ],
+      "handle_pens": [
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        }
+      ],
+      "edge_values": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "type": "EditablePathItem",
+      "id": 2,
+      "shape_type": "Polyline",
+      "closed": true,
+      "points": [
+        [
+          50.0,
+          50.0
+        ],
+        [
+          150.0,
+          50.0
+        ],
+        [
+          150.0,
+          150.0
+        ],
+        [
+          50.0,
+          150.0
+        ]
+      ],
+      "pen_color": "#00cde8",
+      "pen_width": 3.0,
+      "item_pos": [
+        0.0,
+        0.0
+      ],
+      "handle_pens": [
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        }
+      ],
+      "edge_values": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "type": "EditablePathItem",
+      "id": 3,
+      "shape_type": "Polyline",
+      "closed": true,
+      "points": [
+        [
+          300.0,
+          0.0
+        ],
+        [
+          400.0,
+          0.0
+        ],
+        [
+          400.0,
+          100.0
+        ],
+        [
+          300.0,
+          100.0
+        ]
+      ],
+      "pen_color": "#00cde8",
+      "pen_width": 3.0,
+      "item_pos": [
+        0.0,
+        0.0
+      ],
+      "handle_pens": [
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        }
+      ],
+      "edge_values": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "type": "EditablePathItem",
+      "id": 4,
+      "shape_type": "Polyline",
+      "closed": true,
+      "points": [
+        [
+          350.0,
+          50.0
+        ],
+        [
+          450.0,
+          50.0
+        ],
+        [
+          450.0,
+          150.0
+        ],
+        [
+          350.0,
+          150.0
+        ]
+      ],
+      "pen_color": "#00cde8",
+      "pen_width": 3.0,
+      "item_pos": [
+        0.0,
+        0.0
+      ],
+      "handle_pens": [
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        }
+      ],
+      "edge_values": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "type": "EditablePathItem",
+      "id": 5,
+      "shape_type": "Polyline",
+      "closed": true,
+      "points": [
+        [
+          600.0,
+          0.0
+        ],
+        [
+          700.0,
+          0.0
+        ],
+        [
+          700.0,
+          100.0
+        ],
+        [
+          600.0,
+          100.0
+        ]
+      ],
+      "pen_color": "#00cde8",
+      "pen_width": 3.0,
+      "item_pos": [
+        0.0,
+        0.0
+      ],
+      "handle_pens": [
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        }
+      ],
+      "edge_values": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "type": "EditablePathItem",
+      "id": 6,
+      "shape_type": "Polyline",
+      "closed": true,
+      "points": [
+        [
+          650.0,
+          50.0
+        ],
+        [
+          750.0,
+          50.0
+        ],
+        [
+          750.0,
+          150.0
+        ],
+        [
+          650.0,
+          150.0
+        ]
+      ],
+      "pen_color": "#00cde8",
+      "pen_width": 3.0,
+      "item_pos": [
+        0.0,
+        0.0
+      ],
+      "handle_pens": [
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        }
+      ],
+      "edge_values": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "type": "EditablePathItem",
+      "id": 7,
+      "shape_type": "Polyline",
+      "closed": true,
+      "points": [
+        [
+          0.0,
+          300.0
+        ],
+        [
+          100.0,
+          300.0
+        ],
+        [
+          100.0,
+          400.0
+        ],
+        [
+          0.0,
+          400.0
+        ]
+      ],
+      "pen_color": "#00cde8",
+      "pen_width": 3.0,
+      "item_pos": [
+        0.0,
+        0.0
+      ],
+      "handle_pens": [
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        }
+      ],
+      "edge_values": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "type": "EditablePathItem",
+      "id": 8,
+      "shape_type": "Polyline",
+      "closed": true,
+      "points": [
+        [
+          50.0,
+          350.0
+        ],
+        [
+          150.0,
+          350.0
+        ],
+        [
+          150.0,
+          450.0
+        ],
+        [
+          50.0,
+          450.0
+        ]
+      ],
+      "pen_color": "#00cde8",
+      "pen_width": 3.0,
+      "item_pos": [
+        0.0,
+        0.0
+      ],
+      "handle_pens": [
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        }
+      ],
+      "edge_values": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "type": "EditablePathItem",
+      "id": 9,
+      "shape_type": "Polyline",
+      "closed": true,
+      "points": [
+        [
+          300.0,
+          300.0
+        ],
+        [
+          400.0,
+          300.0
+        ],
+        [
+          400.0,
+          400.0
+        ],
+        [
+          300.0,
+          400.0
+        ]
+      ],
+      "pen_color": "#00cde8",
+      "pen_width": 3.0,
+      "item_pos": [
+        0.0,
+        0.0
+      ],
+      "handle_pens": [
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        }
+      ],
+      "edge_values": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "type": "EditablePathItem",
+      "id": 10,
+      "shape_type": "Polyline",
+      "closed": true,
+      "points": [
+        [
+          350.0,
+          350.0
+        ],
+        [
+          450.0,
+          350.0
+        ],
+        [
+          450.0,
+          450.0
+        ],
+        [
+          350.0,
+          450.0
+        ]
+      ],
+      "pen_color": "#00cde8",
+      "pen_width": 3.0,
+      "item_pos": [
+        0.0,
+        0.0
+      ],
+      "handle_pens": [
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        }
+      ],
+      "edge_values": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  ],
+  "factors": [
+    {
+      "factor_id": 1,
+      "tipo_factor": "Fisicos",
+      "componente": "1 - TRAZADO",
+      "nombre": "GEO01_F01_P1",
+      "tipo_rol": "Transmisor",
+      "permeabilidad": "Abierto",
+      "valoracion_social": "Alta",
+      "prev_props": {
+        "masa_critica": 4.0,
+        "orden": 4.0,
+        "calidad": 4.0,
+        "entropia": 4.0,
+        "diversidad": 4.0
+      },
+      "props": {
+        "masa_critica": 4.0,
+        "orden": 4.0,
+        "calidad": 4.0,
+        "entropia": 4.0,
+        "diversidad": 4.0
+      },
+      "coef_crecimiento": 1.0,
+      "coef_mantenimiento": 1.0,
+      "init_mode": "auto",
+      "init_trends": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "trends": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "alive": true,
+      "death_iter": null
+    },
+    {
+      "factor_id": 2,
+      "tipo_factor": "Fisicos",
+      "componente": "1 - TRAZADO",
+      "nombre": "GEO01_F02_P1",
+      "tipo_rol": "Transmisor",
+      "permeabilidad": "Abierto",
+      "valoracion_social": "Alta",
+      "prev_props": {
+        "masa_critica": 4.0,
+        "orden": 4.0,
+        "calidad": 4.0,
+        "entropia": 4.0,
+        "diversidad": 4.0
+      },
+      "props": {
+        "masa_critica": 4.0,
+        "orden": 4.0,
+        "calidad": 4.0,
+        "entropia": 4.0,
+        "diversidad": 4.0
+      },
+      "coef_crecimiento": 1.0,
+      "coef_mantenimiento": 1.0,
+      "init_mode": "auto",
+      "init_trends": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "trends": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "alive": true,
+      "death_iter": null
+    },
+    {
+      "factor_id": 3,
+      "tipo_factor": "Fisicos",
+      "componente": "2 - PARCELARIO",
+      "nombre": "GEO01_F03_P2",
+      "tipo_rol": "Transmisor",
+      "permeabilidad": "Abierto",
+      "valoracion_social": "Alta",
+      "prev_props": {
+        "masa_critica": 4.0,
+        "orden": 4.0,
+        "calidad": 4.0,
+        "entropia": 4.0,
+        "diversidad": 4.0
+      },
+      "props": {
+        "masa_critica": 4.0,
+        "orden": 4.0,
+        "calidad": 4.0,
+        "entropia": 4.0,
+        "diversidad": 4.0
+      },
+      "coef_crecimiento": 1.0,
+      "coef_mantenimiento": 1.0,
+      "init_mode": "auto",
+      "init_trends": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "trends": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "alive": true,
+      "death_iter": null
+    },
+    {
+      "factor_id": 4,
+      "tipo_factor": "Fisicos",
+      "componente": "2 - PARCELARIO",
+      "nombre": "GEO01_F04_P2",
+      "tipo_rol": "Transmisor",
+      "permeabilidad": "Abierto",
+      "valoracion_social": "Alta",
+      "prev_props": {
+        "masa_critica": 4.0,
+        "orden": 4.0,
+        "calidad": 4.0,
+        "entropia": 4.0,
+        "diversidad": 4.0
+      },
+      "props": {
+        "masa_critica": 4.0,
+        "orden": 4.0,
+        "calidad": 4.0,
+        "entropia": 4.0,
+        "diversidad": 4.0
+      },
+      "coef_crecimiento": 1.0,
+      "coef_mantenimiento": 1.0,
+      "init_mode": "auto",
+      "init_trends": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "trends": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "alive": true,
+      "death_iter": null
+    },
+    {
+      "factor_id": 5,
+      "tipo_factor": "Fisicos",
+      "componente": "3 - DENSIDAD EDILICIA",
+      "nombre": "GEO01_F05_P3",
+      "tipo_rol": "Transmisor",
+      "permeabilidad": "Abierto",
+      "valoracion_social": "Alta",
+      "prev_props": {
+        "masa_critica": 4.0,
+        "orden": 4.0,
+        "calidad": 4.0,
+        "entropia": 4.0,
+        "diversidad": 4.0
+      },
+      "props": {
+        "masa_critica": 4.0,
+        "orden": 4.0,
+        "calidad": 4.0,
+        "entropia": 4.0,
+        "diversidad": 4.0
+      },
+      "coef_crecimiento": 1.0,
+      "coef_mantenimiento": 1.0,
+      "init_mode": "auto",
+      "init_trends": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "trends": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "alive": true,
+      "death_iter": null
+    },
+    {
+      "factor_id": 6,
+      "tipo_factor": "Fisicos",
+      "componente": "3 - DENSIDAD EDILICIA",
+      "nombre": "GEO01_F06_P3",
+      "tipo_rol": "Transmisor",
+      "permeabilidad": "Abierto",
+      "valoracion_social": "Alta",
+      "prev_props": {
+        "masa_critica": 4.0,
+        "orden": 4.0,
+        "calidad": 4.0,
+        "entropia": 4.0,
+        "diversidad": 4.0
+      },
+      "props": {
+        "masa_critica": 4.0,
+        "orden": 4.0,
+        "calidad": 4.0,
+        "entropia": 4.0,
+        "diversidad": 4.0
+      },
+      "coef_crecimiento": 1.0,
+      "coef_mantenimiento": 1.0,
+      "init_mode": "auto",
+      "init_trends": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "trends": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "alive": true,
+      "death_iter": null
+    },
+    {
+      "factor_id": 7,
+      "tipo_factor": "Fisicos",
+      "componente": "4 - TIPOLOGÍA EDILICIA",
+      "nombre": "GEO01_F07_P4",
+      "tipo_rol": "Transmisor",
+      "permeabilidad": "Abierto",
+      "valoracion_social": "Alta",
+      "prev_props": {
+        "masa_critica": 4.0,
+        "orden": 4.0,
+        "calidad": 4.0,
+        "entropia": 4.0,
+        "diversidad": 4.0
+      },
+      "props": {
+        "masa_critica": 4.0,
+        "orden": 4.0,
+        "calidad": 4.0,
+        "entropia": 4.0,
+        "diversidad": 4.0
+      },
+      "coef_crecimiento": 1.0,
+      "coef_mantenimiento": 1.0,
+      "init_mode": "auto",
+      "init_trends": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "trends": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "alive": true,
+      "death_iter": null
+    },
+    {
+      "factor_id": 8,
+      "tipo_factor": "Fisicos",
+      "componente": "4 - TIPOLOGÍA EDILICIA",
+      "nombre": "GEO01_F08_P4",
+      "tipo_rol": "Transmisor",
+      "permeabilidad": "Abierto",
+      "valoracion_social": "Alta",
+      "prev_props": {
+        "masa_critica": 4.0,
+        "orden": 4.0,
+        "calidad": 4.0,
+        "entropia": 4.0,
+        "diversidad": 4.0
+      },
+      "props": {
+        "masa_critica": 4.0,
+        "orden": 4.0,
+        "calidad": 4.0,
+        "entropia": 4.0,
+        "diversidad": 4.0
+      },
+      "coef_crecimiento": 1.0,
+      "coef_mantenimiento": 1.0,
+      "init_mode": "auto",
+      "init_trends": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "trends": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "alive": true,
+      "death_iter": null
+    },
+    {
+      "factor_id": 9,
+      "tipo_factor": "Fisicos",
+      "componente": "1 - TRAZADO",
+      "nombre": "GEO01_F09_P5",
+      "tipo_rol": "Transmisor",
+      "permeabilidad": "Abierto",
+      "valoracion_social": "Alta",
+      "prev_props": {
+        "masa_critica": 4.0,
+        "orden": 4.0,
+        "calidad": 4.0,
+        "entropia": 4.0,
+        "diversidad": 4.0
+      },
+      "props": {
+        "masa_critica": 4.0,
+        "orden": 4.0,
+        "calidad": 4.0,
+        "entropia": 4.0,
+        "diversidad": 4.0
+      },
+      "coef_crecimiento": 1.0,
+      "coef_mantenimiento": 1.0,
+      "init_mode": "auto",
+      "init_trends": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "trends": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "alive": true,
+      "death_iter": null
+    },
+    {
+      "factor_id": 10,
+      "tipo_factor": "Fisicos",
+      "componente": "1 - TRAZADO",
+      "nombre": "GEO01_F10_P5",
+      "tipo_rol": "Transmisor",
+      "permeabilidad": "Abierto",
+      "valoracion_social": "Alta",
+      "prev_props": {
+        "masa_critica": 4.0,
+        "orden": 4.0,
+        "calidad": 4.0,
+        "entropia": 4.0,
+        "diversidad": 4.0
+      },
+      "props": {
+        "masa_critica": 4.0,
+        "orden": 4.0,
+        "calidad": 4.0,
+        "entropia": 4.0,
+        "diversidad": 4.0
+      },
+      "coef_crecimiento": 1.0,
+      "coef_mantenimiento": 1.0,
+      "init_mode": "auto",
+      "init_trends": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "trends": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "alive": true,
+      "death_iter": null
+    }
+  ],
+  "required_rules": [
+    "1 - TRAZADO|1 - TRAZADO",
+    "1 - TRAZADO|2 - PARCELARIO",
+    "1 - TRAZADO|3 - DENSIDAD EDILICIA",
+    "1 - TRAZADO|4 - TIPOLOGÍA EDILICIA",
+    "2 - PARCELARIO|1 - TRAZADO",
+    "2 - PARCELARIO|2 - PARCELARIO",
+    "2 - PARCELARIO|3 - DENSIDAD EDILICIA",
+    "2 - PARCELARIO|4 - TIPOLOGÍA EDILICIA",
+    "3 - DENSIDAD EDILICIA|1 - TRAZADO",
+    "3 - DENSIDAD EDILICIA|2 - PARCELARIO",
+    "3 - DENSIDAD EDILICIA|3 - DENSIDAD EDILICIA",
+    "3 - DENSIDAD EDILICIA|4 - TIPOLOGÍA EDILICIA",
+    "4 - TIPOLOGÍA EDILICIA|1 - TRAZADO",
+    "4 - TIPOLOGÍA EDILICIA|2 - PARCELARIO",
+    "4 - TIPOLOGÍA EDILICIA|3 - DENSIDAD EDILICIA",
+    "4 - TIPOLOGÍA EDILICIA|4 - TIPOLOGÍA EDILICIA"
+  ],
+  "rules": {},
+  "background_image": ""
+}

@@ -1,0 +1,145 @@
+{
+  "caso": "EDI-01",
+  "fecha_utc": "2026-11-13T19:41:51+00:00",
+  "metodo": "comparación estructural de cuatro proyectos JSON exportados por DrawingFrame",
+  "alcance": "Valida persistencia de figuras y atributos tras movimientos selectivos y Pan. No automatiza eventos Qt ni confirma su respuesta visual; requiere capturas.",
+  "estados": [
+    {
+      "estado": "inicial",
+      "archivo": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\fixtures\\EDI-01_00_inicial.json",
+      "sha256_proyecto": "8db71f1163e3a68da83d7655ed6476a5d76fc1244237e178292a9dc66e11a304",
+      "background": {
+        "ruta": "EDI-01_00_inicial_assets/plano_base.jpg",
+        "existe": true,
+        "sha256": "6d1f6928c7d43591a41bd102992c83cc7a427e0d9adfffe989d2458e0f67db6a"
+      },
+      "checks": {
+        "factores_conservados": true,
+        "metadatos_del_proyecto_conservados": true,
+        "identificadores_de_figuras_conservados": true,
+        "figura_2_geometria_local_y_atributos_conservados": true,
+        "figura_2_desplazamiento_correcto": true,
+        "figura_3_geometria_local_y_atributos_conservados": true,
+        "figura_3_desplazamiento_correcto": true,
+        "tipos_de_figuras_conservados": true,
+        "plano_base_accesible": true,
+        "plano_base_mismo_contenido": true
+      },
+      "desplazamientos": {
+        "2": {
+          "dx": 0.0,
+          "dy": 0.0
+        },
+        "3": {
+          "dx": 0.0,
+          "dy": 0.0
+        }
+      },
+      "resultado": "APROBADO"
+    },
+    {
+      "estado": "polilinea_movida",
+      "archivo": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\fixtures\\EDI-01_01_polilinea_movida.json",
+      "sha256_proyecto": "9c014d2994afcd822957ad3ecd1607c6d2af2e6606f76db2e47ebcde09019fd6",
+      "background": {
+        "ruta": "EDI-01_01_polilinea_movida_assets/plano_base.jpg",
+        "existe": true,
+        "sha256": "6d1f6928c7d43591a41bd102992c83cc7a427e0d9adfffe989d2458e0f67db6a"
+      },
+      "checks": {
+        "factores_conservados": true,
+        "metadatos_del_proyecto_conservados": true,
+        "identificadores_de_figuras_conservados": true,
+        "figura_2_geometria_local_y_atributos_conservados": true,
+        "figura_2_desplazamiento_correcto": true,
+        "figura_3_geometria_local_y_atributos_conservados": true,
+        "figura_3_desplazamiento_correcto": true,
+        "tipos_de_figuras_conservados": true,
+        "plano_base_accesible": true,
+        "plano_base_mismo_contenido": true
+      },
+      "desplazamientos": {
+        "2": {
+          "dx": 0.0,
+          "dy": 0.0
+        },
+        "3": {
+          "dx": 328.47682119205297,
+          "dy": 21.192052980132473
+        }
+      },
+      "resultado": "APROBADO"
+    },
+    {
+      "estado": "freehand_movida",
+      "archivo": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\fixtures\\EDI-01_02_freehand_movida.json",
+      "sha256_proyecto": "4941369763415bd08dd2430b7e2c6d8888b97874b9957debd577d81a5f6ee226",
+      "background": {
+        "ruta": "EDI-01_02_freehand_movida_assets/plano_base.jpg",
+        "existe": true,
+        "sha256": "6d1f6928c7d43591a41bd102992c83cc7a427e0d9adfffe989d2458e0f67db6a"
+      },
+      "checks": {
+        "factores_conservados": true,
+        "metadatos_del_proyecto_conservados": true,
+        "identificadores_de_figuras_conservados": true,
+        "figura_2_geometria_local_y_atributos_conservados": true,
+        "figura_2_desplazamiento_correcto": true,
+        "figura_3_geometria_local_y_atributos_conservados": true,
+        "figura_3_desplazamiento_correcto": true,
+        "tipos_de_figuras_conservados": true,
+        "plano_base_accesible": true,
+        "plano_base_mismo_contenido": true
+      },
+      "desplazamientos": {
+        "2": {
+          "dx": 328.47682119205297,
+          "dy": -17.660044150110366
+        },
+        "3": {
+          "dx": 0.0,
+          "dy": 0.0
+        }
+      },
+      "resultado": "APROBADO"
+    },
+    {
+      "estado": "pan",
+      "archivo": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\fixtures\\EDI-01_03_pan.json",
+      "sha256_proyecto": "3afb4292079b147cb94d70aec228dc2a337806e507a8150abbe2835f2c360a99",
+      "background": {
+        "ruta": "EDI-01_03_pan_assets/plano_base.jpg",
+        "existe": true,
+        "sha256": "6d1f6928c7d43591a41bd102992c83cc7a427e0d9adfffe989d2458e0f67db6a"
+      },
+      "checks": {
+        "factores_conservados": true,
+        "metadatos_del_proyecto_conservados": true,
+        "identificadores_de_figuras_conservados": true,
+        "figura_2_geometria_local_y_atributos_conservados": true,
+        "figura_2_desplazamiento_correcto": true,
+        "figura_3_geometria_local_y_atributos_conservados": true,
+        "figura_3_desplazamiento_correcto": true,
+        "posiciones_y_geometrias_iguales_al_inicio": true,
+        "tipos_de_figuras_conservados": true,
+        "plano_base_accesible": true,
+        "plano_base_mismo_contenido": true
+      },
+      "desplazamientos": {
+        "2": {
+          "dx": 0.0,
+          "dy": 0.0
+        },
+        "3": {
+          "dx": 0.0,
+          "dy": 0.0
+        }
+      },
+      "resultado": "APROBADO"
+    }
+  ],
+  "criterio": "Solo se modifica item_pos de la figura seleccionada; se conservan datos, geometrías locales, plano base e IDs. Después de Pan no cambia ninguna posición persistida.",
+  "evidencia_gui": "Pendiente de cotejar capturas de estado inicial, movimientos de ambas figuras y acción de Pan.",
+  "resultado_datos": "APROBADO",
+  "resultado": "APROBADO_DATOS_PENDIENTE_VERIFICACION_GUI"
+}

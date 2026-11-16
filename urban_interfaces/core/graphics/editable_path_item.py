@@ -4,23 +4,34 @@ from PyQt5.QtWidgets import QGraphicsObject, QGraphicsPathItem, QInputDialog
 import math
 
 
+# Paleta de contornos de factores. Solo afecta al render, NO al valor numérico
+# del borde ni a los cálculos de interfases/offsets.
+EDGE_POSITIVE_COLOR = "#dc2626"   # rojo: valor positivo (regla anterior)
+EDGE_ZERO_COLOR = "#00cde8"       # cian saturado: valor exactamente cero
+EDGE_NEGATIVE_COLOR = "#268aff"   # azul vivo: valor negativo
+FACTOR_OUTLINE_MIN_WIDTH_PX = 3.0
+FACTOR_OUTLINE_HALO_PX = 2.2
+FACTOR_HANDLE_RADIUS = 5.5
+
+
 def edge_color_from_value(value: float) -> QColor:
-    """
-    Regla única del sistema:
-    - valor de borde > 0  -> rojo
-    - valor de borde <= 0 -> negro
+    """Color de visualización de cada tramo, derivado SOLO del valor de borde.
+
+    > 0: rojo; == 0: cian; < 0: azul. No modifica la semántica del borde.
     """
     try:
         v = float(value)
-    except Exception:
+    except (TypeError, ValueError):
         v = 0.0
 
-    if v > 0:
-        return QColor("#dc2626")  # rojo
-    return QColor("#000000")      # negro
+    if v > 0.0:
+        return QColor(EDGE_POSITIVE_COLOR)
+    if v < 0.0:
+        return QColor(EDGE_NEGATIVE_COLOR)
+    return QColor(EDGE_ZERO_COLOR)
 
 
-def make_pen_from_edge_value(value: float, width: float = 2.0) -> QPen:
+def make_pen_from_edge_value(value: float, width: float = 3.0) -> QPen:
     """
     Crea un QPen coherente con el valor de borde.
     """
@@ -50,6 +61,47 @@ def infer_edge_value_from_pen(pen: QPen) -> float:
 
 
 # ============================================================================
+# Contornos legibles sobre planos base de alto detalle
+# ============================================================================
+class ReadableOutlinePathItem(QGraphicsPathItem):
+    """Dibuja SOLO el segmento visible, con un halo oscuro fino de contraste.
+
+    El QPen almacenado NO se modifica: los proyectos y valores de grosor
+    previos mantienen sus datos. El mínimo visual se aplica solo al pintar,
+    por lo que los proyectos antiguos (contornos 2 px) también mejoran.
+    Ambas pasadas de pintura usan el mismo item, sin crear objetos extras por
+    segmento. El color se deriva de su QPen, que a su vez viene del valor.
+    """
+
+    def boundingRect(self):
+        # El halo necesita un poco de margen adicional al del pen lógico.
+        return super().boundingRect().adjusted(-4.0, -4.0, 4.0, 4.0)
+
+    def paint(self, painter, option, widget=None):
+        pen = self.pen()
+        if pen.style() == Qt.NoPen or self.path().isEmpty():
+            return super().paint(painter, option, widget)
+
+        visible_pen = QPen(pen)
+        visible_pen.setWidthF(max(FACTOR_OUTLINE_MIN_WIDTH_PX, pen.widthF()))
+        visible_pen.setCosmetic(True)  # ancho constante en pantalla al usar zoom
+        visible_pen.setCapStyle(Qt.RoundCap)
+        visible_pen.setJoinStyle(Qt.RoundJoin)
+
+        halo_pen = QPen(visible_pen)
+        halo_pen.setWidthF(visible_pen.widthF() + FACTOR_OUTLINE_HALO_PX)
+        halo_pen.setColor(QColor(8, 25, 43, 205))
+
+        painter.save()
+        painter.setBrush(Qt.NoBrush)
+        painter.setPen(halo_pen)
+        painter.drawPath(self.path())
+        painter.setPen(visible_pen)
+        painter.drawPath(self.path())
+        painter.restore()
+
+
+# ============================================================================
 # HandleItem: nodo editable de una figura
 # ============================================================================
 class HandleItem(QGraphicsObject):
@@ -61,15 +113,15 @@ class HandleItem(QGraphicsObject):
     def __init__(
         self,
         center: QPointF,
-        radius: float = 4.0,
+        radius: float = FACTOR_HANDLE_RADIUS,
         pen_to_next: QPen = None,
         parent=None,
         edge_value_to_next=None,
     ):
         super().__init__(parent)
         self._r = float(radius)
-        self._brush = QBrush(QColor("#4aa3ff"))
-        self._pen = QPen(QColor("#1f6fb2"), 1.0)
+        self._brush = QBrush(QColor("#278fff"))
+        self._pen = QPen(QColor("#ffffff"), 1.5)
 
         # Valor semántico del borde que sale desde este handle hacia el siguiente.
         # El color siempre se deriva de este valor.
@@ -98,7 +150,7 @@ class HandleItem(QGraphicsObject):
 
     def boundingRect(self) -> QRectF:
         r = self._r
-        return QRectF(-r - 1, -r - 1, 2 * r + 2, 2 * r + 2)
+        return QRectF(-r - 2, -r - 2, 2 * r + 4, 2 * r + 4)
 
     def shape(self):
         p = QPainterPath()
@@ -106,9 +158,15 @@ class HandleItem(QGraphicsObject):
         return p
 
     def paint(self, painter, option, widget=None):
+        # Anillo exterior oscuro + borde blanco para distinguir el nodo
+        # tanto sobre calles oscuras como sobre techos claros.
         painter.setBrush(self._brush)
-        painter.setPen(self._pen)
+        painter.setPen(QPen(QColor("#0a2038"), 2.6))
         painter.drawEllipse(QRectF(-self._r, -self._r, 2 * self._r, 2 * self._r))
+        painter.setBrush(Qt.NoBrush)
+        painter.setPen(self._pen)
+        r = max(0.0, self._r - 1.5)
+        painter.drawEllipse(QRectF(-r, -r, 2 * r, 2 * r))
 
     def itemChange(self, change, value):
         if change == self.GraphicsItemChange.ItemPositionHasChanged:
@@ -145,8 +203,9 @@ class HandleItem(QGraphicsObject):
         Cambia el valor de borde del segmento que sale desde este handle.
 
         El color se deriva automáticamente:
-        - valor > 0  -> rojo
-        - valor <= 0 -> negro
+        - valor > 0 -> rojo
+        - valor = 0 -> cian
+        - valor < 0 -> azul
 
         Si se pasa width, también actualiza el grosor del tramo.
         Si no se pasa, conserva el grosor actual.
@@ -218,7 +277,7 @@ class HandleItem(QGraphicsObject):
 # ============================================================================
 # SegmentItem: tramo editable entre dos handles
 # ============================================================================
-class SegmentItem(QGraphicsPathItem):
+class SegmentItem(ReadableOutlinePathItem):
     def __init__(self, h1: HandleItem, h2: HandleItem, parent=None):
         super().__init__(parent)
         self._h1 = h1
@@ -229,6 +288,8 @@ class SegmentItem(QGraphicsPathItem):
         self._dragging_parent = False
         self._drag_start_scene = None
         self._parent_start_pos = None
+        self._drag_view = None
+        self._drag_previous_cursor = None
 
         self._h1.positionChanged.connect(self._update_path)
         self._h2.positionChanged.connect(self._update_path)
@@ -294,6 +355,21 @@ class SegmentItem(QGraphicsPathItem):
                 self._dragging_parent = True
                 self._drag_start_scene = event.scenePos()
                 self._parent_start_pos = parent.pos()
+
+                # Cursor UCS mientras se traslada la figura desde un segmento.
+                try:
+                    views = parent.scene().views() if parent.scene() is not None else []
+                    self._drag_view = views[0] if views else None
+                    if self._drag_view is not None:
+                        self._drag_previous_cursor = self._drag_view.cursor()
+                        cursor_factory = getattr(self._drag_view, "_ucs_move_cursor", None)
+                        self._drag_view.setCursor(
+                            cursor_factory() if callable(cursor_factory) else Qt.SizeAllCursor
+                        )
+                except Exception:
+                    self._drag_view = None
+                    self._drag_previous_cursor = None
+
                 event.accept()
                 return
         if event.button() == Qt.RightButton and self._h1.isVisible():
@@ -309,7 +385,8 @@ class SegmentItem(QGraphicsPathItem):
                 "Valor de borde del tramo",
                 "Ingrese el valor de borde para este tramo:\n"
                 "Valor > 0: rojo\n"
-                "Valor <= 0: negro",
+                "Valor = 0: cian\n"
+                "Valor < 0: azul",
                 current_value,
                 -999999.0,
                 999999.0,
@@ -352,6 +429,13 @@ class SegmentItem(QGraphicsPathItem):
     def mouseReleaseEvent(self, event):
         if self._dragging_parent and event.button() == Qt.LeftButton:
             self._dragging_parent = False
+            try:
+                if self._drag_view is not None:
+                    self._drag_view.setCursor(Qt.ArrowCursor)
+            except Exception:
+                pass
+            self._drag_view = None
+            self._drag_previous_cursor = None
             event.accept()
             return
         return super().mouseReleaseEvent(event)
@@ -452,7 +536,7 @@ class EditablePathItem(QGraphicsObject):
 
         h0 = HandleItem(
             first_point,
-            radius=4.0,
+            radius=FACTOR_HANDLE_RADIUS,
             parent=self,
             pen_to_next=self._default_pen,
             edge_value_to_next=self._initial_edge_value,
@@ -582,7 +666,7 @@ class EditablePathItem(QGraphicsObject):
             else:
                 edge_value_to_next = 0.0
 
-        h_new = HandleItem(pt, radius=4.0, parent=self, pen_to_next=pen, edge_value_to_next=edge_value_to_next)
+        h_new = HandleItem(pt, radius=FACTOR_HANDLE_RADIUS, parent=self, pen_to_next=pen, edge_value_to_next=edge_value_to_next)
         self._connect_handle(h_new)
 
         if self._handles:
@@ -677,7 +761,7 @@ class EditablePathItem(QGraphicsObject):
 
             h0 = HandleItem(
                 points[0],
-                radius=4.0,
+                radius=FACTOR_HANDLE_RADIUS,
                 parent=self,
                 pen_to_next=self._default_pen,
                 edge_value_to_next=edge_value_at(0),
@@ -688,7 +772,7 @@ class EditablePathItem(QGraphicsObject):
             for point_index, pt in enumerate(points[1:], start=1):
                 h_new = HandleItem(
                     pt,
-                    radius=4.0,
+                    radius=FACTOR_HANDLE_RADIUS,
                     parent=self,
                     pen_to_next=self._default_pen,
                     edge_value_to_next=edge_value_at(point_index),
@@ -736,9 +820,10 @@ class EditablePathItem(QGraphicsObject):
         """
         Aplica un mismo valor de borde a todos los segmentos de la figura.
 
-        Regla:
-        - valor > 0  -> rojo
-        - valor <= 0 -> negro
+        Regla visual:
+        - valor > 0 -> rojo
+        - valor = 0 -> cian
+        - valor < 0 -> azul
 
         En figuras abiertas:
             se aplica desde handle[i] hacia handle[i+1].
@@ -1075,7 +1160,7 @@ class EditablePathItem(QGraphicsObject):
             path.moveTo(a)
             path.lineTo(b)
 
-            item = QGraphicsPathItem(parent=self)
+            item = ReadableOutlinePathItem(parent=self)
             item.setPath(path)
             item.setPen(pen)
             item.setBrush(QBrush(Qt.NoBrush))
@@ -2301,7 +2386,7 @@ class EditablePathItem(QGraphicsObject):
             rojo translúcido.
 
         Negativo:
-            negro/gris translúcido.
+            cian translúcido para mayor contraste visual.
 
         Cero:
             no debería llegar acá porque no se dibuja offset.
@@ -2314,7 +2399,7 @@ class EditablePathItem(QGraphicsObject):
         if v > 0:
             c = QColor("#dc2626")
         else:
-            c = QColor("#111827")
+            c = QColor("#00e5ff")
 
         c.setAlpha(70)
         return QBrush(c)
@@ -2492,7 +2577,7 @@ class EditablePathItem(QGraphicsObject):
 
         old_pen = h1.penToNext()
 
-        h_new = HandleItem(new_pt, radius=4.0, parent=self, pen_to_next=old_pen)
+        h_new = HandleItem(new_pt, radius=FACTOR_HANDLE_RADIUS, parent=self, pen_to_next=old_pen)
         self._connect_handle(h_new)
         h_new.setEditable(h1.isVisible())
 

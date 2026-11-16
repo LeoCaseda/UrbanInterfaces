@@ -1,0 +1,413 @@
+{
+    "version": "2.1",
+    "canvas_width": 800.0,
+    "canvas_height": 800.0,
+    "items": [
+        {
+            "type": "EditablePathItem",
+            "id": 1,
+            "shape_type": "Polyline",
+            "closed": true,
+            "points": [
+                [
+                    181.01545253863134,
+                    243.70860927152316
+                ],
+                [
+                    434.4370860927152,
+                    240.17660044150108
+                ],
+                [
+                    490.0662251655629,
+                    317.88079470198676
+                ],
+                [
+                    272.8476821192053,
+                    421.1920529801324
+                ]
+            ],
+            "pen_color": "#00cde8",
+            "pen_width": 3.0,
+            "item_pos": [
+                0.0,
+                0.0
+            ],
+            "handle_pens": [
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                }
+            ],
+            "edge_values": [
+                0.0,
+                0.0,
+                0.0,
+                0.0
+            ]
+        },
+        {
+            "type": "EditablePathItem",
+            "id": 2,
+            "shape_type": "Polyline",
+            "closed": true,
+            "points": [
+                [
+                    274.6136865342163,
+                    191.61147902869757
+                ],
+                [
+                    272.8476821192053,
+                    490.0662251655629
+                ],
+                [
+                    451.2141280353201,
+                    505.0772626931567
+                ],
+                [
+                    483.88520971302427,
+                    226.0485651214128
+                ]
+            ],
+            "pen_color": "#00cde8",
+            "pen_width": 3.0,
+            "item_pos": [
+                0.0,
+                0.0
+            ],
+            "handle_pens": [
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                }
+            ],
+            "edge_values": [
+                0.0,
+                0.0,
+                0.0,
+                0.0
+            ]
+        },
+        {
+            "type": "EditablePathItem",
+            "id": 3,
+            "shape_type": "Polyline",
+            "closed": true,
+            "points": [
+                [
+                    217.2185430463576,
+                    267.5496688741722
+                ],
+                [
+                    573.0684326710816,
+                    262.25165562913907
+                ],
+                [
+                    600.4415011037528,
+                    393.81898454746135
+                ],
+                [
+                    329.3598233995585,
+                    463.5761589403973
+                ]
+            ],
+            "pen_color": "#00cde8",
+            "pen_width": 3.0,
+            "item_pos": [
+                0.0,
+                0.0
+            ],
+            "handle_pens": [
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                }
+            ],
+            "edge_values": [
+                0.0,
+                0.0,
+                0.0,
+                0.0
+            ]
+        },
+        {
+            "type": "EditablePathItem",
+            "id": 4,
+            "shape_type": "Polyline",
+            "closed": true,
+            "points": [
+                [
+                    225.16556291390728,
+                    352.317880794702
+                ],
+                [
+                    604.8565121412803,
+                    290.50772626931564
+                ],
+                [
+                    657.8366445916115,
+                    347.90286975717436
+                ],
+                [
+                    218.10154525386312,
+                    483.88520971302427
+                ]
+            ],
+            "pen_color": "#00cde8",
+            "pen_width": 3.0,
+            "item_pos": [
+                0.0,
+                0.0
+            ],
+            "handle_pens": [
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                }
+            ],
+            "edge_values": [
+                0.0,
+                0.0,
+                0.0,
+                0.0
+            ]
+        }
+    ],
+    "factors": [
+        {
+            "factor_id": 1,
+            "tipo_factor": "Fisicos",
+            "componente": "1 - TRAZADO",
+            "nombre": "Trazado A",
+            "tipo_rol": "Gestor",
+            "permeabilidad": "Abierto",
+            "valoracion_social": "Alta",
+            "prev_props": {
+                "masa_critica": 3.0,
+                "orden": 4.0,
+                "calidad": 4.0,
+                "entropia": 4.0,
+                "diversidad": 4.0
+            },
+            "props": {
+                "masa_critica": 3.0,
+                "orden": 4.0,
+                "calidad": 4.0,
+                "entropia": 4.0,
+                "diversidad": 4.0
+            },
+            "coef_crecimiento": 1.0,
+            "coef_mantenimiento": 1.0,
+            "init_mode": "auto",
+            "init_trends": [
+                0,
+                0,
+                0,
+                0,
+                0
+            ],
+            "trends": [
+                0,
+                0,
+                0,
+                0,
+                0
+            ],
+            "alive": true,
+            "death_iter": null
+        },
+        {
+            "factor_id": 2,
+            "tipo_factor": "Fisicos",
+            "componente": "3 - DENSIDAD EDILICIA",
+            "nombre": "Edificios A",
+            "tipo_rol": "Transmisor",
+            "permeabilidad": "Abierto",
+            "valoracion_social": "Media",
+            "prev_props": {
+                "masa_critica": 5.0,
+                "orden": 4.0,
+                "calidad": 4.0,
+                "entropia": 4.0,
+                "diversidad": 4.0
+            },
+            "props": {
+                "masa_critica": 5.0,
+                "orden": 4.0,
+                "calidad": 4.0,
+                "entropia": 4.0,
+                "diversidad": 4.0
+            },
+            "coef_crecimiento": 1.0,
+            "coef_mantenimiento": 1.0,
+            "init_mode": "auto",
+            "init_trends": [
+                0,
+                0,
+                0,
+                0,
+                0
+            ],
+            "trends": [
+                0,
+                0,
+                0,
+                0,
+                0
+            ],
+            "alive": true,
+            "death_iter": null
+        },
+        {
+            "factor_id": 3,
+            "tipo_factor": "Fisicos",
+            "componente": "2 - PARCELARIO",
+            "nombre": "Parcelario A",
+            "tipo_rol": "Productor",
+            "permeabilidad": "Abierto",
+            "valoracion_social": "Media",
+            "prev_props": {
+                "masa_critica": 4.0,
+                "orden": 4.0,
+                "calidad": 4.0,
+                "entropia": 4.0,
+                "diversidad": 4.0
+            },
+            "props": {
+                "masa_critica": 4.0,
+                "orden": 4.0,
+                "calidad": 4.0,
+                "entropia": 4.0,
+                "diversidad": 4.0
+            },
+            "coef_crecimiento": 1.0,
+            "coef_mantenimiento": 1.0,
+            "init_mode": "auto",
+            "init_trends": [
+                0,
+                0,
+                0,
+                0,
+                0
+            ],
+            "trends": [
+                0,
+                0,
+                0,
+                0,
+                0
+            ],
+            "alive": true,
+            "death_iter": null
+        },
+        {
+            "factor_id": 4,
+            "tipo_factor": "Fisicos",
+            "componente": "4 - TIPOLOGÍA EDILICIA",
+            "nombre": "Tipo Edificio A",
+            "tipo_rol": "Transmisor",
+            "permeabilidad": "Cerrado",
+            "valoracion_social": "Media",
+            "prev_props": {
+                "masa_critica": 6.0,
+                "orden": 4.0,
+                "calidad": 4.0,
+                "entropia": 4.0,
+                "diversidad": 4.0
+            },
+            "props": {
+                "masa_critica": 6.0,
+                "orden": 4.0,
+                "calidad": 4.0,
+                "entropia": 4.0,
+                "diversidad": 4.0
+            },
+            "coef_crecimiento": 1.0,
+            "coef_mantenimiento": 1.0,
+            "init_mode": "auto",
+            "init_trends": [
+                0,
+                0,
+                0,
+                0,
+                0
+            ],
+            "trends": [
+                0,
+                0,
+                0,
+                0,
+                0
+            ],
+            "alive": true,
+            "death_iter": null
+        }
+    ],
+    "required_rules": [
+        "1 - TRAZADO|1 - TRAZADO",
+        "1 - TRAZADO|2 - PARCELARIO",
+        "1 - TRAZADO|3 - DENSIDAD EDILICIA",
+        "1 - TRAZADO|4 - TIPOLOGÍA EDILICIA",
+        "2 - PARCELARIO|1 - TRAZADO",
+        "2 - PARCELARIO|2 - PARCELARIO",
+        "2 - PARCELARIO|3 - DENSIDAD EDILICIA",
+        "2 - PARCELARIO|4 - TIPOLOGÍA EDILICIA",
+        "3 - DENSIDAD EDILICIA|1 - TRAZADO",
+        "3 - DENSIDAD EDILICIA|2 - PARCELARIO",
+        "3 - DENSIDAD EDILICIA|3 - DENSIDAD EDILICIA",
+        "3 - DENSIDAD EDILICIA|4 - TIPOLOGÍA EDILICIA",
+        "4 - TIPOLOGÍA EDILICIA|1 - TRAZADO",
+        "4 - TIPOLOGÍA EDILICIA|2 - PARCELARIO",
+        "4 - TIPOLOGÍA EDILICIA|3 - DENSIDAD EDILICIA",
+        "4 - TIPOLOGÍA EDILICIA|4 - TIPOLOGÍA EDILICIA"
+    ],
+    "rules": {},
+    "background_image": "TEST_MOTOR_4_FACTORES_08-11-2026_assets/plano_base.jpg"
+}

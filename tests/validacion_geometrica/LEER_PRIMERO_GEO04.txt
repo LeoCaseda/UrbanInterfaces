@@ -1,0 +1,45 @@
+GEO-04 · RECÁLCULO AL MOVER Y DESHACER EN DRAWINGFRAME
+
+Objetivo: comprobar que al mover el factor 2 de GEO-01 se elimina I:1-2,
+y al restaurarlo reaparece, sin interfases obsoletas.
+
+IMPORTANTE: NO ejecutar este caso solamente con un script que edite el JSON.
+La prueba integral exige actuar en DrawingFrame y guardar TRES ESTADOS REALES.
+
+1. Extraer este kit en la raíz del repositorio junto a urban_interfaces/ y tests/.
+   Mantener validar_geo_01.py de la versión corregida: GEO-04 importa de él el adaptador y la ruta del servicio.
+2. Abrir en DrawingFrame el proyecto tests/fixtures/GEO-04_base_10_factores.json.
+3. Seleccionar la herramienta de mover/seleccionar. Verificar cinco interfases.
+   Guardar una copia sin modificar como: tests/fixtures/GEO-04_00_inicial.json
+   Sacar captura (GEO04_00_inicio.png).
+4. Mover SOLO el factor de ID 2, que inicialmente ocupa [50,50]-[150,150],
+   hacia la derecha a una zona libre ENTRE los primeros dos pares.
+   Destino aproximado de su rectángulo: [180,50]-[280,150] (traslado +130 unidades en X).
+   Esto elimina el contacto superficial con el factor ID 1 y no alcanza al ID 3.
+   Confirmar que se muestran CUATRO interfases, sin I:1-2.
+   Guardar copia como tests/fixtures/GEO-04_01_movido.json
+   Sacar captura (GEO04_01_movido.png).
+5. Usar Editar > Deshacer (Ctrl+Z), SI el desplazamiento figura en el historial.
+   Comprobar que vuelve I:1-2 y que se recuperan CINCO interfases.
+   Guardar como tests/fixtures/GEO-04_02_restablecido.json.
+   Sacar captura (GEO04_02_restaurado.png).
+   Si Ctrl+Z no revierte el desplazamiento, REGISTRARLO COMO INCIDENCIA;
+   restaurar el factor a mano si querés verificar el recálculo, pero NO indicar
+   que el mecanismo Deshacer quedó aprobado. No modificar producción para simular éxito.
+6. Opcional: comprobar Editar > Rehacer (Ctrl+Y) y después Deshacer nuevamente;
+   documentar mediante un video breve o capturas comparativas.
+7. Ejecutar desde PowerShell EN LA RAÍZ del repositorio:
+   python tests/validacion_geometrica/validar_geo_04.py
+8. Conservar el resultado tests/validacion_geometrica/resultados/GEO-04_resultado.json
+   y compartirlo con las tres capturas (o video). El script valida el servicio real
+   sobre TRES archivos guardados desde la interfaz. La aprobación integral del caso
+   requiere también verificar el refresco y los eventos de Undo/Redo en DrawingFrame.
+
+Valores esperados:
+ - Inicio: 5 interfases exclusivas 2x; área total 12.500 u².
+ - Después del movimiento: 4 interfases exclusivas 2x; área total 10.000 u².
+ - Restituido: 5 interfases exclusivas 2x; área total 12.500 u².
+ - Ninguna interfase extra, área incorrecta ni región fantasma.
+
+No se modifica ningún archivo dentro de urban_interfaces/. No guardar sobre el
+fixture original de GEO-01; usar las copias indicadas.

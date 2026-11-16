@@ -2,7 +2,7 @@ import os
 import json
 from copy import deepcopy
 
-from PyQt5.QtCore import QSettings, Qt, QUrl, pyqtSignal
+from PyQt5.QtCore import QSettings, Qt, QUrl, QTimer, pyqtSignal
 from PyQt5.QtGui import QDesktopServices, QIcon
 from PyQt5.QtWidgets import (
     QAction,
@@ -31,10 +31,12 @@ from PyQt5.QtWidgets import (
     QSizePolicy,
     QToolButton,
     QHBoxLayout,
+    QStackedWidget,
 )
 
 from .dialogs.custom_file_dialog import CustomFileSelector as QFileDialog
 from .dialogs.factor_dialog import FactorDialog
+from .guided_tour import launch_guided_tour, offer_tour_once
 from ..core.graphics.drawing_view import DrawingView
 from ..core.commands.edit_project_commands import (
     EditFactorDataCommand,
@@ -188,9 +190,18 @@ class Drawing_Frame(QMainWindow):
         # Se usa para mostrar resumen y editar datos del factor.
         self._current_selected_shape = None
 
+        self._tutorial_selection_serial = 0
+        self._tutorial_zoom_serial = 0
         self.view.selectedShapeChanged.connect(self._on_selected_shape_changed)
+        self.view.zoomChanged.connect(self._count_tutorial_zoom)
         self.view.copyBufferChanged.connect(self._update_copy_paste_actions)
-        self.setCentralWidget(self.view)
+
+        # Área central conmutable: edición 2D y visualización 3D OpenGL.
+        # DrawingView sigue siendo siempre la fuente de verdad del proyecto.
+        self.central_stack = QStackedWidget(self)
+        self.central_stack.addWidget(self.view)
+        self.stacked_view = None
+        self.setCentralWidget(self.central_stack)
 
         self.undo_stack = QUndoStack(self)
         # Pila preparada para futuras acciones de deshacer/rehacer.
@@ -236,6 +247,302 @@ class Drawing_Frame(QMainWindow):
         self._capture_clean_project_snapshot()
         self._update_window_title()
 
+        offer_tour_once(
+            self,
+            "drawing",
+            "¿Querés conocer el editor de factores?",
+            "Aprendé creando factores: cargar un plano, dibujar con Polilínea y Forma libre, "
+            "seleccionar, mover, editar y guardar. Podés practicar con un ejemplo independiente.",
+            self.start_guided_tour,
+        )
+
+
+    def _count_tutorial_zoom(self, _value):
+        self._tutorial_zoom_serial += 1
+
+    def _practice_shape_ids(self):
+        return {
+            int(shape.get_id()) for shape in self.view.shapes
+            if hasattr(shape, "get_id") and shape.get_id() is not None
+        }
+
+    def _practice_shape_positions(self):
+        result = {}
+        for shape in self.view.shapes:
+            try:
+                pos = shape.pos()
+                result[int(shape.get_id())] = (round(pos.x(), 3), round(pos.y(), 3))
+            except (RuntimeError, ValueError, AttributeError):
+                continue
+        return result
+
+    def _practice_shape_points(self):
+        result = {}
+        for shape in self.view.shapes:
+            try:
+                result[int(shape.get_id())] = tuple(
+                    (round(p.x(), 3), round(p.y(), 3)) for p in shape.current_points()
+                )
+            except (RuntimeError, ValueError, AttributeError):
+                continue
+        return result
+
+    def _practice_document_factors(self):
+        try:
+            return json.dumps(
+                self.view.get_scene_data().get("factors", []),
+                sort_keys=True, ensure_ascii=False
+            )
+        except Exception:
+            return "[]"
+
+    def _practice_edge_values(self):
+        result = {}
+        try:
+            for item in self.view.get_scene_data().get("items", []):
+                result[item.get("id")] = tuple(item.get("edge_values", []))
+        except Exception:
+            pass
+        return result
+
+    def _load_practice_example(self):
+        """Abre una COPIA EN MEMORIA del ejemplo. Nunca escribe el original."""
+        sample = resource_path("tutorial", "proyecto_practica.json")
+        if not sample.is_file():
+            self._show_styled_message_box("Tutorial", "No se encontró el proyecto didáctico.", QMessageBox.Warning)
+            return False
+        if self.current_project_path or self.view.shapes or getattr(self.view, "file_path", None):
+            answer = QMessageBox.question(
+                self, "Abrir práctica independiente",
+                "Se reemplazará la escena que está abierta en esta ventana. "
+                "El ejemplo se cargará como proyecto NUEVO y no se sobrescribirá ningún archivo. "
+                "¿Querés continuar?",
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
+            )
+            if answer != QMessageBox.Yes:
+                return False
+        if not self._confirm_pending_changes():
+            return False
+        try:
+            with sample.open("r", encoding="utf-8") as fh:
+                data = json.load(fh)
+            self._set_view_mode("2d")
+            self.view.reset_layer_visibility(sync=False)
+            self.view.load_scene_from_data(data, project_base_dir=str(sample.parent))
+            # Al sustituir la escena, limpiar también la referencia del panel.
+            # El objeto previo ya no pertenece al QGraphicsScene actual.
+            self._on_selected_shape_changed(None)
+            self.current_project_path = None  # nunca asociar la escena al original
+            self.undo_stack.clear()
+            self._capture_clean_project_snapshot()
+            self._update_window_title()
+            self._apply_tool("Selección", source="internal")
+            self.statusBar().showMessage(
+                "Proyecto de práctica cargado. Es una copia sin guardar; usá Guardar como para conservarlo.",
+                12000,
+            )
+            return True
+        except Exception as exc:
+            self._show_styled_message_box(
+                "Error", f"No se pudo abrir el ejemplo: {exc}", QMessageBox.Critical
+            )
+            return False
+
+    def start_guided_tour(self):
+        """Permite practicar en una escena real o en una copia del ejemplo."""
+        question = QMessageBox(self)
+        question.setWindowTitle("Aprender a usar el editor")
+        question.setIcon(QMessageBox.Information)
+        question.setText("¿Cómo querés realizar tu primera práctica?")
+        question.setInformativeText(
+            "Podés utilizar tu escena actual o abrir un ejemplo con plano y factores. "
+            "Las actividades se validan cuando las realizás; podés saltar cada una."
+        )
+        own = question.addButton("Mi proyecto actual", QMessageBox.AcceptRole)
+        demo = question.addButton("Proyecto de ejemplo", QMessageBox.ActionRole)
+        question.addButton("Cancelar", QMessageBox.RejectRole)
+        question.setDefaultButton(demo)
+        question.exec_()
+        selected = question.clickedButton()
+        if selected is demo:
+            if not self._load_practice_example():
+                return
+        elif selected is not own:
+            return
+        self._set_view_mode("2d")
+        self._start_first_project_practice()
+
+    def _start_first_project_practice(self):
+        """Pasos validados con el estado verdadero de DrawingView, sin simulaciones."""
+        view = self.view
+        has_new_type = lambda ids, name: any(
+            int(shape.get_id()) not in (ids or set()) and
+            getattr(shape, "_shape_type", "") == name
+            for shape in view.shapes if shape.get_id() is not None
+        )
+        steps = [
+            {
+                "title": "Tu primer proyecto en Interfases",
+                "description": (
+                    "En este recorrido vas a practicar sobre el lienzo real: cargar un plano, "
+                    "dibujar factores, seleccionarlos, moverlos y editar sus propiedades. "
+                    "Si elegiste el ejemplo, sus figuras sirven como referencia y podés "
+                    "agregar otras sin alterar el archivo original."
+                ),
+                "target": self.view,
+                "instruction": "Pulsá Siguiente para comenzar. Cada ejercicio también se puede saltar.",
+            },
+            {
+                "title": "1. Cargar un plano base",
+                "description": (
+                    "Abrí Opciones → Cargar plano base... y seleccioná una imagen PNG o JPG. "
+                    "El plano se usa como referencia, no como un factor. "
+                    "Si abriste el ejemplo, ya tiene un plano y podés continuar o reemplazarlo."
+                ),
+                "target": self.menuBar(),
+                "instruction": "Cargá la imagen; cuando esté visible se habilitará Siguiente.",
+                "capture": lambda: getattr(view, "file_path", None),
+                "check": lambda old: bool(getattr(view, "file_path", None)),
+            },
+            {
+                "title": "2. Navegar por el plano",
+                "description": (
+                    "Probá la rueda o el control Zoom +. Para desplazarte, seleccioná Mano/Pan (H) "
+                    "y arrastrá sobre el lienzo. Después regresá a Selección (V)."
+                ),
+                "target": self.tb_zoom,
+                "instruction": "Cambiá el zoom una vez para completar este ejercicio.",
+                "capture": lambda: self._tutorial_zoom_serial,
+                "check": lambda old: self._tutorial_zoom_serial > (old or 0),
+            },
+            {
+                "title": "3. Dibujar un factor con polilínea",
+                "description": (
+                    "Seleccioná Polilínea (P), marcá al menos tres puntos con el clic izquierdo "
+                    "y presioná Enter. Cuando se abra la ficha del factor, completá los datos "
+                    "y pulsá Guardar. Si cancelás la ficha, la figura no se crea."
+                ),
+                "target": view,
+                "instruction": "Creá y guardá una nueva polilínea para habilitar Siguiente.",
+                "capture": self._practice_shape_ids,
+                "check": lambda old: has_new_type(old, "Polyline"),
+            },
+            {
+                "title": "4. Dibujar a mano alzada",
+                "description": (
+                    "Seleccioná Forma libre (F). Mantené presionado el clic izquierdo "
+                    "y trazá un contorno cerrado. Al soltar se abre el formulario: "
+                    "completalo y guardá el segundo factor."
+                ),
+                "target": view,
+                "instruction": "Creá y guardá un nuevo factor de forma libre.",
+                "capture": self._practice_shape_ids,
+                "check": lambda old: has_new_type(old, "Freehand"),
+            },
+            {
+                "title": "5. Seleccionar un factor",
+                "description": (
+                    "Activá Selección (V) y hacé clic en una figura. Sus nodos se "
+                    "mostrarán en el lienzo y los datos aparecerán en el panel Propiedades. "
+                    "En zonas superpuestas podés elegir entre los factores coincidentes."
+                ),
+                "target": view,
+                "instruction": "Seleccioná un factor mediante un clic en el lienzo.",
+                "capture": lambda: self._tutorial_selection_serial,
+                "check": lambda old: (
+                    self._tutorial_selection_serial > (old or 0)
+                    and self._current_selected_shape is not None
+                ),
+            },
+            {
+                "title": "6. Mover una figura",
+                "description": (
+                    "En modo Selección, arrastrá un factor desde su interior. "
+                    "No hace falta tocar un vértice: se traslada la figura completa "
+                    "y sus propiedades se conservan. Podés deshacer con Ctrl+Z."
+                ),
+                "target": view,
+                "instruction": "Mové una figura y soltá el clic para confirmar el desplazamiento.",
+                "capture": self._practice_shape_positions,
+                "check": lambda old: any(
+                    fid in (old or {}) and pos != old[fid]
+                    for fid, pos in self._practice_shape_positions().items()
+                ),
+            },
+            {
+                "title": "7. Editar la geometría",
+                "description": (
+                    "Seleccioná un factor y arrastrá uno de sus nodos para cambiar "
+                    "el contorno sin mover toda la figura. La posición de los vértices "
+                    "define dónde se generan las interfases con otros factores."
+                ),
+                "target": view,
+                "instruction": "Mové al menos un vértice de un factor existente.",
+                "capture": self._practice_shape_points,
+                "check": lambda old: any(
+                    fid in (old or {}) and points != old[fid]
+                    for fid, points in self._practice_shape_points().items()
+                ),
+            },
+            {
+                "title": "8. Editar las propiedades",
+                "description": (
+                    "Seleccioná un factor, abrí Editar datos del factor en el panel "
+                    "de Propiedades, cambiá por ejemplo su nombre o un indicador "
+                    "y guardá. El NIA se calcula a partir de las cinco propiedades."
+                ),
+                "target": self.props_dock,
+                "instruction": "Guardá un cambio en los datos de un factor para continuar.",
+                "capture": self._practice_document_factors,
+                "check": lambda old: self._practice_document_factors() != old,
+            },
+            {
+                "title": "9. Aplicar un valor de borde",
+                "description": (
+                    "En modo Selección elegí un factor, ingresá un valor distinto "
+                    "de cero en Valor numérico borde y pulsá Aplicar a figura seleccionada. "
+                    "Positivo: rojo; negativo: azul; cero: cian."
+                ),
+                "target": self.text_dock,
+                "instruction": "Aplicá un nuevo valor de borde a una figura.",
+                "capture": self._practice_edge_values,
+                "check": lambda old: self._practice_edge_values() != old,
+            },
+            {
+                "title": "10. Organizar los factores en capas",
+                "description": (
+                    "Las capas se crean según el componente. Usá Capas para ocultar "
+                    "temporalmente algún componente y volverlo a mostrar. "
+                    "Ocultar no borra las figuras ni cambia sus propiedades."
+                ),
+                "target": self.layers_button,
+                "instruction": "Probá los controles de visibilidad de capas y continuá.",
+            },
+            {
+                "title": "11. Inspeccionar la vista 3D",
+                "description": (
+                    "Usá el botón 3D para recorrer los factores apilados. "
+                    "Con touchpad: arrastrar para Pan, Shift + arrastrar para orbitar "
+                    "y dos dedos para zoom. El 3D es de solo lectura."
+                ),
+                "target": self.tb_view_mode,
+                "instruction": "Entrá en 3D para completar este paso. Luego podés regresar a 2D.",
+                "check": lambda _: self.central_stack.currentWidget() is not self.view,
+            },
+            {
+                "title": "12. Guardar el proyecto",
+                "description": (
+                    "Volvé a 2D y guardá con Ctrl+S u Opciones → Guardar. "
+                    "Si estás trabajando con el ejemplo, elegí un nombre nuevo: "
+                    "nunca se sobrescribirá el proyecto de demostración."
+                ),
+                "target": self.menuBar(),
+                "instruction": "Guardá el proyecto para finalizar, o saltá el ejercicio.",
+                "check": lambda _: bool(self.current_project_path) and not self._has_unsaved_changes(),
+            },
+        ]
+        launch_guided_tour(self, "drawing_practice_v45", steps)
+
 
     def create_options_menu(self):
         menubar = self.menuBar()
@@ -276,6 +583,19 @@ class Drawing_Frame(QMainWindow):
         self.act_copy_factor.setEnabled(False)
         self.act_paste_same.setEnabled(False)
         self.act_paste_point.setEnabled(False)
+
+        view_menu = menubar.addMenu("Ver")
+        self.act_view_2d_menu = view_menu.addAction("Vista 2D")
+        self.act_view_2d_menu.setShortcut("Ctrl+Alt+2")
+        self.act_view_2d_menu.triggered.connect(lambda: self._set_view_mode("2d"))
+
+        self.act_stacked_view = view_menu.addAction("Vista 3D")
+        self.act_stacked_view.setShortcut("Ctrl+Alt+3")
+        self.act_stacked_view.setToolTip(
+            "Visualizar los factores en tres dimensiones. La vista 3D es de solo lectura."
+        )
+        self.act_stacked_view.setStatusTip("Alternar entre el editor 2D y la vista 3D.")
+        self.act_stacked_view.triggered.connect(lambda: self._set_view_mode("stacked"))
 
         menu = menubar.addMenu("Opciones")
 
@@ -318,6 +638,136 @@ class Drawing_Frame(QMainWindow):
             "Abrir las calculadoras del Modelo de Interfases en el navegador predeterminado."
         )
         self.act_calculators.triggered.connect(self._open_calculators)
+
+        help_menu = menubar.addMenu("Ayuda")
+        self.act_guided_tour = help_menu.addAction("Recorrido guiado del editor")
+        self.act_guided_tour.setToolTip("Practicar paso a paso: plano, dibujo, selección, movimiento y edición.")
+        self.act_guided_tour.triggered.connect(self.start_guided_tour)
+
+    def _ensure_stacked_view(self):
+        """Crea perezosamente el viewport OpenGL para no exigir la dependencia al abrir el editor."""
+        if self.stacked_view is not None:
+            return self.stacked_view
+
+        try:
+            from .stacked_view_widget import StackedViewWidget
+            self.stacked_view = StackedViewWidget(self.view, parent=self.central_stack)
+            self.central_stack.addWidget(self.stacked_view)
+            self._sync_stacked_toolbar_to_view()
+            return self.stacked_view
+        except Exception as e:
+            print(f"[stacked view] Error: {e}")
+            self._show_styled_message_box(
+                "Vista 3D",
+                "No se pudo inicializar la vista 3D OpenGL.\n\n"
+                f"{e}\n\n"
+                "Si faltan dependencias, instale en el entorno virtual:\n"
+                "pip install pyqtgraph PyOpenGL",
+                QMessageBox.Critical,
+            )
+            return None
+
+    def _set_view_mode(self, mode: str):
+        """Alterna el viewport central entre el editor 2D y la visualización 3D OpenGL."""
+        mode = str(mode or "2d").strip().lower()
+
+        if mode == "stacked":
+            stacked = self._ensure_stacked_view()
+            if stacked is None:
+                self._set_view_mode("2d")
+                return
+
+            # Primero hacemos visible el QOpenGLWidget. De esta forma Qt deja
+            # preparado su contexto antes de reconstruir mallas/shaders. El
+            # refresco se difiere un ciclo del event loop para evitar inicializar
+            # recursos OpenGL mientras el widget todavía está oculto.
+            self.central_stack.setCurrentWidget(stacked)
+
+            def _refresh_visible_stacked():
+                try:
+                    if self.central_stack.currentWidget() is stacked:
+                        stacked.refresh_from_model(preserve_camera=True)
+                except Exception as e:
+                    print(f"[stacked view] No se pudo refrescar: {e}")
+
+            QTimer.singleShot(0, _refresh_visible_stacked)
+
+            if hasattr(self, "tb_stacked"):
+                self.tb_stacked.setVisible(True)
+
+            # Herramientas de edición/zoom 2D no deben actuar sobre el viewport 3D.
+            for tb_name in ("tb_tools", "tb_zoom"):
+                tb = getattr(self, tb_name, None)
+                if tb is not None:
+                    tb.setVisible(False)
+
+            for action_name in ("act_select", "act_poly", "act_free", "act_brush", "act_hand",
+                                "act_zoom_in", "act_zoom_out", "act_zoom_fit"):
+                action = getattr(self, action_name, None)
+                if action is not None:
+                    action.setEnabled(False)
+            for action_name in ("act_stack_zoom_in", "act_stack_zoom_out", "act_stack_fit"):
+                action = getattr(self, action_name, None)
+                if action is not None:
+                    action.setEnabled(True)
+
+            if hasattr(self, "act_view_3d"):
+                self.act_view_3d.setChecked(True)
+            self.statusBar().showMessage(
+                "Vista 3D: rueda/dos dedos = zoom · botón central = desplazar · Shift + central o Shift + izquierdo = orbitar",
+                6000,
+            )
+            return
+
+        self.central_stack.setCurrentWidget(self.view)
+        if hasattr(self, "tb_stacked"):
+            self.tb_stacked.setVisible(False)
+        for tb_name in ("tb_tools", "tb_zoom"):
+            tb = getattr(self, tb_name, None)
+            if tb is not None:
+                tb.setVisible(True)
+        for action_name in ("act_select", "act_poly", "act_free", "act_brush", "act_hand",
+                            "act_zoom_in", "act_zoom_out", "act_zoom_fit"):
+            action = getattr(self, action_name, None)
+            if action is not None:
+                action.setEnabled(True)
+        for action_name in ("act_stack_zoom_in", "act_stack_zoom_out", "act_stack_fit"):
+            action = getattr(self, action_name, None)
+            if action is not None:
+                action.setEnabled(False)
+        if hasattr(self, "act_view_2d"):
+            self.act_view_2d.setChecked(True)
+        self.view.setFocus()
+
+    def _sync_stacked_toolbar_to_view(self):
+        """Aplica a la vista recién creada el estado actual de la toolbar 3D."""
+        view = getattr(self, "stacked_view", None)
+        if view is None:
+            return
+        try:
+            if hasattr(self, "stack_group_combo"):
+                view.setGroupingMode(self.stack_group_combo.currentData() or "component")
+            if hasattr(self, "stack_projection_combo"):
+                view.setProjectionMode(self.stack_projection_combo.currentData() or "ortho")
+            if hasattr(self, "stack_sep_slider"):
+                view.setSeparationPercent(self.stack_sep_slider.value())
+            if hasattr(self, "stack_labels_check"):
+                view.setShowLabels(self.stack_labels_check.isChecked())
+            if hasattr(self, "stack_grid_check"):
+                view.setShowGrid(self.stack_grid_check.isChecked())
+            if hasattr(self, "stack_hidden_check"):
+                view.setIncludeHidden(self.stack_hidden_check.isChecked())
+        except Exception as e:
+            print(f"[stacked view] No se pudo sincronizar toolbar: {e}")
+
+    def _stacked_call(self, method_name: str, *args):
+        view = self._ensure_stacked_view()
+        if view is None:
+            return
+        try:
+            getattr(view, method_name)(*args)
+        except Exception as e:
+            print(f"[stacked view] {method_name}: {e}")
 
     # ------------------------------------------------------------------
     # Copiar / pegar factores
@@ -505,7 +955,7 @@ class Drawing_Frame(QMainWindow):
         self.input_value.setFixedWidth(120)
         self.input_value.textChanged.connect(self.save_value)
 
-        self.lbl_edge_preview = QLabel("Próximo tramo: negro | valor: 0")
+        self.lbl_edge_preview = QLabel("Próximo tramo: cian | valor: 0")
         self.lbl_edge_preview.setWordWrap(True)
 
         self.btn_apply_edge_to_shape = QPushButton("Aplicar a figura seleccionada")
@@ -538,7 +988,7 @@ class Drawing_Frame(QMainWindow):
         except Exception:
             pass
 
-        # Valor inicial coherente con el color por defecto: negro -> borde 0.
+        # Valor inicial coherente con el color por defecto: cian -> borde 0.
         self.input_value.setText("0")
 
     def save_value(self):
@@ -556,7 +1006,9 @@ class Drawing_Frame(QMainWindow):
             # Sincronizar combo Color con el valor numérico.
             if hasattr(self, "cmb_color"):
                 self.cmb_color.blockSignals(True)
-                self.cmb_color.setCurrentText("Rojo" if valor_numerico > 0 else "Negro")
+                self.cmb_color.setCurrentText(
+                    "Rojo" if valor_numerico > 0 else ("Azul" if valor_numerico < 0 else "Cian")
+                )
                 self.cmb_color.blockSignals(False)
 
             if hasattr(self, "act_brush") and self.act_brush.isChecked():
@@ -570,11 +1022,119 @@ class Drawing_Frame(QMainWindow):
     # Toolbars y navegación
     # ------------------------------------------------------------------
     def create_toolbars(self):
+        # ------------------------------------------------------------
+        # Selector de viewport central (estilo CAD)
+        # ------------------------------------------------------------
+        self.tb_view_mode = QToolBar("Vista", self)
+        self.tb_view_mode.setMovable(True)
+        self.tb_view_mode.setObjectName("ToolbarVista")
+        self.addToolBar(Qt.TopToolBarArea, self.tb_view_mode)
+
+        self.view_mode_group = QActionGroup(self)
+        self.view_mode_group.setExclusive(True)
+        self.act_view_2d = QAction("2D", self, checkable=True)
+        self.act_view_3d = QAction("3D", self, checkable=True)
+        self.act_view_3d.setToolTip(
+            "Mostrar los factores en 3D. En notebooks: Shift + arrastrar con clic izquierdo para orbitar."
+        )
+        self.act_view_3d.setStatusTip("Alternar entre el editor 2D y la vista 3D.")
+        self.view_mode_group.addAction(self.act_view_2d)
+        self.view_mode_group.addAction(self.act_view_3d)
+        self.tb_view_mode.addAction(self.act_view_2d)
+        self.tb_view_mode.addAction(self.act_view_3d)
+        self.act_view_2d.setChecked(True)
+        self.act_view_2d.triggered.connect(lambda checked: checked and self._set_view_mode("2d"))
+        self.act_view_3d.triggered.connect(lambda checked: checked and self._set_view_mode("stacked"))
+
+        # ------------------------------------------------------------
+        # Toolbar propia del viewport 3D OpenGL
+        # ------------------------------------------------------------
+        self.tb_stacked = QToolBar("Herramientas de vista 3D", self)
+        self.tb_stacked.setMovable(True)
+        self.tb_stacked.setObjectName("ToolbarVistaApilada")
+        self.addToolBar(Qt.TopToolBarArea, self.tb_stacked)
+
+        self.tb_stacked.addWidget(QLabel("Organizar por:"))
+        self.stack_group_combo = QComboBox()
+        self.stack_group_combo.addItem("Componente", "component")
+        self.stack_group_combo.addItem("Factor", "factor")
+        self.stack_group_combo.currentIndexChanged.connect(
+            lambda: self._stacked_call("setGroupingMode", self.stack_group_combo.currentData())
+        )
+        self.tb_stacked.addWidget(self.stack_group_combo)
+
+        self.tb_stacked.addWidget(QLabel("Proyección:"))
+        self.stack_projection_combo = QComboBox()
+        self.stack_projection_combo.addItem("Ortográfica", "ortho")
+        self.stack_projection_combo.addItem("Perspectiva", "persp")
+        self.stack_projection_combo.currentIndexChanged.connect(
+            lambda: self._stacked_call("setProjectionMode", self.stack_projection_combo.currentData())
+        )
+        self.tb_stacked.addWidget(self.stack_projection_combo)
+
+        act_iso = self.tb_stacked.addAction("Iso")
+        act_top = self.tb_stacked.addAction("Superior")
+        act_front = self.tb_stacked.addAction("Frontal")
+        act_iso.triggered.connect(lambda: self._stacked_call("set_isometric"))
+        act_top.triggered.connect(lambda: self._stacked_call("set_top"))
+        act_front.triggered.connect(lambda: self._stacked_call("set_front"))
+
+        self.tb_stacked.addSeparator()
+        self.act_stack_zoom_in = self.tb_stacked.addAction("Zoom +")
+        self.act_stack_zoom_out = self.tb_stacked.addAction("Zoom -")
+        self.act_stack_fit = self.tb_stacked.addAction("Encuadrar")
+        self.act_stack_refresh = self.tb_stacked.addAction("Actualizar")
+        self.act_stack_zoom_in.triggered.connect(lambda: self._stacked_call("zoom_in"))
+        self.act_stack_zoom_out.triggered.connect(lambda: self._stacked_call("zoom_out"))
+        self.act_stack_fit.triggered.connect(lambda: self._stacked_call("fit_all"))
+        self.act_stack_refresh.triggered.connect(lambda: self._stacked_call("refresh_from_model", True))
+        self.act_stack_zoom_in.setShortcut("Ctrl++")
+        self.act_stack_zoom_out.setShortcut("Ctrl+-")
+        self.act_stack_fit.setShortcut("Ctrl+0")
+        self.act_stack_zoom_in.setEnabled(False)
+        self.act_stack_zoom_out.setEnabled(False)
+        self.act_stack_fit.setEnabled(False)
+
+        self.tb_stacked.addSeparator()
+        self.tb_stacked.addWidget(QLabel("Separación vertical:"))
+        self.stack_sep_slider = QSlider(Qt.Horizontal)
+        self.stack_sep_slider.setRange(0, 100)
+        self.stack_sep_slider.setValue(35)
+        self.stack_sep_slider.setFixedWidth(120)
+        self.stack_sep_slider.setToolTip("Ajustar la separación vertical entre los niveles representados.")
+        self.stack_sep_slider.valueChanged.connect(
+            lambda value: self._stacked_call("setSeparationPercent", value)
+        )
+        self.tb_stacked.addWidget(self.stack_sep_slider)
+
+        self.stack_labels_check = QCheckBox("Etiquetas")
+        self.stack_labels_check.setChecked(True)
+        self.stack_labels_check.toggled.connect(
+            lambda checked: self._stacked_call("setShowLabels", checked)
+        )
+        self.tb_stacked.addWidget(self.stack_labels_check)
+
+        self.stack_grid_check = QCheckBox("Grilla")
+        self.stack_grid_check.setChecked(True)
+        self.stack_grid_check.toggled.connect(
+            lambda checked: self._stacked_call("setShowGrid", checked)
+        )
+        self.tb_stacked.addWidget(self.stack_grid_check)
+
+        self.stack_hidden_check = QCheckBox("Capas ocultas")
+        self.stack_hidden_check.setChecked(False)
+        self.stack_hidden_check.toggled.connect(
+            lambda checked: self._stacked_call("setIncludeHidden", checked)
+        )
+        self.tb_stacked.addWidget(self.stack_hidden_check)
+        self.tb_stacked.setVisible(False)
+
         # Tools toolbar
-        tb_tools = QToolBar("Herramientas", self)
-        tb_tools.setMovable(True)
-        tb_tools.setObjectName("ToolbarHerramientas")
-        self.addToolBar(Qt.TopToolBarArea, tb_tools)
+        self.tb_tools = QToolBar("Herramientas", self)
+        self.tb_tools.setMovable(True)
+        self.tb_tools.setObjectName("ToolbarHerramientas")
+        self.addToolBar(Qt.TopToolBarArea, self.tb_tools)
+        tb_tools = self.tb_tools
 
         self.tools_group = QActionGroup(self)
         self.tools_group.setExclusive(True)
@@ -609,10 +1169,11 @@ class Drawing_Frame(QMainWindow):
             )
 
         # Zoom toolbar
-        tb_zoom = QToolBar("Zoom", self)
-        tb_zoom.setMovable(True)
-        tb_zoom.setObjectName("ToolbarZoom")
-        self.addToolBar(Qt.TopToolBarArea, tb_zoom)
+        self.tb_zoom = QToolBar("Zoom", self)
+        self.tb_zoom.setMovable(True)
+        self.tb_zoom.setObjectName("ToolbarZoom")
+        self.addToolBar(Qt.TopToolBarArea, self.tb_zoom)
+        tb_zoom = self.tb_zoom
 
         self.act_zoom_in   = QAction("Zoom +", self)
         self.act_zoom_out  = QAction("Zoom -", self)
@@ -628,10 +1189,11 @@ class Drawing_Frame(QMainWindow):
         self.act_zoom_fit.triggered.connect(lambda: self._safe_view_zoom("zoom_to_percent_at", 100))
 
         # Edit toolbar
-        tb_edit = QToolBar("Edición", self)
-        tb_edit.setMovable(True)
-        tb_edit.setObjectName("ToolbarEdicion")
-        self.addToolBar(Qt.TopToolBarArea, tb_edit)
+        self.tb_edit = QToolBar("Edición", self)
+        self.tb_edit.setMovable(True)
+        self.tb_edit.setObjectName("ToolbarEdicion")
+        self.addToolBar(Qt.TopToolBarArea, self.tb_edit)
+        tb_edit = self.tb_edit
 
         if hasattr(self, "act_undo") and hasattr(self, "act_redo"):
             tb_edit.addAction(self.act_undo)
@@ -689,20 +1251,22 @@ class Drawing_Frame(QMainWindow):
         lay_app.setSpacing(8)
 
         self.cmb_color = QComboBox()
-        self.cmb_color.addItems(["Negro", "Rojo"])
+        self.cmb_color.addItems(["Cian", "Azul", "Rojo"])
         self.cmb_color.currentIndexChanged.connect(self._on_color_changed)
 
         self.sp_width = QDoubleSpinBox()
-        self.sp_width.setRange(0.5, 20.0)
+        self.sp_width.setRange(3.0, 20.0)
         self.sp_width.setSingleStep(0.5)
-        self.sp_width.setValue(2.0)
+        self.sp_width.setValue(3.0)
         self.sp_width.valueChanged.connect(self.view.set_pen_width)
 
         COLOR_INFO = (
             "El color se deriva automáticamente del valor de borde:\n\n"
             "• Valor de borde > 0: rojo.\n"
-            "• Valor de borde <= 0: negro.\n\n"
-            "Por eso el color no se edita como un dato independiente."
+            "• Valor de borde = 0: cian.\n"
+            "• Valor de borde < 0: azul.\n\n"
+            "Este selector es un atajo (Rojo = +1, Cian = 0, Azul = -1). "
+            "Para valores distintos, use el campo numérico de borde."
         )
 
         lay_app.addLayout(
@@ -1369,6 +1933,8 @@ class Drawing_Frame(QMainWindow):
 
         # Guardar selección actual para la interfaz.
         self._current_selected_shape = item
+        if item is not None:
+            self._tutorial_selection_serial += 1
 
         try:
             self._update_copy_paste_actions()
@@ -1743,14 +2309,15 @@ class Drawing_Frame(QMainWindow):
         """
         El combo de color funciona como atajo del valor de borde:
 
-        - Negro -> valor 0
-        - Rojo  -> valor 1
+        - Cian -> valor 0
+        - Azul -> valor -1
+        - Rojo -> valor 1
 
         El color real siempre se deriva del valor de borde.
         """
         txt = self.cmb_color.currentText()
 
-        value = 1.0 if txt == "Rojo" else 0.0
+        value = 1.0 if txt == "Rojo" else (-1.0 if txt == "Azul" else 0.0)
 
         # Actualizar campo numérico sin generar inconsistencias.
         if hasattr(self, "input_value"):
@@ -2053,6 +2620,16 @@ class Drawing_Frame(QMainWindow):
         state = self.settings.value("state")
         if geom is not None: self.restoreGeometry(geom)
         if state is not None: self.restoreState(state)
+
+        # QMainWindow.restoreState() también restaura la VISIBILIDAD de las
+        # toolbars. Si la sesión anterior terminó en 3D, Qt vuelve a mostrar
+        # la barra 3D y oculta las herramientas 2D, aunque el QStackedWidget
+        # de esta nueva ventana se inicializa siempre con DrawingView (2D).
+        #
+        # La geometría, docks y posiciones recuperadas se conservan, pero los
+        # controles dependientes del viewport deben sincronizarse DESPUÉS de
+        # restoreState(), tomando la vista real como fuente de verdad.
+        self._set_view_mode("2d")
 
     def _show_properties_dock(self):
         self.props_dock.show()
@@ -2457,6 +3034,14 @@ class Drawing_Frame(QMainWindow):
         if not self._confirm_pending_changes():
             return
 
+        # Si el usuario está inspeccionando en 3D, al terminar la carga hay que
+        # reconstruir explícitamente ese viewport con los factores del nuevo
+        # proyecto. La vista 2D continúa siendo la fuente de verdad.
+        was_stacked = (
+            self.stacked_view is not None
+            and self.central_stack.currentWidget() is self.stacked_view
+        )
+
         try:
             project_data = self.project_repository.load(path)
 
@@ -2489,6 +3074,25 @@ class Drawing_Frame(QMainWindow):
             self._update_window_title()
 
             self._show_styled_message_box("Proyecto", "Proyecto cargado correctamente.")
+
+            # El diálogo de archivo y el mensaje de confirmación pueden haber
+            # provocado cambios de contexto en Windows. Refrescamos después de
+            # cerrarlos y en el siguiente ciclo del event loop, cuando el
+            # QOpenGLWidget vuelve a tener un contexto estable. Al tratarse de
+            # otro proyecto, se reencuadra la cámara en lugar de conservar el
+            # encuadre del documento anterior.
+            if was_stacked and self.stacked_view is not None:
+                def _refresh_loaded_project_3d():
+                    try:
+                        if (
+                            self.stacked_view is not None
+                            and self.central_stack.currentWidget() is self.stacked_view
+                        ):
+                            self.stacked_view.refresh_from_model(preserve_camera=False)
+                    except Exception as exc:
+                        print(f"[stacked view] No se pudo refrescar tras abrir proyecto: {exc}")
+
+                QTimer.singleShot(0, _refresh_loaded_project_3d)
 
         except ProjectRepositoryError as e:
             print(f"Error abriendo: {e}")
@@ -2573,7 +3177,7 @@ class Drawing_Frame(QMainWindow):
         except Exception:
             v = 0.0
 
-        color_name = "rojo" if v > 0 else "negro"
+        color_name = "rojo" if v > 0 else ("azul" if v < 0 else "cian")
 
         if hasattr(self, "lbl_edge_preview"):
             self.lbl_edge_preview.setText(

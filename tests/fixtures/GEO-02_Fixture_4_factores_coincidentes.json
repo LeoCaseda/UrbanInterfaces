@@ -1,0 +1,413 @@
+{
+  "version": "2.1",
+  "canvas_width": 800.0,
+  "canvas_height": 800.0,
+  "items": [
+    {
+      "type": "EditablePathItem",
+      "id": 1,
+      "shape_type": "Polyline",
+      "closed": true,
+      "points": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          100.0,
+          0.0
+        ],
+        [
+          100.0,
+          100.0
+        ],
+        [
+          0.0,
+          100.0
+        ]
+      ],
+      "pen_color": "#00cde8",
+      "pen_width": 3.0,
+      "item_pos": [
+        150.0,
+        150.0
+      ],
+      "handle_pens": [
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        }
+      ],
+      "edge_values": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "type": "EditablePathItem",
+      "id": 2,
+      "shape_type": "Polyline",
+      "closed": true,
+      "points": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          100.0,
+          0.0
+        ],
+        [
+          100.0,
+          100.0
+        ],
+        [
+          0.0,
+          100.0
+        ]
+      ],
+      "pen_color": "#00cde8",
+      "pen_width": 3.0,
+      "item_pos": [
+        150.0,
+        150.0
+      ],
+      "handle_pens": [
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        }
+      ],
+      "edge_values": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "type": "EditablePathItem",
+      "id": 3,
+      "shape_type": "Polyline",
+      "closed": true,
+      "points": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          100.0,
+          0.0
+        ],
+        [
+          100.0,
+          100.0
+        ],
+        [
+          0.0,
+          100.0
+        ]
+      ],
+      "pen_color": "#00cde8",
+      "pen_width": 3.0,
+      "item_pos": [
+        150.0,
+        150.0
+      ],
+      "handle_pens": [
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        }
+      ],
+      "edge_values": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "type": "EditablePathItem",
+      "id": 4,
+      "shape_type": "Polyline",
+      "closed": true,
+      "points": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          100.0,
+          0.0
+        ],
+        [
+          100.0,
+          100.0
+        ],
+        [
+          0.0,
+          100.0
+        ]
+      ],
+      "pen_color": "#00cde8",
+      "pen_width": 3.0,
+      "item_pos": [
+        150.0,
+        150.0
+      ],
+      "handle_pens": [
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        }
+      ],
+      "edge_values": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  ],
+  "factors": [
+    {
+      "factor_id": 1,
+      "tipo_factor": "Fisicos",
+      "componente": "1 - TRAZADO",
+      "nombre": "GEO02_F01_SUPERPUESTO",
+      "tipo_rol": "Transmisor",
+      "permeabilidad": "Abierto",
+      "valoracion_social": "Alta",
+      "prev_props": {
+        "masa_critica": 4.0,
+        "orden": 4.0,
+        "calidad": 4.0,
+        "entropia": 4.0,
+        "diversidad": 4.0
+      },
+      "props": {
+        "masa_critica": 4.0,
+        "orden": 4.0,
+        "calidad": 4.0,
+        "entropia": 4.0,
+        "diversidad": 4.0
+      },
+      "coef_crecimiento": 1.0,
+      "coef_mantenimiento": 1.0,
+      "init_mode": "auto",
+      "init_trends": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "trends": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "alive": true,
+      "death_iter": null
+    },
+    {
+      "factor_id": 2,
+      "tipo_factor": "Fisicos",
+      "componente": "2 - PARCELARIO",
+      "nombre": "GEO02_F02_SUPERPUESTO",
+      "tipo_rol": "Transmisor",
+      "permeabilidad": "Abierto",
+      "valoracion_social": "Alta",
+      "prev_props": {
+        "masa_critica": 4.0,
+        "orden": 4.0,
+        "calidad": 4.0,
+        "entropia": 4.0,
+        "diversidad": 4.0
+      },
+      "props": {
+        "masa_critica": 4.0,
+        "orden": 4.0,
+        "calidad": 4.0,
+        "entropia": 4.0,
+        "diversidad": 4.0
+      },
+      "coef_crecimiento": 1.0,
+      "coef_mantenimiento": 1.0,
+      "init_mode": "auto",
+      "init_trends": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "trends": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "alive": true,
+      "death_iter": null
+    },
+    {
+      "factor_id": 3,
+      "tipo_factor": "Fisicos",
+      "componente": "3 - DENSIDAD EDILICIA",
+      "nombre": "GEO02_F03_SUPERPUESTO",
+      "tipo_rol": "Transmisor",
+      "permeabilidad": "Abierto",
+      "valoracion_social": "Alta",
+      "prev_props": {
+        "masa_critica": 4.0,
+        "orden": 4.0,
+        "calidad": 4.0,
+        "entropia": 4.0,
+        "diversidad": 4.0
+      },
+      "props": {
+        "masa_critica": 4.0,
+        "orden": 4.0,
+        "calidad": 4.0,
+        "entropia": 4.0,
+        "diversidad": 4.0
+      },
+      "coef_crecimiento": 1.0,
+      "coef_mantenimiento": 1.0,
+      "init_mode": "auto",
+      "init_trends": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "trends": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "alive": true,
+      "death_iter": null
+    },
+    {
+      "factor_id": 4,
+      "tipo_factor": "Fisicos",
+      "componente": "4 - TIPOLOGÍA EDILICIA",
+      "nombre": "GEO02_F04_SUPERPUESTO",
+      "tipo_rol": "Transmisor",
+      "permeabilidad": "Abierto",
+      "valoracion_social": "Alta",
+      "prev_props": {
+        "masa_critica": 4.0,
+        "orden": 4.0,
+        "calidad": 4.0,
+        "entropia": 4.0,
+        "diversidad": 4.0
+      },
+      "props": {
+        "masa_critica": 4.0,
+        "orden": 4.0,
+        "calidad": 4.0,
+        "entropia": 4.0,
+        "diversidad": 4.0
+      },
+      "coef_crecimiento": 1.0,
+      "coef_mantenimiento": 1.0,
+      "init_mode": "auto",
+      "init_trends": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "trends": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "alive": true,
+      "death_iter": null
+    }
+  ],
+  "required_rules": [
+    "1 - TRAZADO|1 - TRAZADO",
+    "1 - TRAZADO|2 - PARCELARIO",
+    "1 - TRAZADO|3 - DENSIDAD EDILICIA",
+    "1 - TRAZADO|4 - TIPOLOGÍA EDILICIA",
+    "2 - PARCELARIO|1 - TRAZADO",
+    "2 - PARCELARIO|2 - PARCELARIO",
+    "2 - PARCELARIO|3 - DENSIDAD EDILICIA",
+    "2 - PARCELARIO|4 - TIPOLOGÍA EDILICIA",
+    "3 - DENSIDAD EDILICIA|1 - TRAZADO",
+    "3 - DENSIDAD EDILICIA|2 - PARCELARIO",
+    "3 - DENSIDAD EDILICIA|3 - DENSIDAD EDILICIA",
+    "3 - DENSIDAD EDILICIA|4 - TIPOLOGÍA EDILICIA",
+    "4 - TIPOLOGÍA EDILICIA|1 - TRAZADO",
+    "4 - TIPOLOGÍA EDILICIA|2 - PARCELARIO",
+    "4 - TIPOLOGÍA EDILICIA|3 - DENSIDAD EDILICIA",
+    "4 - TIPOLOGÍA EDILICIA|4 - TIPOLOGÍA EDILICIA"
+  ],
+  "rules": {},
+  "background_image": null
+}

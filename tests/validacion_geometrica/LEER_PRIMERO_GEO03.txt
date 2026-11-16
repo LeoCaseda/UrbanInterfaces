@@ -1,0 +1,18 @@
+GEO-03 — POLÍGONOS DISJUNTOS Y CONTACTOS SIN SUPERFICIE (PLAN DE PRUEBAS 6.1)
+
+1) Extraer este ZIP en la raíz del repositorio (junto a main.py y urban_interfaces/).
+2) Conservar GEO-01 corregido en tests/validacion_geometrica/validar_geo_01.py:
+   GEO-03 lo importa solamente para adaptar el JSON y localizar los modelos y el servicio reales.
+3) Comprobar visualmente los tres proyectos en DrawingFrame, uno por vez:
+   tests/fixtures/GEO-03_A_disjuntos.json
+   tests/fixtures/GEO-03_B_borde_compartido.json
+   tests/fixtures/GEO-03_C_vertice_compartido.json  (cobertura adicional)
+4) Ejecutar desde PowerShell en la raíz del proyecto:
+   python tests/validacion_geometrica/validar_geo_03.py
+5) Conservar capturas del editor y el archivo de resultados generado:
+   tests/validacion_geometrica/resultados/GEO-03_resultado.json
+
+CRITERIO: cero interfases en las tres variantes, ya que no hay área positiva compartida.
+NOTA: este test comprueba el servicio mediante adaptación headless. Las capturas
+comprueban por separado la representación de la GUI.
+La prueba NO cambia ningún archivo de urban_interfaces/.

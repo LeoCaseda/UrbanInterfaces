@@ -30,12 +30,29 @@ def project_root() -> Path:
     Raíz operativa de la aplicación.
 
     - En desarrollo: carpeta padre del paquete ``urban_interfaces``.
-    - En PyInstaller/Nuitka: carpeta donde está el ejecutable distribuido.
+    - En Nuitka standalone/onefile: carpeta que contiene el ejecutable
+      distribuido ORIGINAL, no la carpeta de extracción interna del onefile.
+    - En PyInstaller: carpeta que contiene el ejecutable distribuido.
 
-    Los datos modificables por el usuario y ``license.json`` quedan fuera del
-    paquete interno, por lo que pueden actualizarse sin recompilar.
+    Es importante distinguir el ejecutable original de la carpeta temporal o
+    de caché utilizada por Nuitka onefile. Los datos modificables del usuario
+    (``projects/``, ``rules/``, ``imagenes/`` y un ``license.json`` externo)
+    deben quedar al lado del .exe que recibió el usuario.
     """
-    if is_frozen():
+    # Nuitka >= 2.0 expone ``__compiled__.containing_dir`` precisamente para
+    # localizar la carpeta del binario distribuido tanto en standalone como
+    # en onefile. A diferencia de ``__file__``/``sys.executable`` en onefile,
+    # no apunta a la carpeta interna donde el bootstrap desempaqueta recursos.
+    try:
+        compiled = globals().get("__compiled__")
+        containing_dir = getattr(compiled, "containing_dir", None)
+        if containing_dir:
+            return Path(containing_dir).resolve()
+    except Exception:
+        pass
+
+    # PyInstaller y otros empaquetadores compatibles.
+    if getattr(sys, "frozen", False):
         return Path(sys.executable).resolve().parent
 
     return package_root().parent

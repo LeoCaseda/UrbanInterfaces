@@ -1,0 +1,38 @@
+{
+  "caso": "PER-02",
+  "fecha_utc": "2026-11-16T20:22:06+00:00",
+  "metodo": "Inspeccion estructural de archivos negativos y snapshot opcional luego del error A",
+  "observacion_gui": "PENDIENTE_DE_COMPROBACION_MANUAL",
+  "advertencia": "El verificador NO abre los archivos desde Qt; no valida el comportamiento de la interfaz.",
+  "comprobaciones_preparacion": {
+    "fuente_existente_e_intacta": true,
+    "plano_original_disponible": true,
+    "fixture_A_sin_modificaciones": true,
+    "fixture_B_sin_modificaciones": true,
+    "fixture_C_sin_modificaciones": true,
+    "A_sintaxis_invalida": true,
+    "B_items_no_es_lista": true,
+    "B_plano_sigue_disponible": true,
+    "C_estructura_valida": true,
+    "C_plano_no_disponible": true,
+    "C_datos_originales_iguales": true
+  },
+  "post_error_A": {
+    "presente": true,
+    "ruta": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\PER-02_A_despues_error.json",
+    "sha256": "ccf6746af1aaf3ef6ad37f2e7165f478afa5639b66cdc539ea09a8a1c37a7ae6",
+    "comparacion_por_seccion": {
+      "canvas_height": true,
+      "canvas_width": true,
+      "factors": true,
+      "items": true,
+      "required_rules": true,
+      "rules": true
+    },
+    "mismo_contenido_funcional": true,
+    "mismo_plano_base": true,
+    "resultado": "COINCIDE"
+  },
+  "resultado_preparacion": "APROBADO",
+  "resultado_integral": "PENDIENTE_GUI"
+}

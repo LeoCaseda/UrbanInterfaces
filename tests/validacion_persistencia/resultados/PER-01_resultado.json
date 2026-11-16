@@ -1,0 +1,88 @@
+{
+  "caso": "PER-01",
+  "fecha_utc": "2026-11-16T19:58:01+00:00",
+  "proposito": "Guardar mediante la aplicacion, cerrar y recuperar un proyecto con plano, factores y bordes personalizados.",
+  "metodo": "Comparacion de los tres proyectos JSON y sus recursos reales con SHA-256.",
+  "alcance": "Prueba estructural; la apertura real, el cierre y la respuesta grafica deben verificarse mediante capturas del usuario.",
+  "tolerancia_numerica": 1e-08,
+  "archivos": {
+    "original": {
+      "ruta": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\fixtures\\EDI-03_01_valido.json",
+      "existe": true,
+      "sha256": "cd07ddefea0c1a844403eac96021c0e3dfc0f500b66f92316cb542ed489cc8ce",
+      "version": "2.1",
+      "cantidad_figuras": 2,
+      "cantidad_factores": 2
+    },
+    "guardado": {
+      "ruta": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\PER-01_01_guardado.json",
+      "existe": true,
+      "sha256": "549083d1ff03d3dc9833006806dc0a5c7d206bf6f5f1304d95fd57936ff049c0",
+      "version": "2.1",
+      "cantidad_figuras": 2,
+      "cantidad_factores": 2
+    },
+    "reabierto": {
+      "ruta": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\PER-01_02_reabierto.json",
+      "existe": true,
+      "sha256": "37d6076131ccff0cd0c12a442369edc2fcbb981988e375197d2117385e8872c8",
+      "version": "2.1",
+      "cantidad_figuras": 2,
+      "cantidad_factores": 2
+    }
+  },
+  "recursos": {
+    "original": {
+      "declarado": true,
+      "ruta_declarada": "EDI-03_01_valido_assets/plano_base.jpg",
+      "ruta_resuelta": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\fixtures\\EDI-03_01_valido_assets\\plano_base.jpg",
+      "existe": true,
+      "sha256": "6d1f6928c7d43591a41bd102992c83cc7a427e0d9adfffe989d2458e0f67db6a",
+      "es_relativa": true
+    },
+    "guardado": {
+      "declarado": true,
+      "ruta_declarada": "PER-01_01_guardado_assets/plano_base.jpg",
+      "ruta_resuelta": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\PER-01_01_guardado_assets\\plano_base.jpg",
+      "existe": true,
+      "sha256": "6d1f6928c7d43591a41bd102992c83cc7a427e0d9adfffe989d2458e0f67db6a",
+      "es_relativa": true
+    },
+    "reabierto": {
+      "declarado": true,
+      "ruta_declarada": "PER-01_02_reabierto_assets/plano_base.jpg",
+      "ruta_resuelta": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\PER-01_02_reabierto_assets\\plano_base.jpg",
+      "existe": true,
+      "sha256": "6d1f6928c7d43591a41bd102992c83cc7a427e0d9adfffe989d2458e0f67db6a",
+      "es_relativa": true
+    }
+  },
+  "comprobaciones": {
+    "archivos_guardados_distintos": true,
+    "dos_figuras_y_factores_originales": true,
+    "plano_declarado_y_accesible_en_todos": true,
+    "plano_recuperado_identico_sha256": true,
+    "referencias_de_plano_relativas": true,
+    "bordes_personalizados_en_fuente": true,
+    "ids_figuras_conservados_guardado": true,
+    "figuras_geometria_bordes_conservados_guardado": true,
+    "ids_factores_conservados_guardado": true,
+    "propiedades_tendencias_conservadas_guardado": true,
+    "tamano_lienzo_conservado_guardado": true,
+    "reglas_y_relaciones_conservadas_guardado": true,
+    "metadatos_adicionales_conservados_guardado": true,
+    "ids_figuras_conservados_reapertura": true,
+    "figuras_geometria_bordes_conservados_reapertura": true,
+    "ids_factores_conservados_reapertura": true,
+    "propiedades_tendencias_conservadas_reapertura": true,
+    "tamano_lienzo_conservado_reapertura": true,
+    "reglas_y_relaciones_conservadas_reapertura": true,
+    "metadatos_adicionales_conservados_reapertura": true,
+    "contenido_recuperado_igual_al_guardado": true
+  },
+  "diferencias": [],
+  "advertencias": [],
+  "evidencia_gui": "PENDIENTE_DE_COTEJO_MANUAL",
+  "resultado_datos": "APROBADO",
+  "resultado_integral": "APROBADO_DATOS_PENDIENTE_VERIFICACION_GUI"
+}

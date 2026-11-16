@@ -1,0 +1,46 @@
+GEO-01 — CORRECCIÓN DE RUTAS DE IMPORTACIÓN (12/11/2026)
+
+Causa del ERROR:
+El script original buscaba urban_interfaces/core/intersection_service.py, pero
+la versión modular actual del proyecto guarda el servicio en:
+  urban_interfaces/application/services/intersection_service.py
+Y sus modelos / registro en:
+  urban_interfaces/core/models/factor_model.py
+  urban_interfaces/core/registries/factor_registry.py
+
+Corrección aplicada:
+Se detectan automáticamente las rutas de la estructura modular actual y,
+por compatibilidad, las rutas de la estructura antigua. Se comprueba además
+que el módulo importado provenga de la carpeta del proyecto seleccionada.
+
+CÓMO APLICAR EL PARCHE
+1) Descomprimir el ZIP EN LA RAÍZ del proyecto (donde están main.py y
+   urban_interfaces/), permitiendo REEMPLAZAR solamente:
+     tests/validacion_geometrica/validar_geo_01.py
+   No se modifican ni borran archivos de urban_interfaces/.
+
+2) Desde PowerShell abierto en la raíz, ejecutar:
+     python tests/validacion_geometrica/validar_geo_01.py
+
+3) Si el script indica ERROR de importación, verificar el entorno Python del
+   proyecto y que el módulo de Shapely esté disponible:
+     python -c "import shapely; print(shapely.__version__)"
+
+RESULTADO ESPERADO
+  10 factores
+  5 interfases: I:1-2, I:3-4, I:5-6, I:7-8, I:9-10
+  Todas de orden 2 y área 2500.000000 u²
+  Área total 12500.000000 u²
+  RESULTADO GEO-01: APROBADO
+
+Archivo de resultados:
+  tests/validacion_geometrica/resultados/GEO-01_resultado.json
+
+El archivo anterior de resultados con ERROR_DE_EJECUCION se puede conservar
+para registrar la incidencia de configuración del script, pero NO equivale a
+una falla del motor geométrico.
+
+Verificación efectuada: se ejecutó el script corregido contra una copia del
+servicio modular contenido en el Proyecto.rar compartido en la conversación.
+La aprobación formal con la versión ACTUAL instalada por el usuario queda
+pendiente de su nueva ejecución local.

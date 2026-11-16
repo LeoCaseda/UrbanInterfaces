@@ -1,0 +1,45 @@
+{
+  "caso": "GEO-03",
+  "fecha_utc": "2026-11-12T20:17:59+00:00",
+  "metodo": "IntersectionService.compute_exclusive_intersections",
+  "alcance": "Validación headless del servicio, independiente de Qt; verifica cero interfases con área positiva",
+  "criterio": "No debe generarse ninguna interfase exclusiva para polígonos disjuntos ni tangentes",
+  "variantes": [
+    {
+      "proyecto": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\fixtures\\GEO-03_A_disjuntos.json",
+      "sha256_proyecto": "e706ce064bf61a84593080914d76c9ce8e7a159757330835b3691fff578278e5",
+      "cantidad_obtenida": 0,
+      "interfases_obtenidas": [],
+      "esperadas": 0,
+      "esperada_area_comun": 0.0,
+      "resultado": "APROBADO",
+      "variante": "A_disjuntos",
+      "descripcion": "Separación de 50 unidades entre polígonos"
+    },
+    {
+      "proyecto": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\fixtures\\GEO-03_B_borde_compartido.json",
+      "sha256_proyecto": "46443f2a7a15b5ef2042c4454fd0a4f4ea6a2c8630a07460a6c8dab6403506fd",
+      "cantidad_obtenida": 0,
+      "interfases_obtenidas": [],
+      "esperadas": 0,
+      "esperada_area_comun": 0.0,
+      "resultado": "APROBADO",
+      "variante": "B_borde_compartido",
+      "descripcion": "Contacto únicamente sobre un borde (área 0)"
+    },
+    {
+      "proyecto": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\fixtures\\GEO-03_C_vertice_compartido.json",
+      "sha256_proyecto": "e2606fdfeac986ff3594d6e5d717c26166ff9ae03ba1c5e692fe253ff3fdb9ef",
+      "cantidad_obtenida": 0,
+      "interfases_obtenidas": [],
+      "esperadas": 0,
+      "esperada_area_comun": 0.0,
+      "resultado": "APROBADO",
+      "variante": "C_vertice_compartido",
+      "descripcion": "Contacto únicamente en un vértice (área 0, ampliación)"
+    }
+  ],
+  "servicio_real": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\urban_interfaces\\application\\services\\intersection_service.py",
+  "sha256_servicio": "e9c1df2bfa8df94cbe57c6fad8aa077396d69d7474baf2338b67b97f557b0c56",
+  "resultado": "APROBADO"
+}

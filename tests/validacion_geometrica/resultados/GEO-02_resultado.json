@@ -1,0 +1,36 @@
+{
+  "caso": "GEO-02",
+  "resultado": "APROBADO",
+  "fecha_utc": "2026-11-12T20:05:20+00:00",
+  "proyecto": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\fixtures\\GEO-02_Fixture_4_factores_coincidentes.json",
+  "sha256_proyecto": "5e22ce02ef74b6eb61158aa461a95b91932c22cb72cae88479daae08831ab291",
+  "servicio_real": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\urban_interfaces\\application\\services\\intersection_service.py",
+  "sha256_servicio": "e9c1df2bfa8df94cbe57c6fad8aa077396d69d7474baf2338b67b97f557b0c56",
+  "metodo": "IntersectionService.compute_exclusive_intersections",
+  "alcance": "Validación headless del servicio, independiente de la representación Qt",
+  "factores": 4,
+  "esperado": {
+    "id": "I:1-2-3-4",
+    "orden": 4,
+    "exclusiva": true,
+    "area": 10000.0
+  },
+  "cantidad_obtenida": 1,
+  "obtenidas": [
+    {
+      "id": "I:1-2-3-4",
+      "factor_ids": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "orden": 4,
+      "exclusiva": true,
+      "area": 10000.0
+    }
+  ],
+  "interfases_2x_3x": 0,
+  "area_total_obtenida": 10000.0,
+  "tolerancia_area": 1e-06
+}

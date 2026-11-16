@@ -18,6 +18,7 @@ import json
 import os
 
 from ..utils.paths import project_root, resource_path, projects_dir, rules_dir
+from .guided_tour import launch_guided_tour, offer_tour_once
 
 
 
@@ -95,6 +96,90 @@ class BarChart(FigureCanvas):
         except Exception as e:
             print(f"Error en cleanup: {e}")
             
+
+class FoldableGroupBox(QGroupBox):
+    """Grupo plegable con contenido independiente y resumen del estado actual.
+
+    El contenedor interior se oculta como una única unidad. No se ocultan
+    widgets individuales: Qt puede reexponerlos al activar el layout, como
+    sucedía en los paneles de componentes y filtros de la v44.
+
+    Plegar solo modifica la presentación: NO desactiva los filtros aplicados.
+    """
+
+    def __init__(self, title, parent=None):
+        super().__init__(title, parent)
+        self._base_title = str(title)
+        self._expanded = True
+        self._expanded_min_height = 0
+
+        self._summary = QLabel("", self)
+        self._summary.setObjectName("FoldedPanelSummary")
+        self._summary.setWordWrap(True)
+        self._summary.setStyleSheet(
+            "QLabel#FoldedPanelSummary { color: #cbd5e1; font-size: 11px; "
+            "background: transparent; padding: 1px 0px 2px 0px; }"
+        )
+        self._summary.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Minimum)
+        self._summary.hide()
+
+        self._content = QWidget(self)
+        self._content.setObjectName("FoldablePanelContent")
+        self._content.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Preferred)
+        self._outer_layout = QVBoxLayout(self)
+        self._outer_layout.setContentsMargins(0, 0, 0, 0)
+        self._outer_layout.setSpacing(0)
+        self._outer_layout.addWidget(self._summary)
+        self._outer_layout.addWidget(self._content)
+
+        self.setToolTip("Clic en el encabezado para expandir o contraer este panel.")
+        self._update_fold_title()
+
+    def set_content_layout(self, layout):
+        """Aloja los controles en un widget independiente del encabezado."""
+        self._content.setLayout(layout)
+
+    def set_summary_text(self, text):
+        """Estado de la sección que permanece legible al estar plegada."""
+        self._summary.setText(str(text))
+        if not self._expanded:
+            self._summary.updateGeometry()
+            self.updateGeometry()
+
+    def _update_fold_title(self):
+        self.setTitle(("▼  " if self._expanded else "▶  ") + self._base_title)
+
+    def is_expanded(self):
+        return self._expanded
+
+    def set_expanded(self, expanded):
+        expanded = bool(expanded)
+        if expanded == self._expanded:
+            return
+        if not expanded:
+            self._expanded_min_height = self.minimumHeight()
+        self._expanded = expanded
+
+        # QWidget.hide() fija la visibilidad del CONTENEDOR incluso cuando
+        # QScrollArea / QLayout reconstruyen la jerarquía durante el show().
+        self._content.setVisible(expanded)
+        self._summary.setVisible(not expanded)
+        self.setMinimumHeight(self._expanded_min_height if expanded else 0)
+        self._update_fold_title()
+        self._outer_layout.invalidate()
+        self._outer_layout.activate()
+        self.updateGeometry()
+        parent = self.parentWidget()
+        if parent is not None and parent.layout() is not None:
+            parent.layout().invalidate()
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.LeftButton and event.pos().y() <= 28:
+            self.set_expanded(not self._expanded)
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
 
 class Main_Frame(QWidget):
     
@@ -174,6 +259,21 @@ class Main_Frame(QWidget):
         lyt_controls = QVBoxLayout(controls_panel)
         lyt_controls.setSpacing(10)
         lyt_controls.setContentsMargins(15, 15, 15, 15)
+
+        self.btn_guided_tour = QPushButton("Recorrido guiado")
+        self.btn_guided_tour.setObjectName("Ghost")
+        self.btn_guided_tour.setToolTip("Conocer los controles de la ventana de simulación.")
+        self.btn_guided_tour.clicked.connect(self.start_guided_tour)
+        lyt_controls.addWidget(self.btn_guided_tour)
+
+        self.btn_tutorial_example = QPushButton("Abrir ejemplo didáctico")
+        self.btn_tutorial_example.setObjectName("Ghost")
+        self.btn_tutorial_example.setToolTip(
+            "Carga el proyecto de práctica con tres factores y una interfase. "
+            "No modifica el archivo original del ejemplo."
+        )
+        self.btn_tutorial_example.clicked.connect(self._load_tutorial_example)
+        lyt_controls.addWidget(self.btn_tutorial_example)
 
         # 1. Archivo
         lbl_archivo = QLabel("Archivo")
@@ -348,10 +448,12 @@ class Main_Frame(QWidget):
         self.ed_borde = add_row(row, "Borde:", read_only=True)
         row += 1
 
+        self.scenario_box = box
         lyt_controls.addWidget(box)
 
         # === Center canvas + progress ===
         center_panel = QFrame()
+        self.center_panel = center_panel
         lyt_center = QVBoxLayout(center_panel)
         lyt_center.setContentsMargins(10, 15, 10, 10) 
 
@@ -363,6 +465,11 @@ class Main_Frame(QWidget):
         self.view.set_intersection_color_mode("nia_step")
 
         self.view.shapeSelected.connect(self._update_properties_panel)
+        # Contadores exclusivos del tutorial: se incrementan solo con una
+        # selección efectiva; no dependen de que el panel termine con cierto ID.
+        self._tutorial_factor_selection_count = 0
+        self._tutorial_intersection_selection_count = 0
+        self.view.shapeSelected.connect(self._record_tutorial_selection)
 
         self.canvas = self.view
         self.scene = self.view.scene  # (atributo) referencia a la escena
@@ -417,16 +524,16 @@ class Main_Frame(QWidget):
         self.right_scroll.setWidgetResizable(True)
         self.right_scroll.setFrameShape(QFrame.NoFrame)
         self.right_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.right_scroll.setMinimumWidth(380) 
+        self.right_scroll.setMinimumWidth(335) 
 
         right_panel = QFrame()
         right_panel.setObjectName("SidePanel") 
-        right_panel.setMinimumWidth(350)
+        right_panel.setMinimumWidth(310)
         self.right_scroll.setWidget(right_panel)
 
         lyt_right = QVBoxLayout(right_panel)
-        lyt_right.setSpacing(10)
-        lyt_right.setContentsMargins(15, 15, 15, 15)
+        lyt_right.setSpacing(6)
+        lyt_right.setContentsMargins(10, 10, 10, 10)
 
         title_nia = QLabel("NIVEL INTELIGENCIA AMBIENTAL")
         title_nia.setObjectName("Title") 
@@ -434,17 +541,21 @@ class Main_Frame(QWidget):
         lyt_right.addWidget(title_nia)
         title_nia.setWordWrap(True)
 
-        grp_chart = QGroupBox("Análisis de Factores") 
-        grp_chart.setMinimumHeight(220)
+        grp_chart = FoldableGroupBox("Análisis de Factores") 
+        self.grp_chart = grp_chart
+        grp_chart.setMinimumHeight(198)
         grp_chart.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed) #Esto evita el overlap
-        self.lyt_chart = QVBoxLayout(grp_chart)
-        self.lyt_chart.setContentsMargins(8, 6, 8, 6)
+        self.lyt_chart = QVBoxLayout()
+        grp_chart.set_content_layout(self.lyt_chart)
+        grp_chart.set_summary_text("NIA: —")
+        self.lyt_chart.setContentsMargins(7, 5, 7, 5)
         
         self.lbl_nia = QLabel("NIA: —")
         self.lbl_nia.setAlignment(Qt.AlignCenter)
         self.lbl_nia.setObjectName("NIA_Label") 
         
         self.chart = BarChart()
+        self.chart.setMinimumHeight(142)
         self.chart.set_values([0, 0, 0, 0, 0], threshold=float(self.rules.get("threshold", 4.0)))
         
         self.lyt_chart.addWidget(self.lbl_nia)
@@ -454,9 +565,14 @@ class Main_Frame(QWidget):
         # ------------------------------------------------------------
         # Visualización cromática de las interfases según NIA
         # ------------------------------------------------------------
-        grp_nia_view = QGroupBox("VISUALIZACIÓN DE INTERFASES")
+        grp_nia_view = FoldableGroupBox("VISUALIZACIÓN DE INTERFASES")
+        self.grp_nia_view = grp_nia_view
         grp_nia_view.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
-        lyt_nia_view = QVBoxLayout(grp_nia_view)
+        lyt_nia_view = QVBoxLayout()
+        grp_nia_view.set_content_layout(lyt_nia_view)
+        grp_nia_view.set_summary_text("Escalonado · Violeta ≤ 1 · Rojo ≥ 7")
+        lyt_nia_view.setContentsMargins(8, 7, 8, 7)
+        lyt_nia_view.setSpacing(5)
 
         row_nia_mode = QHBoxLayout()
         lbl_nia_mode = QLabel("Color según NIA:")
@@ -554,15 +670,16 @@ class Main_Frame(QWidget):
 
         lyt_right.addWidget(grp_nia_view)
 
-        lyt_right.addStretch(1)
-
-        grp_combo = QGroupBox("PANEL DE COMBINACIÓN DE COMPONENTES")
+        grp_combo = FoldableGroupBox("COMBINACIÓN DE COMPONENTES")
+        self.grp_combo = grp_combo
         grp_combo.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
 
-        lyt_combo = QGridLayout(grp_combo)
+        lyt_combo = QGridLayout()
+        grp_combo.set_content_layout(lyt_combo)
+        grp_combo.set_summary_text("Sin selección · todos los componentes")
         lyt_combo.setHorizontalSpacing(2)
         lyt_combo.setVerticalSpacing(2)
-        lyt_combo.setContentsMargins(8, 20, 8, 8)
+        lyt_combo.setContentsMargins(7, 7, 7, 7)
 
         lbl_combo_hint = QLabel("(Seleccione uno o más componentes)")
         lbl_combo_hint.setObjectName("Subtitle")
@@ -581,9 +698,14 @@ class Main_Frame(QWidget):
             lyt_combo.addWidget(b, r + 1, c)
         lyt_right.addWidget(grp_combo)
 
-        grp_filter = QGroupBox("PANEL DE FILTRO DE DATOS")
+        grp_filter = FoldableGroupBox("FILTRO POR NIVEL DE NIA")
+        self.grp_filter = grp_filter
         grp_filter.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
-        lyt_filter = QVBoxLayout(grp_filter)
+        lyt_filter = QVBoxLayout()
+        grp_filter.set_content_layout(lyt_filter)
+        grp_filter.set_summary_text("Sin filtro · todos los niveles")
+        lyt_filter.setContentsMargins(8, 7, 8, 7)
+        lyt_filter.setSpacing(5)
         lbl_int = QLabel("SEGÚN NIVEL INTELIGENCIA\n(Seleccione el nivel deseado)")
         lbl_int.setObjectName("Subtitle") 
         lyt_filter.addWidget(lbl_int)
@@ -604,8 +726,13 @@ class Main_Frame(QWidget):
         lyt_filter.addLayout(grid_int)
         lyt_right.addWidget(grp_filter)
 
-        grp_super = QGroupBox("SEGÚN NIVEL DE SUPERPOSICIÓN")
-        lyt_super = QVBoxLayout(grp_super)
+        grp_super = FoldableGroupBox("NIVEL DE SUPERPOSICIÓN")
+        self.grp_super = grp_super
+        lyt_super = QVBoxLayout()
+        grp_super.set_content_layout(lyt_super)
+        grp_super.set_summary_text("Todos · sin filtro de superposición")
+        self._applied_superposition_level = 0
+        lyt_super.setContentsMargins(8, 7, 8, 7)
 
         row_sup = QHBoxLayout()
         self.spin_super = QSpinBox()
@@ -643,6 +770,12 @@ class Main_Frame(QWidget):
         lyt_super.addLayout(row_sup)
 
         lyt_right.addWidget(grp_super)
+        lyt_right.addStretch(1)
+
+        # Los 32 botones de componentes ocupan gran parte de las notebooks.
+        # Se presentan plegados, pero se puede desplegar el panel con un clic.
+        # El recorrido guiado los despliega automáticamente al explicarlos.
+        self.grp_combo.set_expanded(False)
 
         # Agregamos las áreas de scroll en lugar de los paneles puros
         splitter.addWidget(self.left_scroll)
@@ -654,7 +787,7 @@ class Main_Frame(QWidget):
         splitter.setCollapsible(2, False) 
 
         # Tamaños iniciales de los 3 bloques
-        splitter.setSizes([340, 800, 380])
+        splitter.setSizes([340, 800, 345])
         splitter.setStretchFactor(0, 0)
         splitter.setStretchFactor(1, 1)
         splitter.setStretchFactor(2, 0)
@@ -679,6 +812,201 @@ class Main_Frame(QWidget):
                     show_success=False
                 )
             )
+
+        offer_tour_once(
+            self,
+            "simulation",
+            "¿Querés conocer la ventana de simulación?",
+            "Este recorrido muestra cómo cargar un proyecto, filtrar factores e interfases, "
+            "inspeccionar el NIA y controlar la ejecución de la simulación.",
+            self.start_guided_tour,
+        )
+
+    def _reveal_tour_group(self, group):
+        """Muestra el contenido durante el recorrido y lleva su título al viewport."""
+        group.set_expanded(True)
+        self.right_scroll.ensureWidgetVisible(group, 12, 12)
+
+    def _record_tutorial_selection(self, props):
+        """Cuenta acciones de selección reales para validar los ejercicios."""
+        if not isinstance(props, dict):
+            return
+        selected_id = str(props.get("id", "")).strip()
+        if selected_id.startswith("I:"):
+            self._tutorial_intersection_selection_count += 1
+        elif selected_id and selected_id not in ("None", "0"):
+            try:
+                int(selected_id)
+            except ValueError:
+                return
+            self._tutorial_factor_selection_count += 1
+
+    def _load_tutorial_example(self):
+        """Abre el ejemplo sin tocar el original; solicita permiso para reemplazar escena."""
+        example = resource_path("tutorial", "proyecto_practica.json")
+        if not example.is_file():
+            QMessageBox.warning(
+                self, "Proyecto de ejemplo",
+                "No se encontró el proyecto didáctico incluido con la aplicación."
+            )
+            return False
+        if self.project_loaded:
+            reply = QMessageBox.question(
+                self,
+                "Abrir proyecto didáctico",
+                "Se reemplazará el escenario actual por una copia en memoria del "
+                "proyecto de práctica. Los cambios de escenario que no hayas guardado "
+                "podrían perderse.\n\n¿Querés continuar?",
+                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.No,
+            )
+            if reply != QMessageBox.Yes:
+                return False
+        success = self._load_project_from_path(str(example), show_success=False)
+        if success:
+            # El ejemplo se ofrece para aprendizaje, NO como destino de guardado.
+            self._current_project_path = None
+            self.setWindowTitle("Interfaz de Simulación - Ejemplo didáctico (sin guardar)")
+            self._update_properties_panel({})
+            QMessageBox.information(
+                self, "Proyecto de práctica cargado",
+                "El plano de práctica está listo. Seleccioná un factor en el lienzo "
+                "y después la zona donde se superponen dos figuras.\n\n"
+                "El ejemplo original no se modifica."
+            )
+        return success
+
+    def start_guided_tour(self):
+        """Aprendizaje con selección comprobada; nunca modifica geometría ni reglas."""
+        steps = [
+            {
+                "title": "Preparar un escenario",
+                "description": (
+                    "Para practicar podés cargar tu propio proyecto o pulsar Abrir ejemplo "
+                    "didáctico. El ejemplo contiene tres factores y una zona de intersección. "
+                    "Si ya tenés un escenario cargado, podés continuar directamente."
+                ),
+                "target": self.btn_tutorial_example,
+                "before": lambda: self.left_scroll.ensureWidgetVisible(self.btn_tutorial_example, 12, 12),
+                "check": lambda old: bool(self.project_loaded),
+                "instruction": "Abrí el ejemplo o un proyecto existente. Siguiente se habilita cuando haya un proyecto cargado.",
+            },
+            {
+                "title": "Seleccionar un factor",
+                "description": (
+                    "Hacé clic sobre una de las figuras del plano. El panel izquierdo "
+                    "mostrará su ID, nombre, componente y propiedades, y el gráfico "
+                    "derecho reflejará sus cinco dimensiones del NIA."
+                ),
+                "target": self.view,
+                "capture": lambda: self._tutorial_factor_selection_count,
+                "check": lambda old: self._tutorial_factor_selection_count > old,
+                "instruction": "Seleccioná una figura sobre el lienzo. Si se superponen, elegí un factor en el menú de selección.",
+            },
+            {
+                "title": "Leer los datos del factor",
+                "description": (
+                    "Observá el panel de modificación del escenario. Las propiedades "
+                    "describen el factor seleccionado; la geometría y los vértices "
+                    "solo se editan en DrawingFrame. No es necesario aplicar cambios aquí."
+                ),
+                "target": self.scenario_box,
+                "before": lambda: self.left_scroll.ensureWidgetVisible(self.scenario_box, 12, 12),
+                "instruction": "Compará el ID, componente, Masa Crítica, Diversidad, Orden, Entropía y Calidad.",
+            },
+            {
+                "title": "Seleccionar una interfase",
+                "description": (
+                    "Una interfase aparece donde se superponen dos o más factores. "
+                    "Hacé clic sobre una zona de superposición en el centro del lienzo "
+                    "y elegí la interfase si aparece un menú de selección."
+                ),
+                "target": self.view,
+                "capture": lambda: self._tutorial_intersection_selection_count,
+                "check": lambda old: self._tutorial_intersection_selection_count > old,
+                "instruction": (
+                    "El ID de una interfase empieza con 'I:'. En el ejemplo, buscá "
+                    "el solapamiento entre los dos primeros polígonos."
+                ),
+            },
+            {
+                "title": "Interpretar el NIA",
+                "description": (
+                    "El gráfico presenta las dimensiones que componen el Nivel de "
+                    "Inteligencia Ambiental del elemento seleccionado. Las interfases "
+                    "también tienen valores derivados que podés inspeccionar."
+                ),
+                "target": self.grp_chart,
+                "before": lambda: self._reveal_tour_group(self.grp_chart),
+                "instruction": "Consultá el valor de NIA y las cinco barras del gráfico.",
+            },
+            {
+                "title": "Cambiar la representación de colores",
+                "description": "Probá alternar entre Escalonado y Gradiente.",
+                "target": self.cmb_nia_color_mode,
+                "before": lambda: self._reveal_tour_group(self.grp_nia_view),
+                "capture": lambda: self.cmb_nia_color_mode.currentIndex(),
+                "check": lambda old: self.cmb_nia_color_mode.currentIndex() != old,
+                "instruction": "Cambiá el selector para observar los colores de las interfases.",
+            },
+            {
+                "title": "Filtrar por componente",
+                "description": (
+                    "Desde este selector podés mostrar solo los factores de un componente "
+                    "o restaurar la vista completa. El filtrado no altera el proyecto."
+                ),
+                "target": self.cmb_factor,
+                "before": lambda: self.left_scroll.ensureWidgetVisible(self.cmb_factor, 12, 12),
+                "capture": lambda: self.cmb_factor.currentIndex(),
+                "check": lambda old: self.cmb_factor.currentIndex() != old,
+                "instruction": "Elegí otro componente del selector; después podés volver al valor inicial.",
+            },
+            {
+                "title": "Combinar filtros de componentes",
+                "description": (
+                    "Los 32 botones permiten seleccionar varios componentes. "
+                    "Elegí al menos uno y observá el cambio en la escena."
+                ),
+                "target": self.grp_combo,
+                "before": lambda: self._reveal_tour_group(self.grp_combo),
+                "capture": lambda: tuple(btn.isChecked() for btn in self.combo_buttons),
+                "check": lambda old: tuple(btn.isChecked() for btn in self.combo_buttons) != old,
+                "instruction": "Pulsá un número del panel desplegado. Podés volver a pulsarlo para quitar el filtro.",
+            },
+            {
+                "title": "Filtrar por nivel de NIA",
+                "description": (
+                    "Seleccioná uno o varios niveles entre 1 y 7. El filtro "
+                    "solo afecta la visualización de las interfases."
+                ),
+                "target": self.grp_filter,
+                "before": lambda: self._reveal_tour_group(self.grp_filter),
+                "capture": lambda: tuple(btn.isChecked() for btn in self.filter_buttons),
+                "check": lambda old: tuple(btn.isChecked() for btn in self.filter_buttons) != old,
+                "instruction": "Activá un nivel NIA, observá el efecto y desactivalo cuando termines.",
+            },
+            {
+                "title": "Inspeccionar niveles de superposición",
+                "description": (
+                    "Este control permite elegir un orden de superposición. "
+                    "'Todos' recupera la vista completa; pulsá OK para aplicar."
+                ),
+                "target": self.grp_super,
+                "before": lambda: self._reveal_tour_group(self.grp_super),
+                "instruction": "Probá un orden y luego usá Cancelar para restablecer la vista.",
+            },
+            {
+                "title": "Controlar la simulación",
+                "description": (
+                    "Iniciar / Continuar ejecuta la simulación, Detener pausa y "
+                    "Reiniciar recupera el estado inicial. Diagnóstico informa sobre "
+                    "la ejecución. Estas acciones se explican, pero NO se ejecutan automáticamente."
+                ),
+                "target": self.btn_start,
+                "instruction": "Si solo querés aprender la navegación, no necesitás iniciar la simulación.",
+            },
+        ]
+        launch_guided_tour(self, "simulation", steps)
 
     def _start_demo(self):
         """
@@ -822,7 +1150,7 @@ class Main_Frame(QWidget):
                             pass
 
             self.chart.set_values(valores_reales)
-            self.lbl_nia.setText(f"NIA: {nia:.2f}")
+            self._set_nia_label(f"NIA: {nia:.2f}")
 
             # Las props de las interfases cambian en cada tick, pero su
             # geometría no necesariamente. Recoloreamos sin recalcularla.
@@ -1352,7 +1680,7 @@ class Main_Frame(QWidget):
 
         try:
             self.chart.set_values(valores)
-            self.lbl_nia.setText(f"NIA: {nia:.2f}")
+            self._set_nia_label(f"NIA: {nia:.2f}")
         except Exception:
             pass
 
@@ -1429,7 +1757,7 @@ class Main_Frame(QWidget):
 
         try:
             self.chart.set_values(valores)
-            self.lbl_nia.setText(f"NIA: {nia:.2f}")
+            self._set_nia_label(f"NIA: {nia:.2f}")
         except Exception:
             pass
 
@@ -2116,7 +2444,7 @@ class Main_Frame(QWidget):
 
             try:
                 self.chart.set_values([0, 0, 0, 0, 0])
-                self.lbl_nia.setText("NIA: 0.00")
+                self._set_nia_label("NIA: 0.00")
             except Exception:
                 pass
 
@@ -2164,7 +2492,7 @@ class Main_Frame(QWidget):
         nia = sum(valores_reales) / 5.0
         
         self.chart.set_values(valores_reales)
-        self.lbl_nia.setText(f"NIA: {nia:.2f}")
+        self._set_nia_label(f"NIA: {nia:.2f}")
 
         # Las intersecciones son solo lectura por ahora.
         try:
@@ -2312,6 +2640,17 @@ class Main_Frame(QWidget):
                 except Exception:
                     pass
 
+            # Si el proyecto carece de snapshot de reglas, el catálogo fijo sigue
+            # permitiendo filtrar factores. No exige un archivo externo de reglas.
+            if not self.cmb_factor.isEnabled() and self.allowed_factors_strings:
+                self.cmb_factor.blockSignals(True)
+                self.cmb_factor.clear()
+                self.cmb_factor.addItem("Seleccione un factor")
+                self.cmb_factor.addItems(list(self.allowed_factors_strings))
+                self.cmb_factor.setEnabled(True)
+                self.cmb_factor.blockSignals(False)
+                self._update_combo_buttons_labels(self.allowed_factors_strings)
+
             # Carpeta base del JSON para resolver recursos relativos.
             project_dir = self.project_repository.project_base_dir(path)
 
@@ -2451,9 +2790,17 @@ class Main_Frame(QWidget):
         except Exception as e:
             QMessageBox.critical(self, "Error", f"No se pudo cargar la imagen:\n{e}")
             
+    def _set_nia_label(self, text):
+        """Actualiza el indicador y su resumen sin depender de si está plegado."""
+        self.lbl_nia.setText(text)
+        self.grp_chart.set_summary_text(text)
+
     def _on_nia_color_mode_changed(self, text):
         """Alterna entre NIA escalonado y gradiente sin recalcular geometría."""
         mode = "nia_gradient" if str(text).strip().lower() == "gradiente" else "nia_step"
+        self.grp_nia_view.set_summary_text(
+            f"{text} · Violeta ≤ 1 · Rojo ≥ 7"
+        )
 
         try:
             self.nia_legend_steps.setVisible(mode == "nia_step")
@@ -2493,6 +2840,16 @@ class Main_Frame(QWidget):
                 # El índice i empieza en 0, pero tus factores son "1 - ...", "2 - ..."
                 selected_ids.append(i + 1)
         
+        # El resumen muestra los filtros activados incluso con el panel plegado.
+        if selected_ids:
+            visible_ids = ", ".join(map(str, selected_ids[:8]))
+            extra = f" y {len(selected_ids) - 8} más" if len(selected_ids) > 8 else ""
+            self.grp_combo.set_summary_text(
+                f"{len(selected_ids)} componentes: {visible_ids}{extra}"
+            )
+        else:
+            self.grp_combo.set_summary_text("Sin selección · todos los componentes")
+
         # Enviamos la lista a DrawingView
         if hasattr(self, 'view') and self.view:
             self.view.filter_by_multiple_indices(selected_ids)
@@ -2518,6 +2875,12 @@ class Main_Frame(QWidget):
             if btn.isChecked():
                 niveles_activos.add(i + 1)
         
+        # Informar siempre del filtro que está activo cuando el panel se pliega.
+        self.grp_filter.set_summary_text(
+            "Niveles activos: " + ", ".join(map(str, sorted(niveles_activos)))
+            if niveles_activos else "Sin filtro · todos los niveles"
+        )
+
         # Le enviamos la lista a nuestra vista de dibujo
         if hasattr(self, 'view') and self.view:
             self.view.filter_by_nia_levels(niveles_activos)
@@ -2533,6 +2896,11 @@ class Main_Frame(QWidget):
         self._clear_active_selection(reason="superposition_ok")
 
         nivel = int(self.spin_super.value())
+        self._applied_superposition_level = nivel
+        self.grp_super.set_summary_text(
+            f"Orden {nivel} · interfases de {nivel} factores"
+            if nivel else "Todos · sin filtro de superposición"
+        )
 
         if hasattr(self, "view") and self.view:
             self.view.filter_by_superposition_level(nivel)
@@ -2545,6 +2913,8 @@ class Main_Frame(QWidget):
         self._clear_active_selection(reason="superposition_cancel")
 
         self.spin_super.setValue(0)
+        self._applied_superposition_level = 0
+        self.grp_super.set_summary_text("Todos · sin filtro de superposición")
 
         if hasattr(self, "view") and self.view:
             self.view.filter_by_superposition_level(0)
@@ -2791,6 +3161,16 @@ class Main_Frame(QWidget):
                 btn.setEnabled(False) 
                 btn.setToolTip("Sin asignar")
                 btn.setChecked(False)
+
+        # Si una carga de reglas inhabilita componentes seleccionados,
+        # el resumen no debe conservar una selección obsoleta.
+        seleccionados = [i + 1 for i, btn in enumerate(self.combo_buttons) if btn.isChecked()]
+        if seleccionados:
+            visibles = ", ".join(map(str, seleccionados[:8]))
+            extra = f" y {len(seleccionados) - 8} más" if len(seleccionados) > 8 else ""
+            self.grp_combo.set_summary_text(f"{len(seleccionados)} componentes: {visibles}{extra}")
+        else:
+            self.grp_combo.set_summary_text("Sin selección · todos los componentes")
 
 
     def generar_reglas_para_calculo(self):

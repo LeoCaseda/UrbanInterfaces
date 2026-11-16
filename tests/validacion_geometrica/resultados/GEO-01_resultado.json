@@ -1,0 +1,128 @@
+{
+  "caso": "GEO-01",
+  "resultado": "APROBADO",
+  "fecha_utc": "2026-11-12T19:36:36+00:00",
+  "proyecto": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\fixtures\\GEO-01_Fixture_10_factores_5_pares.json",
+  "sha256_proyecto": "5683458793046867fa3b0553b0cb438ca11763837d50e9eb6ae4b4cf236683a7",
+  "servicio_real": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\urban_interfaces\\application\\services\\intersection_service.py",
+  "sha256_servicio": "e9c1df2bfa8df94cbe57c6fad8aa077396d69d7474baf2338b67b97f557b0c56",
+  "metodo": "IntersectionService.compute_exclusive_intersections",
+  "alcance": "Adaptador headless de polígonos del JSON; no evalúa representación Qt ni editor",
+  "tolerancia_area": 1e-06,
+  "factores": 10,
+  "esperadas": [
+    {
+      "factor_ids": [
+        1,
+        2
+      ],
+      "id": "I:1-2",
+      "orden": 2,
+      "exclusiva": true,
+      "area": 2500.0
+    },
+    {
+      "factor_ids": [
+        3,
+        4
+      ],
+      "id": "I:3-4",
+      "orden": 2,
+      "exclusiva": true,
+      "area": 2500.0
+    },
+    {
+      "factor_ids": [
+        5,
+        6
+      ],
+      "id": "I:5-6",
+      "orden": 2,
+      "exclusiva": true,
+      "area": 2500.0
+    },
+    {
+      "factor_ids": [
+        7,
+        8
+      ],
+      "id": "I:7-8",
+      "orden": 2,
+      "exclusiva": true,
+      "area": 2500.0
+    },
+    {
+      "factor_ids": [
+        9,
+        10
+      ],
+      "id": "I:9-10",
+      "orden": 2,
+      "exclusiva": true,
+      "area": 2500.0
+    }
+  ],
+  "obtenidas": [
+    {
+      "id": "I:1-2",
+      "factor_ids": [
+        1,
+        2
+      ],
+      "orden": 2,
+      "exclusiva": true,
+      "area": 2500.0,
+      "estado": "OK"
+    },
+    {
+      "id": "I:3-4",
+      "factor_ids": [
+        3,
+        4
+      ],
+      "orden": 2,
+      "exclusiva": true,
+      "area": 2500.0,
+      "estado": "OK"
+    },
+    {
+      "id": "I:5-6",
+      "factor_ids": [
+        5,
+        6
+      ],
+      "orden": 2,
+      "exclusiva": true,
+      "area": 2500.0,
+      "estado": "OK"
+    },
+    {
+      "id": "I:7-8",
+      "factor_ids": [
+        7,
+        8
+      ],
+      "orden": 2,
+      "exclusiva": true,
+      "area": 2500.0,
+      "estado": "OK"
+    },
+    {
+      "id": "I:9-10",
+      "factor_ids": [
+        9,
+        10
+      ],
+      "orden": 2,
+      "exclusiva": true,
+      "area": 2500.0,
+      "estado": "OK"
+    }
+  ],
+  "ausentes": [],
+  "duplicadas": [],
+  "inesperadas": [],
+  "cantidad_obtenida": 5,
+  "area_total_obtenida": 12500.0,
+  "area_total_esperada": 12500.0
+}

@@ -20,7 +20,7 @@ except Exception:  # pragma: no cover - se informa como estado explícito.
     InvalidToken = Exception
     Ed25519PublicKey = None
 
-from ...utils.paths import project_root
+from ...utils.paths import project_root, resource_path
 
 
 # Clave pública correspondiente a la clave privada que queda fuera del proyecto.
@@ -157,7 +157,23 @@ class LicenseService:
         state_store: Optional[LicenseStateStore] = None,
         now_provider: Optional[Callable[[], datetime]] = None,
     ):
-        self.license_path = Path(license_path) if license_path is not None else project_root() / "license.json"
+        if license_path is not None:
+            self.license_path = Path(license_path)
+        else:
+            # Prioridad 1: licencia externa junto al ejecutable. Esto permite
+            # renovar/reemplazar la licencia sin recompilar la aplicación.
+            external_license = project_root() / "license.json"
+
+            # Prioridad 2: licencia de evaluación incluida dentro del paquete.
+            # Permite distribuir inicialmente un único .exe en builds onefile.
+            bundled_license = resource_path("license.json")
+
+            self.license_path = (
+                external_license
+                if external_license.exists()
+                else bundled_license
+            )
+
         self.state_store = state_store or LicenseStateStore()
         self.now_provider = now_provider or (lambda: datetime.now(timezone.utc))
 

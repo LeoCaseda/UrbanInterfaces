@@ -1,0 +1,11 @@
+GEO-02: 4 rectángulos idénticos de 100x100 colocados en el mismo lugar.
+
+Descomprimir en la raíz del repositorio, respetando tests/fixtures/ y tests/validacion_geometrica/.
+Mantener también el archivo validar_geo_01.py corregido, porque GEO-02 reutiliza su adaptador e importación del servicio real.
+
+1) Abrir tests/fixtures/GEO-02_Fixture_4_factores_coincidentes.json en DrawingFrame.
+2) Comprobar solo una interfase I:1-2-3-4 de área 10000.
+3) Ejecutar: python tests/validacion_geometrica/validar_geo_02.py
+4) Enviar salida terminal y tests/validacion_geometrica/resultados/GEO-02_resultado.json
+
+El test es independiente de la visualización del editor; el informe resultante recoge el SHA-256 del servicio real ejecutado.

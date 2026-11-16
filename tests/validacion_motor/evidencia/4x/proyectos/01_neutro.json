@@ -1,0 +1,3024 @@
+{
+    "version": "2.1",
+    "canvas_width": 800.0,
+    "canvas_height": 800.0,
+    "items": [
+        {
+            "type": "EditablePathItem",
+            "id": 1,
+            "shape_type": "Polyline",
+            "closed": true,
+            "points": [
+                [
+                    181.01545253863134,
+                    243.70860927152316
+                ],
+                [
+                    434.4370860927152,
+                    240.17660044150108
+                ],
+                [
+                    490.0662251655629,
+                    317.88079470198676
+                ],
+                [
+                    272.8476821192053,
+                    421.1920529801324
+                ]
+            ],
+            "pen_color": "#00cde8",
+            "pen_width": 3.0,
+            "item_pos": [
+                0.0,
+                0.0
+            ],
+            "handle_pens": [
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                }
+            ],
+            "edge_values": [
+                0.0,
+                0.0,
+                0.0,
+                0.0
+            ]
+        },
+        {
+            "type": "EditablePathItem",
+            "id": 2,
+            "shape_type": "Polyline",
+            "closed": true,
+            "points": [
+                [
+                    274.6136865342163,
+                    191.61147902869757
+                ],
+                [
+                    272.8476821192053,
+                    490.0662251655629
+                ],
+                [
+                    451.2141280353201,
+                    505.0772626931567
+                ],
+                [
+                    483.88520971302427,
+                    226.0485651214128
+                ]
+            ],
+            "pen_color": "#00cde8",
+            "pen_width": 3.0,
+            "item_pos": [
+                0.0,
+                0.0
+            ],
+            "handle_pens": [
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                }
+            ],
+            "edge_values": [
+                0.0,
+                0.0,
+                0.0,
+                0.0
+            ]
+        },
+        {
+            "type": "EditablePathItem",
+            "id": 3,
+            "shape_type": "Polyline",
+            "closed": true,
+            "points": [
+                [
+                    217.2185430463576,
+                    267.5496688741722
+                ],
+                [
+                    573.0684326710816,
+                    262.25165562913907
+                ],
+                [
+                    600.4415011037528,
+                    393.81898454746135
+                ],
+                [
+                    329.3598233995585,
+                    463.5761589403973
+                ]
+            ],
+            "pen_color": "#00cde8",
+            "pen_width": 3.0,
+            "item_pos": [
+                0.0,
+                0.0
+            ],
+            "handle_pens": [
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                }
+            ],
+            "edge_values": [
+                0.0,
+                0.0,
+                0.0,
+                0.0
+            ]
+        },
+        {
+            "type": "EditablePathItem",
+            "id": 4,
+            "shape_type": "Polyline",
+            "closed": true,
+            "points": [
+                [
+                    225.16556291390728,
+                    352.317880794702
+                ],
+                [
+                    604.8565121412803,
+                    290.50772626931564
+                ],
+                [
+                    657.8366445916115,
+                    347.90286975717436
+                ],
+                [
+                    218.10154525386312,
+                    483.88520971302427
+                ]
+            ],
+            "pen_color": "#00cde8",
+            "pen_width": 3.0,
+            "item_pos": [
+                0.0,
+                0.0
+            ],
+            "handle_pens": [
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                }
+            ],
+            "edge_values": [
+                0.0,
+                0.0,
+                0.0,
+                0.0
+            ]
+        }
+    ],
+    "factors": [
+        {
+            "factor_id": 1,
+            "tipo_factor": "Fisicos",
+            "componente": "1 - TRAZADO",
+            "nombre": "Trazado A",
+            "tipo_rol": "Gestor",
+            "permeabilidad": "Abierto",
+            "valoracion_social": "Alta",
+            "prev_props": {
+                "masa_critica": 3.0,
+                "orden": 4.0,
+                "calidad": 4.0,
+                "entropia": 4.0,
+                "diversidad": 4.0
+            },
+            "props": {
+                "masa_critica": 3.0,
+                "orden": 4.0,
+                "calidad": 4.0,
+                "entropia": 4.0,
+                "diversidad": 4.0
+            },
+            "coef_crecimiento": 1.0,
+            "coef_mantenimiento": 1.0,
+            "init_mode": "auto",
+            "init_trends": [
+                0,
+                0,
+                0,
+                0,
+                0
+            ],
+            "trends": [
+                0,
+                0,
+                0,
+                0,
+                0
+            ],
+            "alive": true,
+            "death_iter": null
+        },
+        {
+            "factor_id": 2,
+            "tipo_factor": "Fisicos",
+            "componente": "3 - DENSIDAD EDILICIA",
+            "nombre": "Edificios A",
+            "tipo_rol": "Transmisor",
+            "permeabilidad": "Abierto",
+            "valoracion_social": "Media",
+            "prev_props": {
+                "masa_critica": 5.0,
+                "orden": 4.0,
+                "calidad": 4.0,
+                "entropia": 4.0,
+                "diversidad": 4.0
+            },
+            "props": {
+                "masa_critica": 5.0,
+                "orden": 4.0,
+                "calidad": 4.0,
+                "entropia": 4.0,
+                "diversidad": 4.0
+            },
+            "coef_crecimiento": 1.0,
+            "coef_mantenimiento": 1.0,
+            "init_mode": "auto",
+            "init_trends": [
+                0,
+                0,
+                0,
+                0,
+                0
+            ],
+            "trends": [
+                0,
+                0,
+                0,
+                0,
+                0
+            ],
+            "alive": true,
+            "death_iter": null
+        },
+        {
+            "factor_id": 3,
+            "tipo_factor": "Fisicos",
+            "componente": "2 - PARCELARIO",
+            "nombre": "Parcelario A",
+            "tipo_rol": "Productor",
+            "permeabilidad": "Abierto",
+            "valoracion_social": "Media",
+            "prev_props": {
+                "masa_critica": 4.0,
+                "orden": 4.0,
+                "calidad": 4.0,
+                "entropia": 4.0,
+                "diversidad": 4.0
+            },
+            "props": {
+                "masa_critica": 4.0,
+                "orden": 4.0,
+                "calidad": 4.0,
+                "entropia": 4.0,
+                "diversidad": 4.0
+            },
+            "coef_crecimiento": 1.0,
+            "coef_mantenimiento": 1.0,
+            "init_mode": "auto",
+            "init_trends": [
+                0,
+                0,
+                0,
+                0,
+                0
+            ],
+            "trends": [
+                0,
+                0,
+                0,
+                0,
+                0
+            ],
+            "alive": true,
+            "death_iter": null
+        },
+        {
+            "factor_id": 4,
+            "tipo_factor": "Fisicos",
+            "componente": "4 - TIPOLOGÍA EDILICIA",
+            "nombre": "Tipo Edificio A",
+            "tipo_rol": "Transmisor",
+            "permeabilidad": "Cerrado",
+            "valoracion_social": "Media",
+            "prev_props": {
+                "masa_critica": 6.0,
+                "orden": 4.0,
+                "calidad": 4.0,
+                "entropia": 4.0,
+                "diversidad": 4.0
+            },
+            "props": {
+                "masa_critica": 6.0,
+                "orden": 4.0,
+                "calidad": 4.0,
+                "entropia": 4.0,
+                "diversidad": 4.0
+            },
+            "coef_crecimiento": 1.0,
+            "coef_mantenimiento": 1.0,
+            "init_mode": "auto",
+            "init_trends": [
+                0,
+                0,
+                0,
+                0,
+                0
+            ],
+            "trends": [
+                0,
+                0,
+                0,
+                0,
+                0
+            ],
+            "alive": true,
+            "death_iter": null
+        }
+    ],
+    "required_rules": [
+        "1 - TRAZADO|1 - TRAZADO",
+        "1 - TRAZADO|2 - PARCELARIO",
+        "1 - TRAZADO|3 - DENSIDAD EDILICIA",
+        "1 - TRAZADO|4 - TIPOLOGÍA EDILICIA",
+        "2 - PARCELARIO|1 - TRAZADO",
+        "2 - PARCELARIO|2 - PARCELARIO",
+        "2 - PARCELARIO|3 - DENSIDAD EDILICIA",
+        "2 - PARCELARIO|4 - TIPOLOGÍA EDILICIA",
+        "3 - DENSIDAD EDILICIA|1 - TRAZADO",
+        "3 - DENSIDAD EDILICIA|2 - PARCELARIO",
+        "3 - DENSIDAD EDILICIA|3 - DENSIDAD EDILICIA",
+        "3 - DENSIDAD EDILICIA|4 - TIPOLOGÍA EDILICIA",
+        "4 - TIPOLOGÍA EDILICIA|1 - TRAZADO",
+        "4 - TIPOLOGÍA EDILICIA|2 - PARCELARIO",
+        "4 - TIPOLOGÍA EDILICIA|3 - DENSIDAD EDILICIA",
+        "4 - TIPOLOGÍA EDILICIA|4 - TIPOLOGÍA EDILICIA"
+    ],
+    "rules": {
+        "factores": [
+            "1 - TRAZADO",
+            "2 - PARCELARIO",
+            "3 - DENSIDAD EDILICIA",
+            "4 - TIPOLOGÍA EDILICIA",
+            "5 - AREAS ESPECIALES",
+            "6 - INFRAEST. URBANA PROD.",
+            "7 - VERDE URBANO",
+            "8 - CORREDORES VERDES",
+            "9 - ESPACIOS VERDES",
+            "10 - INFRAESTRUCTURA DE",
+            "11 - SERVICIOS",
+            "12 - ESPACIO PÚBLICO",
+            "13 - MEDIO NATURAL",
+            "14 - SERVICIOS URBANOS",
+            "15 - FLUJO VEHICULAR",
+            "16 - NORMATIVA",
+            "17 - ARTE URBANO",
+            "18 - POBLACION/DENSIDAD",
+            "19 - POBLACION/NSE",
+            "20 - APOB/AMBIENTE SOCIAL",
+            "21 - ACTIV. EN EL ESPACIO PUB.",
+            "22 - EQUIPAMIENTO",
+            "23 - COMERCIO",
+            "24 - USO DEL SUELO",
+            "25 - FLUJO PEATONAL",
+            "26 - FLUJO PEATONAL ESTAC.",
+            "27 - SIMBOLISMO ESPACIO PÚB.",
+            "28 - SIMBOLISMO ACTIVIDADES",
+            "29 - SIMBOLISMO EDIFICIOS",
+            "30 - CONFORT AMBIENTAL",
+            "31 - ACCESIBILIDAD",
+            "32 - VALOR DEL SUELO"
+        ],
+        "reglas": {
+            "3 - DENSIDAD EDILICIA|3 - DENSIDAD EDILICIA": {
+                "1": {
+                    "1": 1.0,
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [
+                            [
+                                1,
+                                1,
+                                1
+                            ]
+                        ],
+                        "int": 0.2,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "2": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "autoreforzante"
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "3": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": 1.0,
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "4": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "autoreforzante"
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "5": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "autoreforzante"
+                    }
+                }
+            },
+            "1 - TRAZADO|2 - PARCELARIO": {
+                "1": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "2": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "3": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "4": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "5": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                }
+            },
+            "4 - TIPOLOGÍA EDILICIA|2 - PARCELARIO": {
+                "1": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "2": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "3": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "4": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "5": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                }
+            },
+            "2 - PARCELARIO|2 - PARCELARIO": {
+                "1": {
+                    "1": 1.0,
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [
+                            [
+                                1,
+                                1,
+                                1
+                            ]
+                        ],
+                        "int": 0.2,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "2": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "autoreforzante"
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "3": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": 1.0,
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "4": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "autoreforzante"
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "5": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "autoreforzante"
+                    }
+                }
+            },
+            "3 - DENSIDAD EDILICIA|1 - TRAZADO": {
+                "1": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "2": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "3": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "4": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "5": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                }
+            },
+            "2 - PARCELARIO|3 - DENSIDAD EDILICIA": {
+                "1": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "2": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "3": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "4": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "5": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                }
+            },
+            "2 - PARCELARIO|4 - TIPOLOGÍA EDILICIA": {
+                "1": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "2": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "3": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "4": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "5": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                }
+            },
+            "3 - DENSIDAD EDILICIA|2 - PARCELARIO": {
+                "1": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "2": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "3": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "4": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "5": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                }
+            },
+            "4 - TIPOLOGÍA EDILICIA|1 - TRAZADO": {
+                "1": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "2": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "3": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "4": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "5": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                }
+            },
+            "3 - DENSIDAD EDILICIA|4 - TIPOLOGÍA EDILICIA": {
+                "1": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "2": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "3": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "4": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "5": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                }
+            },
+            "4 - TIPOLOGÍA EDILICIA|3 - DENSIDAD EDILICIA": {
+                "1": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "2": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "3": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "4": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "5": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                }
+            },
+            "1 - TRAZADO|3 - DENSIDAD EDILICIA": {
+                "1": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "2": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "3": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "4": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "5": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                }
+            },
+            "2 - PARCELARIO|1 - TRAZADO": {
+                "1": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "2": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "3": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "4": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "5": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                }
+            },
+            "1 - TRAZADO|4 - TIPOLOGÍA EDILICIA": {
+                "1": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "2": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "3": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "4": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "5": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                }
+            },
+            "4 - TIPOLOGÍA EDILICIA|4 - TIPOLOGÍA EDILICIA": {
+                "1": {
+                    "1": 1.0,
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [
+                            [
+                                1,
+                                1,
+                                1
+                            ]
+                        ],
+                        "int": 0.2,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "2": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "autoreforzante"
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "3": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": 1.0,
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "4": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "autoreforzante"
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "5": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "autoreforzante"
+                    }
+                }
+            },
+            "1 - TRAZADO|1 - TRAZADO": {
+                "1": {
+                    "1": 1.0,
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [
+                            [
+                                1,
+                                1,
+                                1
+                            ]
+                        ],
+                        "int": 0.2,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "2": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "autoreforzante"
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "3": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": 1.0,
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "4": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "autoreforzante"
+                    },
+                    "5": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    }
+                },
+                "5": {
+                    "1": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "2": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "3": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "4": {
+                        "type": "rules_v2",
+                        "data": [],
+                        "int": 1.0,
+                        "prob": 1.0
+                    },
+                    "5": {
+                        "type": "autoreforzante"
+                    }
+                }
+            }
+        },
+        "metadata_categorias": {
+            "1": "Fisicos",
+            "2": "Fisicos",
+            "3": "Fisicos",
+            "4": "Fisicos",
+            "5": "Fisicos",
+            "6": "Fisicos",
+            "7": "Fisicos",
+            "8": "Fisicos",
+            "9": "Fisicos",
+            "10": "Fisicos",
+            "11": "Fisicos",
+            "12": "Fisicos",
+            "13": "Fisicos",
+            "14": "Fisicos",
+            "15": "Fisicos",
+            "16": "Fisicos",
+            "17": "Fisicos",
+            "18": "Sociales",
+            "19": "Sociales",
+            "20": "Sociales",
+            "21": "Sociales",
+            "22": "Sociales",
+            "23": "Sociales",
+            "24": "Sociales",
+            "25": "Sociales",
+            "26": "Sociales",
+            "27": "Simbolicos",
+            "28": "Simbolicos",
+            "29": "Simbolicos",
+            "30": "Compuestos",
+            "31": "Compuestos",
+            "32": "Compuestos"
+        }
+    },
+    "background_image": "TEST_MOTOR_4_FACTORES_08-11-2026_assets/plano_base.jpg"
+}

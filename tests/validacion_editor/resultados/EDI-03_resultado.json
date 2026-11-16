@@ -1,0 +1,100 @@
+{
+  "caso": "EDI-03",
+  "fecha_utc": "2026-11-16T19:28:15+00:00",
+  "criterio": "Editar solo el factor ID 2; conservar ID 3, geometrías y recursos; reabrir sin pérdida; descartar un intento inválido sin persistir cambios.",
+  "metodo": "Comparación de cuatro estados JSON + prueba aislada de Validacion del repositorio.",
+  "aviso": "El rechazo visual del formulario y el límite de QDoubleSpinBox deben acreditarse con capturas. El JSON no prueba eventos GUI.",
+  "archivos": {
+    "inicial": {
+      "ruta": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\fixtures\\EDI-03_00_inicial.json",
+      "sha256": "d387ef39ac4560e8e18d078d750b6012ff749d9029ce29d95e407d503d9ff140"
+    },
+    "valido": {
+      "ruta": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\fixtures\\EDI-03_01_valido.json",
+      "sha256": "cd07ddefea0c1a844403eac96021c0e3dfc0f500b66f92316cb542ed489cc8ce"
+    },
+    "reabierto": {
+      "ruta": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\fixtures\\EDI-03_02_reabierto.json",
+      "sha256": "bf5cf92ef47e4fb9d771d0e8273292cb115a53aa48e8759f6c15451570899bdb"
+    },
+    "rechazado": {
+      "ruta": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\fixtures\\EDI-03_03_rechazado.json",
+      "sha256": "fa0d7eb687174694a64731ac97f16f36927e83bff4291c635e77a6fbfc287abc"
+    }
+  },
+  "checks": {
+    "planos_base_accesibles_y_rutas_coherentes": true,
+    "planos_base_identicos": true,
+    "figuras_y_valores_de_borde_sin_modificaciones": true,
+    "metadatos_no_relacionados_con_factores_conservados": true,
+    "dos_factores_identificados_2_y_3": true,
+    "factor_3_no_editado": true,
+    "factor_2_cambio_real": true,
+    "factor_2_valores_esperados": true,
+    "factor_2_reabierto_identico": true,
+    "intento_rechazado_sin_cambios_persistidos": true,
+    "factor_3_valores_en_rango": true,
+    "validacion_modulo_nombre_y_numeros": true
+  },
+  "evidencia_gui": "PENDIENTE_DE_COTEJO_MANUAL",
+  "resultado": "APROBADO_DATOS_PENDIENTE_VERIFICACION_GUI",
+  "planos_base": {
+    "inicial": {
+      "ruta_declarada": "EDI-03_00_inicial_assets/plano_base.jpg",
+      "ruta_esperada": "EDI-03_00_inicial_assets/plano_base.jpg",
+      "ruta_relativa_correcta": true,
+      "archivo_existe": true,
+      "sha256": "6d1f6928c7d43591a41bd102992c83cc7a427e0d9adfffe989d2458e0f67db6a"
+    },
+    "valido": {
+      "ruta_declarada": "EDI-03_01_valido_assets/plano_base.jpg",
+      "ruta_esperada": "EDI-03_01_valido_assets/plano_base.jpg",
+      "ruta_relativa_correcta": true,
+      "archivo_existe": true,
+      "sha256": "6d1f6928c7d43591a41bd102992c83cc7a427e0d9adfffe989d2458e0f67db6a"
+    },
+    "reabierto": {
+      "ruta_declarada": "EDI-03_02_reabierto_assets/plano_base.jpg",
+      "ruta_esperada": "EDI-03_02_reabierto_assets/plano_base.jpg",
+      "ruta_relativa_correcta": true,
+      "archivo_existe": true,
+      "sha256": "6d1f6928c7d43591a41bd102992c83cc7a427e0d9adfffe989d2458e0f67db6a"
+    },
+    "rechazado": {
+      "ruta_declarada": "EDI-03_03_rechazado_assets/plano_base.jpg",
+      "ruta_esperada": "EDI-03_03_rechazado_assets/plano_base.jpg",
+      "ruta_relativa_correcta": true,
+      "archivo_existe": true,
+      "sha256": "6d1f6928c7d43591a41bd102992c83cc7a427e0d9adfffe989d2458e0f67db6a"
+    }
+  },
+  "comprobaciones_factor_2": {
+    "nombre_esperado": true,
+    "tipo_factor_esperado": true,
+    "componente_esperado": true,
+    "tipo_rol_esperado": true,
+    "permeabilidad_esperado": true,
+    "valoracion_social_esperado": true,
+    "coef_crecimiento_esperado": true,
+    "coef_mantenimiento_esperado": true,
+    "init_mode_esperado": true,
+    "cinco_propiedades_previas_esperadas": true,
+    "cinco_propiedades_actuales_esperadas": true,
+    "tendencias_iniciales_esperadas": true,
+    "tendencias_actuales_esperadas": true,
+    "valores_numericos_en_rango_0_a_7": true,
+    "tendencias_en_rango_menos1_a_1": true
+  },
+  "validador_de_formulario": {
+    "estado": "APROBADO",
+    "ruta_formulario": null,
+    "ruta_validador": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\urban_interfaces\\utils\\validacion.py",
+    "comprobaciones": {
+      "acepta_nombre_y_valores_validos": true,
+      "rechaza_nombre_vacio": true,
+      "rechaza_numero_no_convertible": true
+    },
+    "nota": "Validación aislada de la clase hallada. No acredita por sí sola el evento GUI ni el límite 0..7 del control numérico."
+  },
+  "resultado_datos": "APROBADO"
+}

@@ -6,8 +6,8 @@ from PyQt5.QtWidgets import (
     QMenu,
     QApplication,
 )
-from PyQt5.QtGui import QBrush, QColor, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
-from PyQt5.QtCore import QPointF, Qt, QTimer, pyqtSignal
+from PyQt5.QtGui import QBrush, QColor, QCursor, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
+from PyQt5.QtCore import QPointF, QRectF, Qt, QTimer, pyqtSignal
 
 import copy
 import json
@@ -147,6 +147,23 @@ class DrawingView(QGraphicsView):
         self.pan_mode = False
         self._panning = False
         self._pan_last = None
+
+        # Arrastre de figura completa desde cualquier punto de su interior.
+        # Se gestiona en DrawingView para no interferir con los handles ni con
+        # la desambiguación de factores superpuestos.
+        self._dragging_shape = None
+        self._drag_shape_start_scene = None
+        self._drag_shape_start_pos = None
+        self._drag_shape_moved = False
+        self._drag_intersection_visibility = None
+        self._ucs_move_cursor_cache = None
+
+        # Margen de trabajo alrededor del plano base para permitir pan y dibujo
+        # cerca de sus límites. El rectángulo puede expandirse, nunca se recorta
+        # mientras se trabaja en el mismo proyecto.
+        self._workspace_margin_ratio = 0.15
+        self._workspace_min_margin = 140.0
+
         self.editable_item = None
         self._selected_shape = None
         self._freehand_drawing_active = False
@@ -167,10 +184,10 @@ class DrawingView(QGraphicsView):
         self._edge_value_provider = None
 
         # El color del pen se deriva del valor de borde.
-        self.pen = make_pen_from_edge_value(self.edge_value, 2.0)
+        self.pen = make_pen_from_edge_value(self.edge_value, 3.0)
 
         self.temp_pen = QPen(Qt.red, 2, Qt.DashLine)
-        self.color = "Black"
+        self.color = "Cian"
 
         self.freehand_min_step_default = 2.0
         self.freehand_rdp_eps_default  = 3.0
@@ -1046,7 +1063,7 @@ class DrawingView(QGraphicsView):
             v = float(edge_value)
         except Exception:
             v = 0.0
-        c = QColor("#dc2626" if v > 0 else "#111827")
+        c = QColor("#dc2626" if v > 0 else "#00e5ff")
         c.setAlpha(92)
         return QBrush(c, Qt.SolidPattern)
 
@@ -1653,6 +1670,202 @@ class DrawingView(QGraphicsView):
         self.setDragMode(QGraphicsView.NoDrag)
         self.setCursor(Qt.OpenHandCursor if enabled else Qt.ArrowCursor)
 
+    def _workspace_padding_for_rect(self, rect: QRectF):
+        """Calcula un margen proporcional al plano, con un mínimo práctico."""
+        try:
+            width = max(1.0, float(rect.width()))
+            height = max(1.0, float(rect.height()))
+        except Exception:
+            width = height = 1.0
+
+        ratio = float(getattr(self, "_workspace_margin_ratio", 0.15))
+        minimum = float(getattr(self, "_workspace_min_margin", 140.0))
+        return max(minimum, width * ratio), max(minimum, height * ratio)
+
+    def _refresh_workspace_scene_rect(self, reset: bool = False):
+        """Mantiene un área de trabajo mayor que la imagen y la amplía al crecer el proyecto.
+
+        El plano base conserva su tamaño y posición originales. Solo se amplía
+        el sceneRect de Qt para que las barras de desplazamiento permitan
+        explorar un margen alrededor de la imagen y las figuras trasladadas.
+        """
+        content_rect = QRectF()
+
+        background = getattr(self, "_background_item", None)
+        try:
+            if background is not None and background.scene() == self.scene:
+                content_rect = background.mapRectToScene(background.boundingRect()).boundingRect()
+        except Exception:
+            pass
+
+        for shape in list(getattr(self, "shapes", []) or []):
+            try:
+                if shape is None or shape.scene() != self.scene:
+                    continue
+                rect = shape.sceneBoundingRect()
+                if rect.isValid() and not rect.isEmpty():
+                    content_rect = rect if content_rect.isEmpty() else content_rect.united(rect)
+            except Exception:
+                continue
+
+        if content_rect.isEmpty():
+            try:
+                content_rect = QRectF(self.scene.sceneRect())
+            except Exception:
+                return
+
+        pad_x, pad_y = self._workspace_padding_for_rect(content_rect)
+        target = content_rect.adjusted(-pad_x, -pad_y, pad_x, pad_y)
+
+        if not reset:
+            try:
+                current = self.scene.sceneRect()
+                if current.isValid() and not current.isEmpty():
+                    target = target.united(current)
+            except Exception:
+                pass
+
+        try:
+            self.scene.setSceneRect(target)
+        except Exception:
+            pass
+
+    def _ucs_move_cursor(self):
+        """Cursor tipo UCS (ejes X/Y) para indicar el movimiento de una figura."""
+        cached = getattr(self, "_ucs_move_cursor_cache", None)
+        if cached is not None:
+            return cached
+
+        pixmap = QPixmap(32, 32)
+        pixmap.fill(Qt.transparent)
+        painter = QPainter(pixmap)
+        painter.setRenderHint(QPainter.Antialiasing, True)
+
+        # Sombra oscura para que el cursor conserve contraste sobre cualquier plano.
+        shadow = QPen(QColor("#07111f"), 4.2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
+        painter.setPen(shadow)
+        painter.drawLine(14, 18, 28, 18)  # X
+        painter.drawLine(14, 18, 14, 3)   # Y
+        painter.drawLine(23, 13, 28, 18)
+        painter.drawLine(23, 23, 28, 18)
+        painter.drawLine(9, 8, 14, 3)
+        painter.drawLine(19, 8, 14, 3)
+
+        # Ejes de color estilo UCS: X rojo, Y verde.
+        painter.setPen(QPen(QColor("#ef4444"), 2.2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        painter.drawLine(14, 18, 27, 18)
+        painter.drawLine(22, 14, 27, 18)
+        painter.drawLine(22, 22, 27, 18)
+
+        painter.setPen(QPen(QColor("#22c55e"), 2.2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        painter.drawLine(14, 18, 14, 4)
+        painter.drawLine(10, 9, 14, 4)
+        painter.drawLine(18, 9, 14, 4)
+
+        painter.setPen(QPen(QColor("#ffffff"), 1.4))
+        painter.setBrush(QColor("#0f172a"))
+        painter.drawEllipse(QPointF(14, 18), 2.4, 2.4)
+        painter.end()
+
+        self._ucs_move_cursor_cache = QCursor(pixmap, 14, 18)
+        return self._ucs_move_cursor_cache
+
+    @staticmethod
+    def _point_inside_factor(item, scene_pos: QPointF) -> bool:
+        """Indica si el punto cae dentro del área cerrada de un factor."""
+        try:
+            if not bool(getattr(item, "_closed", False)):
+                return False
+            local_pos = item.mapFromScene(scene_pos)
+            return bool(item.path().contains(local_pos))
+        except Exception:
+            return False
+
+    def _factor_candidates_at_scene_pos(self, scene_pos: QPointF, scene_items=None):
+        """Combina los items bajo el cursor con factores cuyo interior contiene el punto."""
+        candidates = self._factor_candidates_from_scene_items(
+            scene_items if scene_items is not None else self.scene.items(scene_pos)
+        )
+        seen = {id(item) for item in candidates}
+
+        for item in list(getattr(self, "shapes", []) or []):
+            try:
+                if item is None or item in candidates or not item.isVisible():
+                    continue
+                if item.scene() != self.scene:
+                    continue
+                if self._point_inside_factor(item, scene_pos):
+                    candidates.append(item)
+                    seen.add(id(item))
+            except Exception:
+                continue
+
+        # Mantener el orden visual: el factor de mayor Z aparece primero.
+        try:
+            candidates.sort(key=lambda item: float(item.zValue()), reverse=True)
+        except Exception:
+            pass
+        return candidates
+
+    def _begin_shape_drag(self, item, scene_pos: QPointF):
+        """Inicia el arrastre de una figura completa desde su interior."""
+        if item is None or self.read_only_select or not self.enable_drawing:
+            return False
+
+        self.begin_undo_transaction("Mover figura", MoveShapeCommand)
+        try:
+            self._intersection_timer.stop()
+        except Exception:
+            pass
+        self._dragging_shape = item
+        self._drag_shape_start_scene = QPointF(scene_pos)
+        self._drag_shape_start_pos = QPointF(item.pos())
+        self._drag_shape_moved = False
+
+        # Evitar que las interfases derivadas queden visualmente fijas mientras
+        # se desplaza uno de sus factores padres. Se recalculan al soltar.
+        self._drag_intersection_visibility = []
+        for visual in list(getattr(self, "_intersection_visuals", []) or []):
+            try:
+                was_visible = bool(visual.isVisible())
+                self._drag_intersection_visibility.append((visual, was_visible))
+                if was_visible:
+                    visual.setVisible(False)
+            except Exception:
+                pass
+
+        self.setCursor(self._ucs_move_cursor())
+        return True
+
+    def _finish_shape_drag(self):
+        """Finaliza el movimiento, registra Undo y actualiza interfases/área de trabajo."""
+        item = self._dragging_shape
+        moved = bool(self._drag_shape_moved)
+
+        self._dragging_shape = None
+        self._drag_shape_start_scene = None
+        self._drag_shape_start_pos = None
+        self._drag_shape_moved = False
+        self.setCursor(Qt.ArrowCursor)
+
+        if moved:
+            self._refresh_workspace_scene_rect(reset=False)
+            self.commit_undo_transaction("Mover figura", MoveShapeCommand)
+            self.show_intersections()
+        else:
+            # Un clic sin desplazamiento no debe dejar interfases ocultas.
+            for visual, was_visible in (self._drag_intersection_visibility or []):
+                try:
+                    if visual.scene() == self.scene:
+                        visual.setVisible(was_visible)
+                except Exception:
+                    pass
+            self.cancel_undo_transaction()
+            self.scene.update()
+            self.viewport().update()
+
+        self._drag_intersection_visibility = None
+
     def load_background_image_from_path(self, path: str):
         """
         Carga la imagen de fondo y programa el ajuste al tamaño real del lienzo.
@@ -1697,8 +1910,9 @@ class DrawingView(QGraphicsView):
         if getattr(self, "read_only_select", False):
             self._auto_fit_background_on_resize = True
 
-        # La escena debe tener el tamaño real de la imagen.
-        self.scene.setSceneRect(item.boundingRect())
+        # La imagen sigue ocupando su tamaño real, pero el área navegable
+        # incorpora un margen alrededor para permitir pan más allá del borde.
+        self._refresh_workspace_scene_rect(reset=True)
 
         # Programar ajuste diferido.
         self._pending_background_fit = True
@@ -1747,7 +1961,7 @@ class DrawingView(QGraphicsView):
         self._fitting_background = True
         try:
             self.resetTransform()
-            self.scene.setSceneRect(item.boundingRect())
+            self._refresh_workspace_scene_rect(reset=False)
             self.fitInView(item, Qt.KeepAspectRatio)
             self.zoomChanged.emit(self.get_zoom_percent())
             self._pending_background_fit = False
@@ -1865,8 +2079,9 @@ class DrawingView(QGraphicsView):
         Método de compatibilidad.
 
         El color ya no es un dato independiente:
-        - Rojo  -> valor de borde positivo
-        - Negro -> valor de borde 0
+        - Rojo -> valor de borde positivo
+        - Azul -> valor de borde negativo
+        - Cian (o Negro en proyectos antiguos) -> valor de borde 0
 
         Si el usuario quiere un valor específico, debe usar set_edge_value().
         """
@@ -1874,6 +2089,8 @@ class DrawingView(QGraphicsView):
 
         if color_text in ("red", "rojo"):
             self.set_edge_value(1.0)
+        elif color_text in ("blue", "azul"):
+            self.set_edge_value(-1.0)
         else:
             self.set_edge_value(0.0)
 
@@ -1907,8 +2124,9 @@ class DrawingView(QGraphicsView):
 
         Este valor se usará para el próximo tramo dibujado.
         El color se deriva automáticamente:
-        - valor > 0  -> rojo
-        - valor <= 0 -> negro
+        - valor > 0 -> rojo
+        - valor = 0 -> cian
+        - valor < 0 -> azul
         """
         try:
             self.edge_value = float(edge)
@@ -1921,7 +2139,7 @@ class DrawingView(QGraphicsView):
             width = 2.0
 
         self.pen = make_pen_from_edge_value(self.edge_value, width)
-        self.color = "Red" if self.edge_value > 0 else "Black"
+        self.color = "Red" if self.edge_value > 0 else ("Blue" if self.edge_value < 0 else "Cian")
 
     def wheelEvent(self, event):
         if event.modifiers() & Qt.ControlModifier:
@@ -1941,6 +2159,29 @@ class DrawingView(QGraphicsView):
 
     def mouseMoveEvent(self, event):
         scene_pos = self.mapToScene(event.pos())
+
+        # Arrastre de figura completa desde cualquier punto interior.
+        if self._dragging_shape is not None and (event.buttons() & Qt.LeftButton):
+            try:
+                delta_scene = scene_pos - self._drag_shape_start_scene
+                parent = self._dragging_shape.parentItem()
+                if parent is not None:
+                    start_parent = parent.mapFromScene(self._drag_shape_start_scene)
+                    current_parent = parent.mapFromScene(scene_pos)
+                    delta = current_parent - start_parent
+                else:
+                    delta = delta_scene
+
+                new_pos = self._drag_shape_start_pos + delta
+                self._dragging_shape.setPos(new_pos)
+                self._drag_shape_moved = (
+                    abs(delta.x()) > 0.01 or abs(delta.y()) > 0.01
+                )
+                self.scene.update()
+                event.accept()
+                return
+            except Exception as exc:
+                print(f"[move factor] Error durante el arrastre: {exc}")
 
         # =========================================================
         # MODO PINCEL DE SEGMENTOS POR ARRASTRE
@@ -2278,16 +2519,16 @@ class DrawingView(QGraphicsView):
 
                         return super().mousePressEvent(event)
 
-            # 2) Si la figura actualmente seleccionada ya está en modo edición y
-            #    el usuario vuelve a presionar uno de SUS segmentos, ese gesto
-            #    tiene prioridad sobre la desambiguación. De este modo, después
-            #    de elegir un factor del menú es posible arrastrarlo normalmente
-            #    aunque existan otras figuras exactamente superpuestas.
-            #
-            #    Para volver a elegir otro factor superpuesto basta con hacer clic
-            #    en vacío (deseleccionar) y volver a pulsar sobre la zona común.
             current_selected = getattr(self, "_selected_shape", None)
 
+            # 2) Si el usuario pulsa uno de los segmentos de la figura seleccionada,
+            #    conservar el comportamiento existente. Además, este orden preserva
+            #    el doble clic sobre un segmento para insertar un nuevo vértice.
+            #
+            # 3) Si pulsa dentro del área de la figura seleccionada (sin tocar un
+            #    handle/segmento), iniciar el movimiento completo.
+            #    Para elegir otro factor superpuesto, primero se deselecciona con
+            #    un clic en vacío y luego se usa el menú de desambiguación.
             if current_selected is not None:
                 for it in items:
                     if not isinstance(it, SegmentItem):
@@ -2306,9 +2547,24 @@ class DrawingView(QGraphicsView):
                         self.begin_undo_transaction("Mover figura", MoveShapeCommand)
                         return super().mousePressEvent(event)
 
-            # 3) Si tocó una o más figuras/segmentos y no estamos manipulando
+            if (
+                current_selected is not None
+                and current_selected in self.shapes
+                and current_selected.isVisible()
+                and self._point_inside_factor(current_selected, scene_pos)
+            ):
+                self.editable_item = current_selected
+                try:
+                    current_selected.setEditable(True)
+                except Exception:
+                    pass
+                self._begin_shape_drag(current_selected, scene_pos)
+                event.accept()
+                return
+
+            # 4) Si tocó una o más figuras/segmentos y no estamos manipulando
             #    directamente la figura ya seleccionada, resolver la selección.
-            candidates = self._factor_candidates_from_scene_items(items)
+            candidates = self._factor_candidates_at_scene_pos(scene_pos, items)
             editable, selection_cancelled, used_menu = self._resolve_factor_candidate(
                 candidates,
                 event
@@ -2333,6 +2589,16 @@ class DrawingView(QGraphicsView):
                 # el menú. Un clic/arrastre posterior conserva el comportamiento
                 # normal de edición.
                 if used_menu:
+                    event.accept()
+                    return
+
+                clicked_its_segment = any(
+                    isinstance(it, SegmentItem)
+                    and self._editable_from_clicked_item(it) is editable
+                    for it in items
+                )
+                if self._point_inside_factor(editable, scene_pos) and not clicked_its_segment:
+                    self._begin_shape_drag(editable, scene_pos)
                     event.accept()
                     return
 
@@ -2397,6 +2663,11 @@ class DrawingView(QGraphicsView):
 
     def mouseReleaseEvent(self, event):
 
+        if self._dragging_shape is not None and event.button() == Qt.LeftButton:
+            self._finish_shape_drag()
+            event.accept()
+            return
+
         was_segment_paint = bool(getattr(self, "segment_paint_mode", False))
 
         if was_segment_paint:
@@ -2443,6 +2714,7 @@ class DrawingView(QGraphicsView):
                 # 4. Verificar si el usuario guardó
                 if dlg.exec_():
                     self.shapes.append(self.editable_item)
+                    self._refresh_workspace_scene_rect(reset=False)
                     self.commit_undo_transaction("Crear factor", CreateFactorCommand)
                 else:
                     self.scene.removeItem(self.editable_item)
@@ -2463,6 +2735,7 @@ class DrawingView(QGraphicsView):
             self.commit_undo_transaction("Editar valor de borde", EditEdgeValueCommand)
         elif self.draw_mode == "Select":
             self.commit_undo_transaction()
+            self._refresh_workspace_scene_rect(reset=False)
 
         # --- Recalcular intersecciones (incluye mover handles) ---
         # Si moviste handles o moviste figuras, esto mantiene todo consistente
@@ -2527,6 +2800,7 @@ class DrawingView(QGraphicsView):
                 if dlg.exec_():
                     if self.editable_item not in self.shapes:
                         self.shapes.append(self.editable_item)
+                    self._refresh_workspace_scene_rect(reset=False)
 
                     self.editable_item = None
                     self._selected_shape = None
@@ -3458,6 +3732,7 @@ class DrawingView(QGraphicsView):
         try:
             self.scene.addItem(new_item)
             self.shapes.append(new_item)
+            self._refresh_workspace_scene_rect(reset=False)
         except Exception:
             try:
                 self.scene.removeItem(new_item)
@@ -4193,10 +4468,24 @@ class DrawingView(QGraphicsView):
         except Exception as e:
             print(f"[save] No se pudo serializar FactorRegistry: {e}")
 
+        # El sceneRect ahora incluye un margen de navegación alrededor del plano.
+        # canvas_width/height siguen representando el tamaño lógico del plano base
+        # para no alterar el significado del formato de proyecto.
+        canvas_width = self.scene.width()
+        canvas_height = self.scene.height()
+        try:
+            background = getattr(self, "_background_item", None)
+            if background is not None and background.scene() == self.scene:
+                base_rect = background.boundingRect()
+                canvas_width = float(base_rect.width())
+                canvas_height = float(base_rect.height())
+        except Exception:
+            pass
+
         return {
             "version": "2.0",
-            "canvas_width": self.scene.width(),
-            "canvas_height": self.scene.height(),
+            "canvas_width": float(canvas_width),
+            "canvas_height": float(canvas_height),
             "items": items_data,
             "factors": factors_data,
         }
@@ -4246,6 +4535,7 @@ class DrawingView(QGraphicsView):
         # ------------------------------------------------------------
         try:
             self.scene.clear()
+            self.scene.setSceneRect(QRectF())
         except Exception:
             pass
 
@@ -4640,7 +4930,14 @@ class DrawingView(QGraphicsView):
             print(f"[load] No se pudieron recalcular intersecciones: {e}")
 
         # ------------------------------------------------------------
-        # 6. Refrescar vista
+        # 6. Ampliar el área de trabajo para incluir todos los factores cargados.
+        # ------------------------------------------------------------
+        try:
+            self._refresh_workspace_scene_rect(reset=False)
+        except Exception:
+            pass
+
+        # 7. Refrescar vista
         # ------------------------------------------------------------
         try:
             self.scene.update()

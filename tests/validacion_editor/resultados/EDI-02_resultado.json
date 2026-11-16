@@ -1,0 +1,181 @@
+{
+  "caso": "EDI-02",
+  "fecha_utc": "2026-11-16T05:47:20+00:00",
+  "metodo": "comparación estructural de proyectos JSON antes y después de asignar valores de borde y reabrir el proyecto",
+  "alcance": "Verifica valores numéricos por segmento, coherencia de color, conservación geométrica y persistencia en Polyline y Freehand. La respuesta visual de la GUI requiere capturas.",
+  "parametros_esperados": {
+    "positivo": 1.5,
+    "negativo": -2.5,
+    "cero": 0.0,
+    "color_positivo": "#dc2626",
+    "color_negativo": "#268aff",
+    "color_cero": "#00cde8"
+  },
+  "archivos": {
+    "inicial": {
+      "ruta": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\fixtures\\EDI-02_00_inicial.json",
+      "sha256": "59ffe8eb2dc461bf5e8d6a553846bea1610a535bff86c11e7201fdf6debffe1a"
+    },
+    "asignado": {
+      "ruta": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\fixtures\\EDI-02_01_bordes_asignados.json",
+      "sha256": "adbbe4c333483b66b9a9f900ede0d6d56ad9bfe8a3d08879fd2ef4f9d243e7f8"
+    },
+    "reabierto": {
+      "ruta": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\fixtures\\EDI-02_02_reabierto.json",
+      "sha256": "e09d87b2808bdea627f082673a0e092207c07a178665281f2e05c27fde5f35ac"
+    }
+  },
+  "background": {
+    "inicial": {
+      "declared": true,
+      "exists": true,
+      "sha256": "6d1f6928c7d43591a41bd102992c83cc7a427e0d9adfffe989d2458e0f67db6a",
+      "path": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\fixtures\\EDI-02_00_inicial_assets\\plano_base.jpg"
+    },
+    "asignado": {
+      "declared": true,
+      "exists": true,
+      "sha256": "6d1f6928c7d43591a41bd102992c83cc7a427e0d9adfffe989d2458e0f67db6a",
+      "path": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\fixtures\\EDI-02_01_bordes_asignados_assets\\plano_base.jpg"
+    },
+    "reabierto": {
+      "declared": true,
+      "exists": true,
+      "sha256": "6d1f6928c7d43591a41bd102992c83cc7a427e0d9adfffe989d2458e0f67db6a",
+      "path": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\fixtures\\EDI-02_02_reabierto_assets\\plano_base.jpg"
+    }
+  },
+  "checks_globales": {
+    "mismos_identificadores_de_figuras": true,
+    "metadatos_del_proyecto_conservados": true,
+    "recursos_de_fondo_accesibles": true,
+    "mismo_plano_base_en_los_tres_estados": true,
+    "figuras_polyline_y_freehand_aprobadas": true
+  },
+  "figuras": [
+    {
+      "id": "2",
+      "tipo": "Freehand",
+      "segmentos_esperados": 27,
+      "distribucion_asignada": {
+        "positive_expected": 25,
+        "negative_expected": 1,
+        "zero_expected": 1,
+        "other_values": 0
+      },
+      "valores_asignados": [
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        -2.5,
+        1.5,
+        1.5,
+        0.0,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5
+      ],
+      "valores_tras_reapertura": [
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        -2.5,
+        1.5,
+        1.5,
+        0.0,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5
+      ],
+      "checks": {
+        "tipo_de_figura_conservado": true,
+        "figura_cerrada": true,
+        "cantidad_segmentos_esperada": true,
+        "valores_iniciales_en_cero": true,
+        "geometria_y_parametros_conservados": true,
+        "patron_numerico_asignado": true,
+        "persistencia_tras_reapertura": true,
+        "colores_coherentes_con_valores": true,
+        "roundtrip_de_grosor_y_pens": true
+      },
+      "resultado": "APROBADO"
+    },
+    {
+      "id": "3",
+      "tipo": "Polyline",
+      "segmentos_esperados": 6,
+      "distribucion_asignada": {
+        "positive_expected": 4,
+        "negative_expected": 1,
+        "zero_expected": 1,
+        "other_values": 0
+      },
+      "valores_asignados": [
+        1.5,
+        -2.5,
+        1.5,
+        1.5,
+        1.5,
+        0.0
+      ],
+      "valores_tras_reapertura": [
+        1.5,
+        -2.5,
+        1.5,
+        1.5,
+        1.5,
+        0.0
+      ],
+      "checks": {
+        "tipo_de_figura_conservado": true,
+        "figura_cerrada": true,
+        "cantidad_segmentos_esperada": true,
+        "valores_iniciales_en_cero": true,
+        "geometria_y_parametros_conservados": true,
+        "patron_numerico_asignado": true,
+        "persistencia_tras_reapertura": true,
+        "colores_coherentes_con_valores": true,
+        "roundtrip_de_grosor_y_pens": true
+      },
+      "resultado": "APROBADO"
+    }
+  ],
+  "criterio": "Cada figura conserva su geometría y parámetros; todos sus segmentos reciben +1.5 y exactamente uno se modifica a -2.5 y otro a 0.0; colores y valores se mantienen tras reabrir y volver a guardar.",
+  "resultado_datos": "APROBADO",
+  "evidencia_gui": "Pendiente de cotejar capturas de la asignación y de la reapertura.",
+  "resultado": "APROBADO_DATOS_PENDIENTE_VERIFICACION_GUI"
+}

@@ -1,0 +1,229 @@
+{
+  "caso": "GEO-04",
+  "fecha_utc": "2026-11-12T20:39:22+00:00",
+  "metodo": "IntersectionService.compute_exclusive_intersections",
+  "alcance": "Servicio real sobre 3 estados JSON guardados desde DrawingFrame; la prueba headless NO verifica eventos Undo/Redo ni refresco visual por sí sola",
+  "criterio": "5→4→5 interfases, áreas exactas, ID esperado; solo se traslada el factor 2 y después se restituye",
+  "estados": [
+    {
+      "estado": "00_inicial",
+      "archivo": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\fixtures\\GEO-04_00_inicial.json",
+      "sha256_proyecto": "b963f43e750c500a2df08d95824ae6560e27cadaba836ff2f01bdeabbd89e8de",
+      "cantidad_obtenida": 5,
+      "interfases": [
+        {
+          "id": "I:1-2",
+          "factor_ids": [
+            1,
+            2
+          ],
+          "orden": 2,
+          "exclusiva": true,
+          "area": 2500.0,
+          "coincide": true
+        },
+        {
+          "id": "I:3-4",
+          "factor_ids": [
+            3,
+            4
+          ],
+          "orden": 2,
+          "exclusiva": true,
+          "area": 2500.0,
+          "coincide": true
+        },
+        {
+          "id": "I:5-6",
+          "factor_ids": [
+            5,
+            6
+          ],
+          "orden": 2,
+          "exclusiva": true,
+          "area": 2500.0,
+          "coincide": true
+        },
+        {
+          "id": "I:7-8",
+          "factor_ids": [
+            7,
+            8
+          ],
+          "orden": 2,
+          "exclusiva": true,
+          "area": 2500.0,
+          "coincide": true
+        },
+        {
+          "id": "I:9-10",
+          "factor_ids": [
+            9,
+            10
+          ],
+          "orden": 2,
+          "exclusiva": true,
+          "area": 2500.0,
+          "coincide": true
+        }
+      ],
+      "area_total": 12500.0,
+      "area_total_esperada": 12500.0,
+      "duplicados": [],
+      "resultado": "APROBADO"
+    },
+    {
+      "estado": "01_movido",
+      "archivo": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\fixtures\\GEO-04_01_movido.json",
+      "sha256_proyecto": "85028707d533f8fbfee1b5c981bea2ef0c27712088a960cd57391d43a9378fca",
+      "cantidad_obtenida": 4,
+      "interfases": [
+        {
+          "id": "I:3-4",
+          "factor_ids": [
+            3,
+            4
+          ],
+          "orden": 2,
+          "exclusiva": true,
+          "area": 2500.0,
+          "coincide": true
+        },
+        {
+          "id": "I:5-6",
+          "factor_ids": [
+            5,
+            6
+          ],
+          "orden": 2,
+          "exclusiva": true,
+          "area": 2500.0,
+          "coincide": true
+        },
+        {
+          "id": "I:7-8",
+          "factor_ids": [
+            7,
+            8
+          ],
+          "orden": 2,
+          "exclusiva": true,
+          "area": 2500.0,
+          "coincide": true
+        },
+        {
+          "id": "I:9-10",
+          "factor_ids": [
+            9,
+            10
+          ],
+          "orden": 2,
+          "exclusiva": true,
+          "area": 2500.0,
+          "coincide": true
+        }
+      ],
+      "area_total": 10000.0,
+      "area_total_esperada": 10000.0,
+      "duplicados": [],
+      "resultado": "APROBADO"
+    },
+    {
+      "estado": "02_restablecido",
+      "archivo": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\fixtures\\GEO-04_02_restablecido.json",
+      "sha256_proyecto": "b963f43e750c500a2df08d95824ae6560e27cadaba836ff2f01bdeabbd89e8de",
+      "cantidad_obtenida": 5,
+      "interfases": [
+        {
+          "id": "I:1-2",
+          "factor_ids": [
+            1,
+            2
+          ],
+          "orden": 2,
+          "exclusiva": true,
+          "area": 2500.0,
+          "coincide": true
+        },
+        {
+          "id": "I:3-4",
+          "factor_ids": [
+            3,
+            4
+          ],
+          "orden": 2,
+          "exclusiva": true,
+          "area": 2500.0,
+          "coincide": true
+        },
+        {
+          "id": "I:5-6",
+          "factor_ids": [
+            5,
+            6
+          ],
+          "orden": 2,
+          "exclusiva": true,
+          "area": 2500.0,
+          "coincide": true
+        },
+        {
+          "id": "I:7-8",
+          "factor_ids": [
+            7,
+            8
+          ],
+          "orden": 2,
+          "exclusiva": true,
+          "area": 2500.0,
+          "coincide": true
+        },
+        {
+          "id": "I:9-10",
+          "factor_ids": [
+            9,
+            10
+          ],
+          "orden": 2,
+          "exclusiva": true,
+          "area": 2500.0,
+          "coincide": true
+        }
+      ],
+      "area_total": 12500.0,
+      "area_total_esperada": 12500.0,
+      "duplicados": [],
+      "resultado": "APROBADO"
+    }
+  ],
+  "tolerancia_area": 1e-06,
+  "evidencia_gui": "Requiere capturas/video independientes de inicio, movimiento y deshacer; no evaluada automáticamente",
+  "servicio_real": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\urban_interfaces\\application\\services\\intersection_service.py",
+  "sha256_servicio": "e9c1df2bfa8df94cbe57c6fad8aa077396d69d7474baf2338b67b97f557b0c56",
+  "consistencia_movimiento": {
+    "solo_factor_2_modificado": true,
+    "factor_2_cambio_de_posicion": true,
+    "factor_2_restaurado": true,
+    "dimensiones_preservadas": true,
+    "bounds_factor2_inicial": [
+      50.0,
+      50.0,
+      150.0,
+      150.0
+    ],
+    "bounds_factor2_movido": [
+      123.0,
+      62.0,
+      223.0,
+      162.0
+    ],
+    "bounds_factor2_restablecido": [
+      50.0,
+      50.0,
+      150.0,
+      150.0
+    ]
+  },
+  "resultado_servicio": "APROBADO",
+  "resultado": "APROBADO_SERVICIO_PENDIENTE_VERIFICACION_GUI"
+}

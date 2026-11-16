@@ -1,0 +1,530 @@
+{
+  "version": "2.1",
+  "canvas_width": 1100,
+  "canvas_height": 760,
+  "background_image": "plano_practica.png",
+  "items": [
+    {
+      "type": "EditablePathItem",
+      "id": 1,
+      "shape_type": "Polyline",
+      "closed": true,
+      "points": [
+        [
+          165,
+          125
+        ],
+        [
+          420,
+          132
+        ],
+        [
+          400,
+          350
+        ],
+        [
+          160,
+          342
+        ]
+      ],
+      "item_pos": [
+        0.0,
+        0.0
+      ],
+      "pen_color": "#00cde8",
+      "pen_width": 3.0,
+      "z_value": 0,
+      "handle_pens": [
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        },
+        {
+          "color": "#00cde8",
+          "width": 3.0
+        }
+      ],
+      "edge_values": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "EditablePathItem",
+      "id": 2,
+      "shape_type": "Polyline",
+      "closed": true,
+      "points": [
+        [
+          345,
+          200
+        ],
+        [
+          605,
+          190
+        ],
+        [
+          617,
+          462
+        ],
+        [
+          365,
+          467
+        ]
+      ],
+      "item_pos": [
+        0.0,
+        0.0
+      ],
+      "pen_color": "#dc2626",
+      "pen_width": 3.0,
+      "z_value": 0,
+      "handle_pens": [
+        {
+          "color": "#dc2626",
+          "width": 3.0
+        },
+        {
+          "color": "#dc2626",
+          "width": 3.0
+        },
+        {
+          "color": "#dc2626",
+          "width": 3.0
+        },
+        {
+          "color": "#dc2626",
+          "width": 3.0
+        }
+      ],
+      "edge_values": [
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    {
+      "type": "EditablePathItem",
+      "id": 3,
+      "shape_type": "Freehand",
+      "closed": true,
+      "points": [
+        [
+          731,
+          385
+        ],
+        [
+          790,
+          382
+        ],
+        [
+          860,
+          380
+        ],
+        [
+          922,
+          389
+        ],
+        [
+          988,
+          388
+        ],
+        [
+          1000,
+          440
+        ],
+        [
+          994,
+          525
+        ],
+        [
+          979,
+          605
+        ],
+        [
+          947,
+          629
+        ],
+        [
+          888,
+          633
+        ],
+        [
+          806,
+          626
+        ],
+        [
+          722,
+          624
+        ],
+        [
+          716,
+          548
+        ],
+        [
+          726,
+          478
+        ]
+      ],
+      "item_pos": [
+        0.0,
+        0.0
+      ],
+      "pen_color": "#268aff",
+      "pen_width": 3.0,
+      "z_value": 0,
+      "handle_pens": [
+        {
+          "color": "#268aff",
+          "width": 3.0
+        },
+        {
+          "color": "#268aff",
+          "width": 3.0
+        },
+        {
+          "color": "#268aff",
+          "width": 3.0
+        },
+        {
+          "color": "#268aff",
+          "width": 3.0
+        },
+        {
+          "color": "#268aff",
+          "width": 3.0
+        },
+        {
+          "color": "#268aff",
+          "width": 3.0
+        },
+        {
+          "color": "#268aff",
+          "width": 3.0
+        },
+        {
+          "color": "#268aff",
+          "width": 3.0
+        },
+        {
+          "color": "#268aff",
+          "width": 3.0
+        },
+        {
+          "color": "#268aff",
+          "width": 3.0
+        },
+        {
+          "color": "#268aff",
+          "width": 3.0
+        },
+        {
+          "color": "#268aff",
+          "width": 3.0
+        },
+        {
+          "color": "#268aff",
+          "width": 3.0
+        },
+        {
+          "color": "#268aff",
+          "width": 3.0
+        }
+      ],
+      "edge_values": [
+        -2,
+        -2,
+        -2,
+        -2,
+        -2,
+        -2,
+        -2,
+        -2,
+        -2,
+        -2,
+        -2,
+        -2,
+        -2,
+        -2
+      ],
+      "freehand": {
+        "min_step": 2.0,
+        "rdp_eps": 3.0,
+        "chaikin": 0,
+        "raw_original_points": [
+          [
+            731,
+            385
+          ],
+          [
+            790,
+            382
+          ],
+          [
+            860,
+            380
+          ],
+          [
+            922,
+            389
+          ],
+          [
+            988,
+            388
+          ],
+          [
+            1000,
+            440
+          ],
+          [
+            994,
+            525
+          ],
+          [
+            979,
+            605
+          ],
+          [
+            947,
+            629
+          ],
+          [
+            888,
+            633
+          ],
+          [
+            806,
+            626
+          ],
+          [
+            722,
+            624
+          ],
+          [
+            716,
+            548
+          ],
+          [
+            726,
+            478
+          ]
+        ],
+        "raw_working_points": [
+          [
+            731,
+            385
+          ],
+          [
+            790,
+            382
+          ],
+          [
+            860,
+            380
+          ],
+          [
+            922,
+            389
+          ],
+          [
+            988,
+            388
+          ],
+          [
+            1000,
+            440
+          ],
+          [
+            994,
+            525
+          ],
+          [
+            979,
+            605
+          ],
+          [
+            947,
+            629
+          ],
+          [
+            888,
+            633
+          ],
+          [
+            806,
+            626
+          ],
+          [
+            722,
+            624
+          ],
+          [
+            716,
+            548
+          ],
+          [
+            726,
+            478
+          ]
+        ],
+        "base_source_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13
+        ],
+        "manual_edit_applied": false
+      }
+    }
+  ],
+  "factors": [
+    {
+      "factor_id": 1,
+      "tipo_factor": "Fisicos",
+      "componente": "9 - ESPACIOS VERDES",
+      "nombre": "Plaza de práctica",
+      "tipo_rol": "Gestor",
+      "permeabilidad": "Abierto",
+      "valoracion_social": "Media",
+      "prev_props": {
+        "masa_critica": 3,
+        "orden": 4,
+        "calidad": 4,
+        "entropia": 3,
+        "diversidad": 4
+      },
+      "props": {
+        "masa_critica": 3,
+        "orden": 4,
+        "calidad": 4,
+        "entropia": 3,
+        "diversidad": 4
+      },
+      "coef_crecimiento": 1.0,
+      "coef_mantenimiento": 1.0,
+      "init_mode": "auto",
+      "init_trends": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "trends": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "alive": true,
+      "death_iter": null
+    },
+    {
+      "factor_id": 2,
+      "tipo_factor": "Fisicos",
+      "componente": "4 - TIPOLOGÍA EDILICIA",
+      "nombre": "Zona residencial",
+      "tipo_rol": "Gestor",
+      "permeabilidad": "Abierto",
+      "valoracion_social": "Media",
+      "prev_props": {
+        "masa_critica": 4,
+        "orden": 3,
+        "calidad": 3,
+        "entropia": 4,
+        "diversidad": 4
+      },
+      "props": {
+        "masa_critica": 4,
+        "orden": 3,
+        "calidad": 3,
+        "entropia": 4,
+        "diversidad": 4
+      },
+      "coef_crecimiento": 1.0,
+      "coef_mantenimiento": 1.0,
+      "init_mode": "auto",
+      "init_trends": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "trends": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "alive": true,
+      "death_iter": null
+    },
+    {
+      "factor_id": 3,
+      "tipo_factor": "Sociales",
+      "componente": "22 - EQUIPAMIENTO",
+      "nombre": "Equipamiento barrial",
+      "tipo_rol": "Gestor",
+      "permeabilidad": "Abierto",
+      "valoracion_social": "Media",
+      "prev_props": {
+        "masa_critica": 4,
+        "orden": 4,
+        "calidad": 5,
+        "entropia": 3,
+        "diversidad": 4
+      },
+      "props": {
+        "masa_critica": 4,
+        "orden": 4,
+        "calidad": 5,
+        "entropia": 3,
+        "diversidad": 4
+      },
+      "coef_crecimiento": 1.0,
+      "coef_mantenimiento": 1.0,
+      "init_mode": "auto",
+      "init_trends": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "trends": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "alive": true,
+      "death_iter": null
+    }
+  ],
+  "rules": {}
+}
