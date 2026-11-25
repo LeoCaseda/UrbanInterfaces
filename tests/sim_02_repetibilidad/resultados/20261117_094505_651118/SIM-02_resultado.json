@@ -1,0 +1,4284 @@
+{
+  "caso": "SIM-02",
+  "referencia_plan": "Plan 6.1, pagina 6: 300 ticks; misma entrada/semilla; comparar vector final y diagnostico",
+  "fecha_utc": "2026-11-17T12:45:05.651118+00:00",
+  "ambiente": {
+    "sistema": "Windows-10-10.0.26300-SP0",
+    "python": "3.11.9",
+    "arquitectura": "AMD64",
+    "equipo": "DESKTOP-9VHM77Q"
+  },
+  "motor": {
+    "ruta": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\urban_interfaces\\simulation\\simulation_engine.py",
+    "sha256": "ac64d21727b1b907972cd6d8199d2f58daa65073e2f050ae52ad5e3b40e341f7",
+    "sha256_sim01": "ac64d21727b1b907972cd6d8199d2f58daa65073e2f050ae52ad5e3b40e341f7"
+  },
+  "configuracion": {
+    "semilla_a": 12345,
+    "semilla_b": 98765,
+    "iteraciones": 300,
+    "modo_suma_bruta": true,
+    "escenario": "interfase exclusiva de orden 4"
+  },
+  "comprobaciones": {
+    "fixture_probabilistico_50": {
+      "aprobado": true,
+      "detalle": "Tres reglas dirigidas con p=0.50, mismo JSON en corridas A, B y C"
+    },
+    "fixture_determinista_100": {
+      "aprobado": true,
+      "detalle": "Tres reglas dirigidas con p=1.00, mismo JSON para semillas distintas"
+    },
+    "misma_entrada_y_parametros_A_B": {
+      "aprobado": true,
+      "detalle": "Mismo JSON, misma semilla, 300 ticks"
+    },
+    "estado_final_igual_misma_semilla": {
+      "aprobado": true,
+      "detalle": "Comparacion exacta de factores e interfases, con tendencias y propiedades"
+    },
+    "diagnostico_igual_misma_semilla": {
+      "aprobado": true,
+      "detalle": "Diagnostico completo identico incluyendo semilla, clamps y parametros"
+    },
+    "trayectoria_igual_misma_semilla": {
+      "aprobado": true,
+      "detalle": "Huellas de las 300 iteraciones coincidentes, no solo estado final"
+    },
+    "cambio_semilla_con_reglas_aleatorias": {
+      "aprobado": true,
+      "detalle": "Diferencia observada en 292/300 ticks; el estado final puede coincidir por azar"
+    },
+    "determinista_igual_con_semillas_distintas": {
+      "aprobado": true,
+      "detalle": "p=1.00, cambio de semilla no altera estados ni trayectoria"
+    },
+    "diagnostico_determinista_igual_sin_seed": {
+      "aprobado": true,
+      "detalle": "Solo se excluye campo informativo seed; demas diagnostico debe coincidir"
+    },
+    "todas_las_corridas_300_ticks": {
+      "aprobado": true,
+      "detalle": "5 corridas independientes, cada una con 300 ticks registrados"
+    }
+  },
+  "corridas": {
+    "A_prob_12345": {
+      "nombre": "A_prob_12345",
+      "semilla": 12345,
+      "ticks": 300,
+      "fixture_sha256": "b292674ce184ab1d1d5ce5cdbceaca49aea004fbda269ea9ba7d9977d2f1fe18",
+      "vector_final": {
+        "factors": [
+          {
+            "id": 1,
+            "component": "1 - TRAZADO",
+            "props": {
+              "masa_critica": 3.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "prev_props": {
+              "masa_critica": 3.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "trends": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "alive": true
+          },
+          {
+            "id": 2,
+            "component": "2 - PARCELARIO",
+            "props": {
+              "masa_critica": 4.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "prev_props": {
+              "masa_critica": 4.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "trends": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "alive": true
+          },
+          {
+            "id": 3,
+            "component": "3 - DENSIDAD EDILICIA",
+            "props": {
+              "masa_critica": 5.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "prev_props": {
+              "masa_critica": 5.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "trends": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "alive": true
+          },
+          {
+            "id": 4,
+            "component": "4 - TIPOLOGÍA EDILICIA",
+            "props": {
+              "masa_critica": 6.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "prev_props": {
+              "masa_critica": 6.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "trends": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "alive": true
+          }
+        ],
+        "interfaces": [
+          {
+            "parents": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "props": {
+              "masa_critica": 7.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "prev_props": {
+              "masa_critica": 4.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "trends": [
+              1,
+              0,
+              0,
+              0,
+              0
+            ],
+            "iteration": 300,
+            "area": 10000.0
+          }
+        ]
+      },
+      "vector_final_sha256": "eea07c0338223931566d9720ef52c5949da42aa670242d312218e33ebc8dddae",
+      "diagnostico": {
+        "clamp_events_total": 76,
+        "clamp_events_factors": 0,
+        "clamp_events_intersections": 76,
+        "clamp_by_property": {
+          "masa_critica": 76,
+          "orden": 0,
+          "calidad": 0,
+          "entropia": 0,
+          "diversidad": 0
+        },
+        "recent_clamp_events": [
+          {
+            "iteration": 1,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 2,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 8,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 12,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 21,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 31,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 36,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 39,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 49,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 52,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 57,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 59,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 60,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 66,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 69,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 71,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 72,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 73,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 74,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 80,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 82,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 83,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 87,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 88,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 95,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 101,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 106,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 108,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 109,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 113,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 114,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 116,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 119,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 123,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 129,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 139,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 142,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 143,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 145,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 149,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 154,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 159,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 162,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 166,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 172,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 173,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 180,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 181,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 183,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 186,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 187,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 192,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 194,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 196,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 198,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 206,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 210,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 220,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 221,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 223,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 226,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 239,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 243,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 249,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 250,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 253,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 265,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 266,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 269,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 271,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 273,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 285,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 289,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 293,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 298,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 300,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          }
+        ],
+        "iterations": 300,
+        "seed": 12345,
+        "average_external_by_emitters": false,
+        "border_factor": 1.0,
+        "trend_threshold": 0.1,
+        "value_range": [
+          1.0,
+          7.0
+        ],
+        "coefficient_range": [
+          0.0,
+          2.0
+        ]
+      },
+      "diagnostico_sha256": "6331ff8303b9922f37a4c9ce1cd84a04496261e2a64fc139f70c9b1aa7620d4d",
+      "trayectoria_sha256": "802d1a32ad12540cce6ed4af188f224ad7b499d725570cb4f8ec3fb9c311818a"
+    },
+    "B_prob_12345": {
+      "nombre": "B_prob_12345",
+      "semilla": 12345,
+      "ticks": 300,
+      "fixture_sha256": "b292674ce184ab1d1d5ce5cdbceaca49aea004fbda269ea9ba7d9977d2f1fe18",
+      "vector_final": {
+        "factors": [
+          {
+            "id": 1,
+            "component": "1 - TRAZADO",
+            "props": {
+              "masa_critica": 3.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "prev_props": {
+              "masa_critica": 3.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "trends": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "alive": true
+          },
+          {
+            "id": 2,
+            "component": "2 - PARCELARIO",
+            "props": {
+              "masa_critica": 4.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "prev_props": {
+              "masa_critica": 4.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "trends": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "alive": true
+          },
+          {
+            "id": 3,
+            "component": "3 - DENSIDAD EDILICIA",
+            "props": {
+              "masa_critica": 5.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "prev_props": {
+              "masa_critica": 5.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "trends": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "alive": true
+          },
+          {
+            "id": 4,
+            "component": "4 - TIPOLOGÍA EDILICIA",
+            "props": {
+              "masa_critica": 6.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "prev_props": {
+              "masa_critica": 6.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "trends": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "alive": true
+          }
+        ],
+        "interfaces": [
+          {
+            "parents": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "props": {
+              "masa_critica": 7.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "prev_props": {
+              "masa_critica": 4.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "trends": [
+              1,
+              0,
+              0,
+              0,
+              0
+            ],
+            "iteration": 300,
+            "area": 10000.0
+          }
+        ]
+      },
+      "vector_final_sha256": "eea07c0338223931566d9720ef52c5949da42aa670242d312218e33ebc8dddae",
+      "diagnostico": {
+        "clamp_events_total": 76,
+        "clamp_events_factors": 0,
+        "clamp_events_intersections": 76,
+        "clamp_by_property": {
+          "masa_critica": 76,
+          "orden": 0,
+          "calidad": 0,
+          "entropia": 0,
+          "diversidad": 0
+        },
+        "recent_clamp_events": [
+          {
+            "iteration": 1,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 2,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 8,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 12,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 21,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 31,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 36,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 39,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 49,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 52,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 57,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 59,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 60,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 66,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 69,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 71,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 72,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 73,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 74,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 80,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 82,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 83,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 87,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 88,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 95,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 101,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 106,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 108,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 109,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 113,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 114,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 116,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 119,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 123,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 129,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 139,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 142,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 143,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 145,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 149,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 154,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 159,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 162,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 166,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 172,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 173,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 180,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 181,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 183,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 186,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 187,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 192,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 194,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 196,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 198,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 206,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 210,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 220,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 221,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 223,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 226,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 239,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 243,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 249,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 250,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 253,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 265,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 266,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 269,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 271,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 273,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 285,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 289,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 293,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 298,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 300,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          }
+        ],
+        "iterations": 300,
+        "seed": 12345,
+        "average_external_by_emitters": false,
+        "border_factor": 1.0,
+        "trend_threshold": 0.1,
+        "value_range": [
+          1.0,
+          7.0
+        ],
+        "coefficient_range": [
+          0.0,
+          2.0
+        ]
+      },
+      "diagnostico_sha256": "6331ff8303b9922f37a4c9ce1cd84a04496261e2a64fc139f70c9b1aa7620d4d",
+      "trayectoria_sha256": "802d1a32ad12540cce6ed4af188f224ad7b499d725570cb4f8ec3fb9c311818a"
+    },
+    "C_prob_98765": {
+      "nombre": "C_prob_98765",
+      "semilla": 98765,
+      "ticks": 300,
+      "fixture_sha256": "b292674ce184ab1d1d5ce5cdbceaca49aea004fbda269ea9ba7d9977d2f1fe18",
+      "vector_final": {
+        "factors": [
+          {
+            "id": 1,
+            "component": "1 - TRAZADO",
+            "props": {
+              "masa_critica": 3.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "prev_props": {
+              "masa_critica": 3.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "trends": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "alive": true
+          },
+          {
+            "id": 2,
+            "component": "2 - PARCELARIO",
+            "props": {
+              "masa_critica": 4.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "prev_props": {
+              "masa_critica": 4.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "trends": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "alive": true
+          },
+          {
+            "id": 3,
+            "component": "3 - DENSIDAD EDILICIA",
+            "props": {
+              "masa_critica": 5.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "prev_props": {
+              "masa_critica": 5.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "trends": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "alive": true
+          },
+          {
+            "id": 4,
+            "component": "4 - TIPOLOGÍA EDILICIA",
+            "props": {
+              "masa_critica": 6.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "prev_props": {
+              "masa_critica": 6.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "trends": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "alive": true
+          }
+        ],
+        "interfaces": [
+          {
+            "parents": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "props": {
+              "masa_critica": 6.6,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "prev_props": {
+              "masa_critica": 4.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "trends": [
+              1,
+              0,
+              0,
+              0,
+              0
+            ],
+            "iteration": 300,
+            "area": 10000.0
+          }
+        ]
+      },
+      "vector_final_sha256": "9e5421bb6976f61c3c64be8e7005dbab27e605aaa223f70a6a6303cdb997712f",
+      "diagnostico": {
+        "clamp_events_total": 62,
+        "clamp_events_factors": 0,
+        "clamp_events_intersections": 62,
+        "clamp_by_property": {
+          "masa_critica": 62,
+          "orden": 0,
+          "calidad": 0,
+          "entropia": 0,
+          "diversidad": 0
+        },
+        "recent_clamp_events": [
+          {
+            "iteration": 2,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 6,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 9,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 10,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 11,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 19,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 34,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 36,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 37,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 47,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 50,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 52,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 53,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 55,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 60,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 67,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 70,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 76,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 78,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 81,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 83,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 89,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 94,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 96,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 99,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 101,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 102,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 103,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 122,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 123,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 125,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 140,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 141,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 143,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 160,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 168,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 170,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 180,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 181,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 183,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 188,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 193,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 198,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 204,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 205,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 206,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 211,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 218,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 223,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 226,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 233,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 238,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 239,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 246,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 257,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 259,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 261,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 268,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 276,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 283,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 288,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 296,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 7.4,
+            "clamped_value": 7.0
+          }
+        ],
+        "iterations": 300,
+        "seed": 98765,
+        "average_external_by_emitters": false,
+        "border_factor": 1.0,
+        "trend_threshold": 0.1,
+        "value_range": [
+          1.0,
+          7.0
+        ],
+        "coefficient_range": [
+          0.0,
+          2.0
+        ]
+      },
+      "diagnostico_sha256": "97ef0039541f8d80bdb1dc4d08790cd15894a480ce749563025e155b8d61ef0e",
+      "trayectoria_sha256": "931cd7a1e2892474a115d0c6ed0cfe1adf621c1ba96f7e60d62f75cdf79702b4"
+    },
+    "D_det_12345": {
+      "nombre": "D_det_12345",
+      "semilla": 12345,
+      "ticks": 300,
+      "fixture_sha256": "db241b002df377857f9738f304ea39a6068d953403d499b411b3877c282ce007",
+      "vector_final": {
+        "factors": [
+          {
+            "id": 1,
+            "component": "1 - TRAZADO",
+            "props": {
+              "masa_critica": 3.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "prev_props": {
+              "masa_critica": 3.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "trends": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "alive": true
+          },
+          {
+            "id": 2,
+            "component": "2 - PARCELARIO",
+            "props": {
+              "masa_critica": 4.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "prev_props": {
+              "masa_critica": 4.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "trends": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "alive": true
+          },
+          {
+            "id": 3,
+            "component": "3 - DENSIDAD EDILICIA",
+            "props": {
+              "masa_critica": 5.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "prev_props": {
+              "masa_critica": 5.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "trends": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "alive": true
+          },
+          {
+            "id": 4,
+            "component": "4 - TIPOLOGÍA EDILICIA",
+            "props": {
+              "masa_critica": 6.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "prev_props": {
+              "masa_critica": 6.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "trends": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "alive": true
+          }
+        ],
+        "interfaces": [
+          {
+            "parents": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "props": {
+              "masa_critica": 7.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "prev_props": {
+              "masa_critica": 7.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "trends": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "iteration": 300,
+            "area": 10000.0
+          }
+        ]
+      },
+      "vector_final_sha256": "43f3c569e21ca05298258b60285af49e96e6606a7067cbf8bb5ede6a696faf00",
+      "diagnostico": {
+        "clamp_events_total": 300,
+        "clamp_events_factors": 0,
+        "clamp_events_intersections": 300,
+        "clamp_by_property": {
+          "masa_critica": 300,
+          "orden": 0,
+          "calidad": 0,
+          "entropia": 0,
+          "diversidad": 0
+        },
+        "recent_clamp_events": [
+          {
+            "iteration": 201,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 202,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 203,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 204,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 205,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 206,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 207,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 208,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 209,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 210,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 211,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 212,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 213,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 214,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 215,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 216,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 217,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 218,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 219,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 220,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 221,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 222,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 223,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 224,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 225,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 226,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 227,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 228,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 229,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 230,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 231,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 232,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 233,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 234,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 235,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 236,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 237,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 238,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 239,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 240,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 241,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 242,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 243,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 244,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 245,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 246,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 247,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 248,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 249,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 250,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 251,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 252,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 253,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 254,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 255,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 256,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 257,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 258,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 259,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 260,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 261,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 262,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 263,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 264,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 265,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 266,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 267,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 268,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 269,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 270,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 271,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 272,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 273,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 274,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 275,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 276,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 277,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 278,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 279,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 280,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 281,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 282,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 283,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 284,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 285,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 286,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 287,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 288,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 289,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 290,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 291,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 292,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 293,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 294,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 295,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 296,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 297,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 298,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 299,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 300,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          }
+        ],
+        "iterations": 300,
+        "seed": 12345,
+        "average_external_by_emitters": false,
+        "border_factor": 1.0,
+        "trend_threshold": 0.1,
+        "value_range": [
+          1.0,
+          7.0
+        ],
+        "coefficient_range": [
+          0.0,
+          2.0
+        ]
+      },
+      "diagnostico_sha256": "6ecc3c3f9503e61db3dd2bb9bdc7dc529d89910837c68689a0ae9af36d379f45",
+      "trayectoria_sha256": "0b81542a85c72961e43790af0a36a93db48b5bd2146257d6351e8fa3009fd42c"
+    },
+    "E_det_98765": {
+      "nombre": "E_det_98765",
+      "semilla": 98765,
+      "ticks": 300,
+      "fixture_sha256": "db241b002df377857f9738f304ea39a6068d953403d499b411b3877c282ce007",
+      "vector_final": {
+        "factors": [
+          {
+            "id": 1,
+            "component": "1 - TRAZADO",
+            "props": {
+              "masa_critica": 3.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "prev_props": {
+              "masa_critica": 3.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "trends": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "alive": true
+          },
+          {
+            "id": 2,
+            "component": "2 - PARCELARIO",
+            "props": {
+              "masa_critica": 4.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "prev_props": {
+              "masa_critica": 4.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "trends": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "alive": true
+          },
+          {
+            "id": 3,
+            "component": "3 - DENSIDAD EDILICIA",
+            "props": {
+              "masa_critica": 5.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "prev_props": {
+              "masa_critica": 5.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "trends": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "alive": true
+          },
+          {
+            "id": 4,
+            "component": "4 - TIPOLOGÍA EDILICIA",
+            "props": {
+              "masa_critica": 6.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "prev_props": {
+              "masa_critica": 6.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "trends": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "alive": true
+          }
+        ],
+        "interfaces": [
+          {
+            "parents": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "props": {
+              "masa_critica": 7.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "prev_props": {
+              "masa_critica": 7.0,
+              "orden": 4.0,
+              "calidad": 4.0,
+              "entropia": 4.0,
+              "diversidad": 4.0
+            },
+            "trends": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "iteration": 300,
+            "area": 10000.0
+          }
+        ]
+      },
+      "vector_final_sha256": "43f3c569e21ca05298258b60285af49e96e6606a7067cbf8bb5ede6a696faf00",
+      "diagnostico": {
+        "clamp_events_total": 300,
+        "clamp_events_factors": 0,
+        "clamp_events_intersections": 300,
+        "clamp_by_property": {
+          "masa_critica": 300,
+          "orden": 0,
+          "calidad": 0,
+          "entropia": 0,
+          "diversidad": 0
+        },
+        "recent_clamp_events": [
+          {
+            "iteration": 201,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 202,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 203,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 204,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 205,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 206,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 207,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 208,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 209,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 210,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 211,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 212,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 213,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 214,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 215,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 216,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 217,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 218,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 219,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 220,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 221,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 222,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 223,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 224,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 225,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 226,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 227,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 228,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 229,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 230,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 231,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 232,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 233,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 234,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 235,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 236,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 237,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 238,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 239,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 240,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 241,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 242,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 243,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 244,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 245,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 246,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 247,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 248,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 249,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 250,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 251,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 252,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 253,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 254,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 255,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 256,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 257,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 258,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 259,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 260,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 261,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 262,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 263,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 264,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 265,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 266,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 267,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 268,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 269,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 270,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 271,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 272,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 273,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 274,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 275,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 276,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 277,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 278,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 279,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 280,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 281,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 282,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 283,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 284,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 285,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 286,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 287,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 288,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 289,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 290,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 291,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 292,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 293,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 294,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 295,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 296,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 297,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 298,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 299,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          },
+          {
+            "iteration": 300,
+            "entity_kind": "intersection",
+            "entity_id": "I:1-2-3-4",
+            "property": "masa_critica",
+            "raw_value": 8.4,
+            "clamped_value": 7.0
+          }
+        ],
+        "iterations": 300,
+        "seed": 98765,
+        "average_external_by_emitters": false,
+        "border_factor": 1.0,
+        "trend_threshold": 0.1,
+        "value_range": [
+          1.0,
+          7.0
+        ],
+        "coefficient_range": [
+          0.0,
+          2.0
+        ]
+      },
+      "diagnostico_sha256": "915d80821c038c7b8cca60947ae3c538e7d2118c3b358ee7d3eecae95ac59645",
+      "trayectoria_sha256": "0b81542a85c72961e43790af0a36a93db48b5bd2146257d6351e8fa3009fd42c"
+    }
+  },
+  "errores": [],
+  "advertencias": [],
+  "evidencia_gui": "NO_APLICA: prueba del motor con configuraciones controladas",
+  "resultado": "APROBADO",
+  "entradas": {
+    "probabilistico": {
+      "archivo": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\sim_02_repetibilidad\\fixtures\\SIM-02_4x_prob50.json",
+      "sha256": "b292674ce184ab1d1d5ce5cdbceaca49aea004fbda269ea9ba7d9977d2f1fe18"
+    },
+    "determinista": {
+      "archivo": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\sim_02_repetibilidad\\fixtures\\SIM-02_4x_det100.json",
+      "sha256": "db241b002df377857f9738f304ea39a6068d953403d499b411b3877c282ce007"
+    }
+  },
+  "diferencias_entre_semillas_probabilistico": {
+    "ticks_distintos": 292,
+    "mismo_estado_final": false,
+    "mismo_diagnostico_sin_seed": false
+  },
+  "archivo_evidencia": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\sim_02_repetibilidad\\resultados\\20261117_094505_651118\\SIM-02_resultado.json"
+}

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import sys
 
+from PyQt5.QtCore import QCoreApplication, Qt
 from PyQt5.QtWidgets import QApplication, QMessageBox, QStyleFactory
 
 from .application.services.license_service import LicenseService, LicenseStatus
@@ -76,6 +77,11 @@ def _show_license_error(result) -> None:
 
 
 def main() -> int:
+    # Los visores 3D de DrawingFrame pueden recrearse dentro del mismo proceso.
+    # PyQtGraph reutiliza recursos OpenGL que deben compartirse entre contextos.
+    # Qt exige configurar este atributo ANTES de instanciar QApplication.
+    QCoreApplication.setAttribute(Qt.AA_ShareOpenGLContexts, True)
+
     app = QApplication(sys.argv)
     app.setApplicationName("Simulación de Interfases Urbanas")
     app.setOrganizationName("UrbanInterfaces")

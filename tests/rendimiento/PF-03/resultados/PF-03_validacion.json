@@ -1,0 +1,49 @@
+{
+  "prueba": "PF-03",
+  "fecha_utc": "2026-11-24T19:16:58.518852+00:00",
+  "estado": "EVIDENCIA_AUTOMATICA_COMPLETA_PENDIENTE_REVISION_MANUAL",
+  "checks_preparacion": {
+    "original_sha256_linea_base": true,
+    "escenario_50_sha256_congelado": true,
+    "estructura_50_items_y_factores": true,
+    "identificadores_1_a_50_unicos": true,
+    "treinta_figuras_intactas": true,
+    "treinta_factores_intactos": true,
+    "reglas_catalogo_metadatos_intactos": true,
+    "metadatos_y_referencia_plano_intactos": true,
+    "veinte_factores_nuevos_validos": true,
+    "cincuenta_geometrias_validas": true,
+    "diez_parejas_nuevas_2x_positivas": true,
+    "nuevas_figuras_no_alteran_las_originales": true,
+    "parejas_nuevas_independientes": true,
+    "cinco_decenas_de_factores_3_componentes": true,
+    "plano_base_disponible": true
+  },
+  "checks_edicion": {
+    "edicion_conserva_50_factores": true,
+    "edicion_conserva_geometrias": true,
+    "edicion_conserva_reglas": true,
+    "edicion_solo_factor_50": true,
+    "edicion_MC_50_al_valor_esperado": true,
+    "edicion_aislada_sin_cambios_colaterales": true,
+    "edicion_conserva_contenido_plano": true
+  },
+  "checks_gui": {
+    "GUI_50_factores_y_50_interfases": true,
+    "GUI_25_ticks_y_pintado_final": true,
+    "GUI_sin_errores_criticos": true,
+    "GUI_memoria_y_tiempos_registrados": true,
+    "GUI_escenario_evaluado_coincidente": true
+  },
+  "informacion": {
+    "sha256_original": "e0a09a0aaffce4472f526740cbdbb625bf756072232e01ecf6bce4c1245944cc",
+    "sha256_50": "6c68d2bb953ba3b3f9b86808272ab9c0202b2da5ec8fd7c58295a22f189b4297",
+    "plano": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\INT-01_03_reabierto_assets\\plano_base.jpg",
+    "plano_disponible": true,
+    "sha256_editado": "7867a3df34cd5fa8808fa16835af0b2e2f1ef322980581cf5beb9695faf21bc3",
+    "plano_editado": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\PF-03_01_editado_assets\\plano_base.jpg",
+    "ruta_gui": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\rendimiento\\PF-03\\resultados\\PF-03_resultado_gui.json"
+  },
+  "alcance": "Sin umbral temporal numérico; editar desde GUI y guardar antes de la simulación",
+  "limitacion": "Este fixture agrega 10 parejas 2x independientes; no es estrés combinatorio extremo. La edición y las capturas requieren revisión humana."
+}

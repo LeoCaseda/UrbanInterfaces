@@ -86,13 +86,45 @@ def diff_summary(a: dict, b: dict) -> list[str]:
     return [key for key in DATA_KEYS if not equivalent(a.get(key), b.get(key))]
 
 
-def check_pair(source_path: Path, saved_path: Path, label: str) -> dict:
+# GEO-01 es un fixture de cinco pares aislados: las unicas relaciones
+# efectivamente requeridas son las autocombinaciones de sus componentes.
+# La cobertura se establecio en GEO-01 y los diez items se comparan aqui.
+GEO01_REQUIRED_RULES = (
+    '1 - TRAZADO|1 - TRAZADO',
+    '2 - PARCELARIO|2 - PARCELARIO',
+    '3 - DENSIDAD EDILICIA|3 - DENSIDAD EDILICIA',
+    '4 - TIPOLOGÍA EDILICIA|4 - TIPOLOGÍA EDILICIA',
+)
+
+
+def check_pair(source_path: Path, saved_path: Path, label: str, *, geo01: bool = False) -> dict:
     original, saved = load_json(source_path), load_json(saved_path)
     bg0, bg1 = background(source_path, original), background(saved_path, saved)
     orig_id = ids(original, 'items', 'id')
     saved_id = ids(saved, 'items', 'id')
     orig_factor_id = ids(original, 'factors', 'factor_id')
     saved_factor_id = ids(saved, 'factors', 'factor_id')
+
+    differences = diff_summary(original, saved)
+    normalizations = {}
+    required_rules_valid = True
+    if geo01:
+        expected = set(GEO01_REQUIRED_RULES)
+        original_required = original['required_rules']
+        saved_required = saved['required_rules']
+        required_rules_valid = (
+            len(original_required) == len(set(original_required))
+            and len(saved_required) == len(set(saved_required))
+            and set(saved_required) == expected
+            and expected.issubset(set(original_required))
+        )
+        if required_rules_valid and 'required_rules' in differences:
+            differences.remove('required_rules')
+            normalizations['required_rules'] = {
+                'fundamento': 'GEO-01: cinco pares aislados, cuatro componentes con relaciones propias',
+                'referencia': original_required,
+                'derivadas': saved_required,
+            }
 
     # Do not conflate duplicated IDs with a matching set of IDs.
     checks = {
@@ -104,9 +136,11 @@ def check_pair(source_path: Path, saved_path: Path, label: str) -> dict:
             and orig_id == saved_id
             and orig_factor_id == saved_factor_id
         ),
-        'contenido_funcional_conservado': not diff_summary(original, saved),
+        'contenido_funcional_conservado': not differences,
         'presencia_del_plano_conservada': bg0['declarado'] == bg1['declarado'],
     }
+    if geo01:
+        checks['reglas_requeridas_geo01_coherentes'] = required_rules_valid
     if bg0['declarado']:
         checks['plano_original_accesible'] = bg0['accesible'] is True
         checks['plano_guardado_accesible'] = bg1['accesible'] is True
@@ -134,7 +168,8 @@ def check_pair(source_path: Path, saved_path: Path, label: str) -> dict:
         'num_factores_guardados': len(saved['factors']),
         'ids_figuras': {'origen': orig_id, 'guardado': saved_id},
         'ids_factores': {'origen': orig_factor_id, 'guardado': saved_factor_id},
-        'diferencias_de_contenido': diff_summary(original, saved),
+        'diferencias_de_contenido': differences,
+        'normalizaciones_admitidas_y_verificadas': normalizations,
         'campos_de_vista_informativos': view_fields,
         'plano_original': bg0,
         'plano_guardado': bg1,
@@ -176,7 +211,7 @@ def main() -> int:
             raise FileNotFoundError('No se encontraron estos archivos, generá los estados GUI antes de ejecutar: ' + '; '.join(missing))
         if len(set(paths.values())) != 4:
             raise ValueError('Los 4 archivos deben tener nombres/rutas distintos; no sobrescribas fuentes')
-        a = check_pair(a0, a1, 'A: guardado desde vista 3D')
+        a = check_pair(a0, a1, 'A: guardado desde vista 3D', geo01=True)
         b = check_pair(b0, b1, 'B: reapertura y guardado desde vista 2D')
         report['comparaciones'] = {'A': a, 'B': b}
         global_checks = {

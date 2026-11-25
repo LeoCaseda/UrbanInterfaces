@@ -1,0 +1,1145 @@
+{
+  "format": "sim03_engine_cases_v1",
+  "title": "SIM-03 - Dominio operativo y clamps",
+  "note": "Entradas sinteticas API, NO proyectos del editor; no se cambia el motor.",
+  "reference": "Plan 6.1, SIM-03; SAT-REG y CP-MOT-4X-05 o regresion equivalente.",
+  "cases": [
+    {
+      "id": "SAT-REG-01_3x_superior",
+      "objetivo": "Equivalente sintetico 3x, NO reproduce literalmente SAT-01 historico.",
+      "ticks": 300,
+      "mode": "intersection",
+      "average_external_by_emitters": false,
+      "factors": [
+        {
+          "id": 1,
+          "component": "1 - TRAZADO",
+          "role": "Gestor",
+          "permeability": "Abierto",
+          "props": {
+            "masa_critica": 3.0,
+            "orden": 4.0,
+            "calidad": 4.0,
+            "entropia": 4.0,
+            "diversidad": 4.0
+          },
+          "growth": 1.0,
+          "maintenance": 1.0
+        },
+        {
+          "id": 2,
+          "component": "2 - PARCELARIO",
+          "role": "Productor",
+          "permeability": "Abierto",
+          "props": {
+            "masa_critica": 4.0,
+            "orden": 4.0,
+            "calidad": 4.0,
+            "entropia": 4.0,
+            "diversidad": 4.0
+          },
+          "growth": 1.0,
+          "maintenance": 1.0
+        },
+        {
+          "id": 3,
+          "component": "3 - DENSIDAD EDILICIA",
+          "role": "Transmisor",
+          "permeability": "Abierto",
+          "props": {
+            "masa_critica": 5.0,
+            "orden": 4.0,
+            "calidad": 4.0,
+            "entropia": 4.0,
+            "diversidad": 4.0
+          },
+          "growth": 1.0,
+          "maintenance": 1.0
+        }
+      ],
+      "intersection": {
+        "parent_ids": [
+          1,
+          2,
+          3
+        ],
+        "area": 10000.0,
+        "exclusive": true
+      },
+      "rules": [
+        {
+          "source_id": 1,
+          "target_id": 3,
+          "sign": 1,
+          "row": 1,
+          "column": 1,
+          "intensity": 0.25,
+          "probability": 1.0
+        },
+        {
+          "source_id": 2,
+          "target_id": 3,
+          "sign": 1,
+          "row": 1,
+          "column": 1,
+          "intensity": 0.25,
+          "probability": 1.0
+        }
+      ]
+    },
+    {
+      "id": "CP-MOT-4X-05_superior",
+      "objetivo": "Tres emisores, presion alta; referencia 4X-05.",
+      "ticks": 300,
+      "mode": "intersection",
+      "average_external_by_emitters": false,
+      "factors": [
+        {
+          "id": 1,
+          "component": "1 - TRAZADO",
+          "role": "Gestor",
+          "permeability": "Abierto",
+          "props": {
+            "masa_critica": 3.0,
+            "orden": 4.0,
+            "calidad": 4.0,
+            "entropia": 4.0,
+            "diversidad": 4.0
+          },
+          "growth": 1.0,
+          "maintenance": 1.0
+        },
+        {
+          "id": 2,
+          "component": "2 - PARCELARIO",
+          "role": "Productor",
+          "permeability": "Abierto",
+          "props": {
+            "masa_critica": 4.0,
+            "orden": 4.0,
+            "calidad": 4.0,
+            "entropia": 4.0,
+            "diversidad": 4.0
+          },
+          "growth": 1.0,
+          "maintenance": 1.0
+        },
+        {
+          "id": 3,
+          "component": "3 - DENSIDAD EDILICIA",
+          "role": "Transmisor",
+          "permeability": "Abierto",
+          "props": {
+            "masa_critica": 5.0,
+            "orden": 4.0,
+            "calidad": 4.0,
+            "entropia": 4.0,
+            "diversidad": 4.0
+          },
+          "growth": 1.0,
+          "maintenance": 1.0
+        },
+        {
+          "id": 4,
+          "component": "4 - TIPOLOGÍA EDILICIA",
+          "role": "Transmisor",
+          "permeability": "Abierto",
+          "props": {
+            "masa_critica": 6.0,
+            "orden": 4.0,
+            "calidad": 4.0,
+            "entropia": 4.0,
+            "diversidad": 4.0
+          },
+          "growth": 1.0,
+          "maintenance": 1.0
+        }
+      ],
+      "intersection": {
+        "parent_ids": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "area": 10000.0,
+        "exclusive": true
+      },
+      "rules": [
+        {
+          "source_id": 1,
+          "target_id": 4,
+          "sign": 1,
+          "row": 1,
+          "column": 1,
+          "intensity": 0.2,
+          "probability": 1.0
+        },
+        {
+          "source_id": 2,
+          "target_id": 4,
+          "sign": 1,
+          "row": 1,
+          "column": 1,
+          "intensity": 0.2,
+          "probability": 1.0
+        },
+        {
+          "source_id": 3,
+          "target_id": 4,
+          "sign": 1,
+          "row": 1,
+          "column": 1,
+          "intensity": 0.2,
+          "probability": 1.0
+        }
+      ]
+    },
+    {
+      "id": "CP-MOT-4X-05_promedio",
+      "objetivo": "Mitigacion opcional por promedio de emisores.",
+      "ticks": 300,
+      "mode": "intersection",
+      "average_external_by_emitters": true,
+      "factors": [
+        {
+          "id": 1,
+          "component": "1 - TRAZADO",
+          "role": "Gestor",
+          "permeability": "Abierto",
+          "props": {
+            "masa_critica": 3.0,
+            "orden": 4.0,
+            "calidad": 4.0,
+            "entropia": 4.0,
+            "diversidad": 4.0
+          },
+          "growth": 1.0,
+          "maintenance": 1.0
+        },
+        {
+          "id": 2,
+          "component": "2 - PARCELARIO",
+          "role": "Productor",
+          "permeability": "Abierto",
+          "props": {
+            "masa_critica": 4.0,
+            "orden": 4.0,
+            "calidad": 4.0,
+            "entropia": 4.0,
+            "diversidad": 4.0
+          },
+          "growth": 1.0,
+          "maintenance": 1.0
+        },
+        {
+          "id": 3,
+          "component": "3 - DENSIDAD EDILICIA",
+          "role": "Transmisor",
+          "permeability": "Abierto",
+          "props": {
+            "masa_critica": 5.0,
+            "orden": 4.0,
+            "calidad": 4.0,
+            "entropia": 4.0,
+            "diversidad": 4.0
+          },
+          "growth": 1.0,
+          "maintenance": 1.0
+        },
+        {
+          "id": 4,
+          "component": "4 - TIPOLOGÍA EDILICIA",
+          "role": "Transmisor",
+          "permeability": "Abierto",
+          "props": {
+            "masa_critica": 6.0,
+            "orden": 4.0,
+            "calidad": 4.0,
+            "entropia": 4.0,
+            "diversidad": 4.0
+          },
+          "growth": 1.0,
+          "maintenance": 1.0
+        }
+      ],
+      "intersection": {
+        "parent_ids": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "area": 10000.0,
+        "exclusive": true
+      },
+      "rules": [
+        {
+          "source_id": 1,
+          "target_id": 4,
+          "sign": 1,
+          "row": 1,
+          "column": 1,
+          "intensity": 0.2,
+          "probability": 1.0
+        },
+        {
+          "source_id": 2,
+          "target_id": 4,
+          "sign": 1,
+          "row": 1,
+          "column": 1,
+          "intensity": 0.2,
+          "probability": 1.0
+        },
+        {
+          "source_id": 3,
+          "target_id": 4,
+          "sign": 1,
+          "row": 1,
+          "column": 1,
+          "intensity": 0.2,
+          "probability": 1.0
+        }
+      ]
+    },
+    {
+      "id": "4X_inferior",
+      "objetivo": "Limite inferior por impactos negativos.",
+      "ticks": 300,
+      "mode": "intersection",
+      "average_external_by_emitters": false,
+      "factors": [
+        {
+          "id": 1,
+          "component": "1 - TRAZADO",
+          "role": "Gestor",
+          "permeability": "Abierto",
+          "props": {
+            "masa_critica": 3.0,
+            "orden": 4.0,
+            "calidad": 4.0,
+            "entropia": 4.0,
+            "diversidad": 4.0
+          },
+          "growth": 1.0,
+          "maintenance": 1.0
+        },
+        {
+          "id": 2,
+          "component": "2 - PARCELARIO",
+          "role": "Productor",
+          "permeability": "Abierto",
+          "props": {
+            "masa_critica": 4.0,
+            "orden": 4.0,
+            "calidad": 4.0,
+            "entropia": 4.0,
+            "diversidad": 4.0
+          },
+          "growth": 1.0,
+          "maintenance": 1.0
+        },
+        {
+          "id": 3,
+          "component": "3 - DENSIDAD EDILICIA",
+          "role": "Transmisor",
+          "permeability": "Abierto",
+          "props": {
+            "masa_critica": 5.0,
+            "orden": 4.0,
+            "calidad": 4.0,
+            "entropia": 4.0,
+            "diversidad": 4.0
+          },
+          "growth": 1.0,
+          "maintenance": 1.0
+        },
+        {
+          "id": 4,
+          "component": "4 - TIPOLOGÍA EDILICIA",
+          "role": "Transmisor",
+          "permeability": "Abierto",
+          "props": {
+            "masa_critica": 6.0,
+            "orden": 4.0,
+            "calidad": 4.0,
+            "entropia": 4.0,
+            "diversidad": 4.0
+          },
+          "growth": 1.0,
+          "maintenance": 1.0
+        }
+      ],
+      "intersection": {
+        "parent_ids": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "area": 10000.0,
+        "exclusive": true
+      },
+      "rules": [
+        {
+          "source_id": 1,
+          "target_id": 4,
+          "sign": -1,
+          "row": 1,
+          "column": 1,
+          "intensity": 0.2,
+          "probability": 1.0
+        },
+        {
+          "source_id": 2,
+          "target_id": 4,
+          "sign": -1,
+          "row": 1,
+          "column": 1,
+          "intensity": 0.2,
+          "probability": 1.0
+        },
+        {
+          "source_id": 3,
+          "target_id": 4,
+          "sign": -1,
+          "row": 1,
+          "column": 1,
+          "intensity": 0.2,
+          "probability": 1.0
+        }
+      ]
+    },
+    {
+      "id": "2X_superior",
+      "objetivo": "Dos factores, intensidad maxima, limite superior.",
+      "ticks": 300,
+      "mode": "intersection",
+      "average_external_by_emitters": false,
+      "factors": [
+        {
+          "id": 1,
+          "component": "1 - TRAZADO",
+          "role": "Gestor",
+          "permeability": "Abierto",
+          "props": {
+            "masa_critica": 3.0,
+            "orden": 4.0,
+            "calidad": 4.0,
+            "entropia": 4.0,
+            "diversidad": 4.0
+          },
+          "growth": 1.0,
+          "maintenance": 1.0
+        },
+        {
+          "id": 2,
+          "component": "2 - PARCELARIO",
+          "role": "Productor",
+          "permeability": "Abierto",
+          "props": {
+            "masa_critica": 4.0,
+            "orden": 4.0,
+            "calidad": 4.0,
+            "entropia": 4.0,
+            "diversidad": 4.0
+          },
+          "growth": 1.0,
+          "maintenance": 1.0
+        }
+      ],
+      "intersection": {
+        "parent_ids": [
+          1,
+          2
+        ],
+        "area": 10000.0,
+        "exclusive": true
+      },
+      "rules": [
+        {
+          "source_id": 1,
+          "target_id": 2,
+          "sign": 1,
+          "row": 1,
+          "column": 1,
+          "intensity": 1.0,
+          "probability": 1.0
+        }
+      ]
+    },
+    {
+      "id": "2X_inferior",
+      "objetivo": "Dos factores, intensidad maxima, limite inferior.",
+      "ticks": 300,
+      "mode": "intersection",
+      "average_external_by_emitters": false,
+      "factors": [
+        {
+          "id": 1,
+          "component": "1 - TRAZADO",
+          "role": "Gestor",
+          "permeability": "Abierto",
+          "props": {
+            "masa_critica": 3.0,
+            "orden": 4.0,
+            "calidad": 4.0,
+            "entropia": 4.0,
+            "diversidad": 4.0
+          },
+          "growth": 1.0,
+          "maintenance": 1.0
+        },
+        {
+          "id": 2,
+          "component": "2 - PARCELARIO",
+          "role": "Productor",
+          "permeability": "Abierto",
+          "props": {
+            "masa_critica": 4.0,
+            "orden": 4.0,
+            "calidad": 4.0,
+            "entropia": 4.0,
+            "diversidad": 4.0
+          },
+          "growth": 1.0,
+          "maintenance": 1.0
+        }
+      ],
+      "intersection": {
+        "parent_ids": [
+          1,
+          2
+        ],
+        "area": 10000.0,
+        "exclusive": true
+      },
+      "rules": [
+        {
+          "source_id": 1,
+          "target_id": 2,
+          "sign": -1,
+          "row": 1,
+          "column": 1,
+          "intensity": 1.0,
+          "probability": 1.0
+        }
+      ]
+    },
+    {
+      "id": "4X_cinco_propiedades_superior",
+      "objetivo": "Cinco propiedades saturadas simultaneamente al limite superior.",
+      "ticks": 300,
+      "mode": "intersection",
+      "average_external_by_emitters": false,
+      "factors": [
+        {
+          "id": 1,
+          "component": "1 - TRAZADO",
+          "role": "Gestor",
+          "permeability": "Abierto",
+          "props": {
+            "masa_critica": 3.0,
+            "orden": 4.0,
+            "calidad": 4.0,
+            "entropia": 4.0,
+            "diversidad": 4.0
+          },
+          "growth": 1.0,
+          "maintenance": 1.0
+        },
+        {
+          "id": 2,
+          "component": "2 - PARCELARIO",
+          "role": "Productor",
+          "permeability": "Abierto",
+          "props": {
+            "masa_critica": 4.0,
+            "orden": 4.0,
+            "calidad": 4.0,
+            "entropia": 4.0,
+            "diversidad": 4.0
+          },
+          "growth": 1.0,
+          "maintenance": 1.0
+        },
+        {
+          "id": 3,
+          "component": "3 - DENSIDAD EDILICIA",
+          "role": "Transmisor",
+          "permeability": "Abierto",
+          "props": {
+            "masa_critica": 5.0,
+            "orden": 4.0,
+            "calidad": 4.0,
+            "entropia": 4.0,
+            "diversidad": 4.0
+          },
+          "growth": 1.0,
+          "maintenance": 1.0
+        },
+        {
+          "id": 4,
+          "component": "4 - TIPOLOGÍA EDILICIA",
+          "role": "Transmisor",
+          "permeability": "Abierto",
+          "props": {
+            "masa_critica": 6.0,
+            "orden": 4.0,
+            "calidad": 4.0,
+            "entropia": 4.0,
+            "diversidad": 4.0
+          },
+          "growth": 1.0,
+          "maintenance": 1.0
+        }
+      ],
+      "intersection": {
+        "parent_ids": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "area": 10000.0,
+        "exclusive": true
+      },
+      "rules": [
+        {
+          "source_id": 1,
+          "target_id": 4,
+          "sign": 1,
+          "row": 1,
+          "column": 1,
+          "intensity": 0.2,
+          "probability": 1.0
+        },
+        {
+          "source_id": 1,
+          "target_id": 4,
+          "sign": 1,
+          "row": 1,
+          "column": 2,
+          "intensity": 0.2,
+          "probability": 1.0
+        },
+        {
+          "source_id": 1,
+          "target_id": 4,
+          "sign": 1,
+          "row": 1,
+          "column": 3,
+          "intensity": 0.2,
+          "probability": 1.0
+        },
+        {
+          "source_id": 1,
+          "target_id": 4,
+          "sign": 1,
+          "row": 1,
+          "column": 4,
+          "intensity": 0.2,
+          "probability": 1.0
+        },
+        {
+          "source_id": 1,
+          "target_id": 4,
+          "sign": 1,
+          "row": 1,
+          "column": 5,
+          "intensity": 0.2,
+          "probability": 1.0
+        },
+        {
+          "source_id": 2,
+          "target_id": 4,
+          "sign": 1,
+          "row": 1,
+          "column": 1,
+          "intensity": 0.2,
+          "probability": 1.0
+        },
+        {
+          "source_id": 2,
+          "target_id": 4,
+          "sign": 1,
+          "row": 1,
+          "column": 2,
+          "intensity": 0.2,
+          "probability": 1.0
+        },
+        {
+          "source_id": 2,
+          "target_id": 4,
+          "sign": 1,
+          "row": 1,
+          "column": 3,
+          "intensity": 0.2,
+          "probability": 1.0
+        },
+        {
+          "source_id": 2,
+          "target_id": 4,
+          "sign": 1,
+          "row": 1,
+          "column": 4,
+          "intensity": 0.2,
+          "probability": 1.0
+        },
+        {
+          "source_id": 2,
+          "target_id": 4,
+          "sign": 1,
+          "row": 1,
+          "column": 5,
+          "intensity": 0.2,
+          "probability": 1.0
+        },
+        {
+          "source_id": 3,
+          "target_id": 4,
+          "sign": 1,
+          "row": 1,
+          "column": 1,
+          "intensity": 0.2,
+          "probability": 1.0
+        },
+        {
+          "source_id": 3,
+          "target_id": 4,
+          "sign": 1,
+          "row": 1,
+          "column": 2,
+          "intensity": 0.2,
+          "probability": 1.0
+        },
+        {
+          "source_id": 3,
+          "target_id": 4,
+          "sign": 1,
+          "row": 1,
+          "column": 3,
+          "intensity": 0.2,
+          "probability": 1.0
+        },
+        {
+          "source_id": 3,
+          "target_id": 4,
+          "sign": 1,
+          "row": 1,
+          "column": 4,
+          "intensity": 0.2,
+          "probability": 1.0
+        },
+        {
+          "source_id": 3,
+          "target_id": 4,
+          "sign": 1,
+          "row": 1,
+          "column": 5,
+          "intensity": 0.2,
+          "probability": 1.0
+        }
+      ]
+    },
+    {
+      "id": "4X_cinco_propiedades_inferior",
+      "objetivo": "Cinco propiedades saturadas simultaneamente al limite inferior.",
+      "ticks": 300,
+      "mode": "intersection",
+      "average_external_by_emitters": false,
+      "factors": [
+        {
+          "id": 1,
+          "component": "1 - TRAZADO",
+          "role": "Gestor",
+          "permeability": "Abierto",
+          "props": {
+            "masa_critica": 3.0,
+            "orden": 4.0,
+            "calidad": 4.0,
+            "entropia": 4.0,
+            "diversidad": 4.0
+          },
+          "growth": 1.0,
+          "maintenance": 1.0
+        },
+        {
+          "id": 2,
+          "component": "2 - PARCELARIO",
+          "role": "Productor",
+          "permeability": "Abierto",
+          "props": {
+            "masa_critica": 4.0,
+            "orden": 4.0,
+            "calidad": 4.0,
+            "entropia": 4.0,
+            "diversidad": 4.0
+          },
+          "growth": 1.0,
+          "maintenance": 1.0
+        },
+        {
+          "id": 3,
+          "component": "3 - DENSIDAD EDILICIA",
+          "role": "Transmisor",
+          "permeability": "Abierto",
+          "props": {
+            "masa_critica": 5.0,
+            "orden": 4.0,
+            "calidad": 4.0,
+            "entropia": 4.0,
+            "diversidad": 4.0
+          },
+          "growth": 1.0,
+          "maintenance": 1.0
+        },
+        {
+          "id": 4,
+          "component": "4 - TIPOLOGÍA EDILICIA",
+          "role": "Transmisor",
+          "permeability": "Abierto",
+          "props": {
+            "masa_critica": 6.0,
+            "orden": 4.0,
+            "calidad": 4.0,
+            "entropia": 4.0,
+            "diversidad": 4.0
+          },
+          "growth": 1.0,
+          "maintenance": 1.0
+        }
+      ],
+      "intersection": {
+        "parent_ids": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "area": 10000.0,
+        "exclusive": true
+      },
+      "rules": [
+        {
+          "source_id": 1,
+          "target_id": 4,
+          "sign": -1,
+          "row": 1,
+          "column": 1,
+          "intensity": 0.2,
+          "probability": 1.0
+        },
+        {
+          "source_id": 1,
+          "target_id": 4,
+          "sign": -1,
+          "row": 1,
+          "column": 2,
+          "intensity": 0.2,
+          "probability": 1.0
+        },
+        {
+          "source_id": 1,
+          "target_id": 4,
+          "sign": -1,
+          "row": 1,
+          "column": 3,
+          "intensity": 0.2,
+          "probability": 1.0
+        },
+        {
+          "source_id": 1,
+          "target_id": 4,
+          "sign": -1,
+          "row": 1,
+          "column": 4,
+          "intensity": 0.2,
+          "probability": 1.0
+        },
+        {
+          "source_id": 1,
+          "target_id": 4,
+          "sign": -1,
+          "row": 1,
+          "column": 5,
+          "intensity": 0.2,
+          "probability": 1.0
+        },
+        {
+          "source_id": 2,
+          "target_id": 4,
+          "sign": -1,
+          "row": 1,
+          "column": 1,
+          "intensity": 0.2,
+          "probability": 1.0
+        },
+        {
+          "source_id": 2,
+          "target_id": 4,
+          "sign": -1,
+          "row": 1,
+          "column": 2,
+          "intensity": 0.2,
+          "probability": 1.0
+        },
+        {
+          "source_id": 2,
+          "target_id": 4,
+          "sign": -1,
+          "row": 1,
+          "column": 3,
+          "intensity": 0.2,
+          "probability": 1.0
+        },
+        {
+          "source_id": 2,
+          "target_id": 4,
+          "sign": -1,
+          "row": 1,
+          "column": 4,
+          "intensity": 0.2,
+          "probability": 1.0
+        },
+        {
+          "source_id": 2,
+          "target_id": 4,
+          "sign": -1,
+          "row": 1,
+          "column": 5,
+          "intensity": 0.2,
+          "probability": 1.0
+        },
+        {
+          "source_id": 3,
+          "target_id": 4,
+          "sign": -1,
+          "row": 1,
+          "column": 1,
+          "intensity": 0.2,
+          "probability": 1.0
+        },
+        {
+          "source_id": 3,
+          "target_id": 4,
+          "sign": -1,
+          "row": 1,
+          "column": 2,
+          "intensity": 0.2,
+          "probability": 1.0
+        },
+        {
+          "source_id": 3,
+          "target_id": 4,
+          "sign": -1,
+          "row": 1,
+          "column": 3,
+          "intensity": 0.2,
+          "probability": 1.0
+        },
+        {
+          "source_id": 3,
+          "target_id": 4,
+          "sign": -1,
+          "row": 1,
+          "column": 4,
+          "intensity": 0.2,
+          "probability": 1.0
+        },
+        {
+          "source_id": 3,
+          "target_id": 4,
+          "sign": -1,
+          "row": 1,
+          "column": 5,
+          "intensity": 0.2,
+          "probability": 1.0
+        }
+      ]
+    },
+    {
+      "id": "2X_borde_inferior_sin_clamp",
+      "objetivo": "Valor exactamente 1, sin presion.",
+      "ticks": 25,
+      "mode": "intersection",
+      "average_external_by_emitters": false,
+      "factors": [
+        {
+          "id": 1,
+          "component": "1 - TRAZADO",
+          "role": "Gestor",
+          "permeability": "Abierto",
+          "props": {
+            "masa_critica": 1.0,
+            "orden": 1.0,
+            "calidad": 1.0,
+            "entropia": 1.0,
+            "diversidad": 1.0
+          },
+          "growth": 1.0,
+          "maintenance": 1.0
+        },
+        {
+          "id": 2,
+          "component": "2 - PARCELARIO",
+          "role": "Productor",
+          "permeability": "Abierto",
+          "props": {
+            "masa_critica": 1.0,
+            "orden": 1.0,
+            "calidad": 1.0,
+            "entropia": 1.0,
+            "diversidad": 1.0
+          },
+          "growth": 1.0,
+          "maintenance": 1.0
+        }
+      ],
+      "intersection": {
+        "parent_ids": [
+          1,
+          2
+        ],
+        "area": 10000.0,
+        "exclusive": true
+      },
+      "rules": []
+    },
+    {
+      "id": "2X_borde_superior_sin_clamp",
+      "objetivo": "Valor exactamente 7, sin presion.",
+      "ticks": 25,
+      "mode": "intersection",
+      "average_external_by_emitters": false,
+      "factors": [
+        {
+          "id": 1,
+          "component": "1 - TRAZADO",
+          "role": "Gestor",
+          "permeability": "Abierto",
+          "props": {
+            "masa_critica": 7.0,
+            "orden": 7.0,
+            "calidad": 7.0,
+            "entropia": 7.0,
+            "diversidad": 7.0
+          },
+          "growth": 1.0,
+          "maintenance": 1.0
+        },
+        {
+          "id": 2,
+          "component": "2 - PARCELARIO",
+          "role": "Productor",
+          "permeability": "Abierto",
+          "props": {
+            "masa_critica": 7.0,
+            "orden": 7.0,
+            "calidad": 7.0,
+            "entropia": 7.0,
+            "diversidad": 7.0
+          },
+          "growth": 1.0,
+          "maintenance": 1.0
+        }
+      ],
+      "intersection": {
+        "parent_ids": [
+          1,
+          2
+        ],
+        "area": 10000.0,
+        "exclusive": true
+      },
+      "rules": []
+    },
+    {
+      "id": "1X_clamp_interno_positivo",
+      "objetivo": "Validacion de fuerzas internas sobre masa critica",
+      "mode": "factor_internal",
+      "ticks": 1,
+      "factors": [
+        {
+          "id": 1,
+          "component": "1 - TRAZADO",
+          "role": "Gestor",
+          "permeability": "Abierto",
+          "growth": 1.0,
+          "maintenance": 1.0,
+          "props": {
+            "masa_critica": 4.0,
+            "orden": 4.0,
+            "calidad": 4.0,
+            "entropia": 4.0,
+            "diversidad": 4.0
+          }
+        }
+      ],
+      "rules": [
+        {
+          "source_id": 1,
+          "target_id": 1,
+          "sign": 1,
+          "row": 2,
+          "column": 1,
+          "intensity": 1.0,
+          "probability": 1.0
+        },
+        {
+          "source_id": 1,
+          "target_id": 1,
+          "sign": 1,
+          "row": 3,
+          "column": 1,
+          "intensity": 1.0,
+          "probability": 1.0
+        }
+      ]
+    },
+    {
+      "id": "1X_clamp_interno_negativo",
+      "objetivo": "Validacion de fuerzas internas sobre masa critica",
+      "mode": "factor_internal",
+      "ticks": 1,
+      "factors": [
+        {
+          "id": 1,
+          "component": "1 - TRAZADO",
+          "role": "Gestor",
+          "permeability": "Abierto",
+          "growth": 1.0,
+          "maintenance": 1.0,
+          "props": {
+            "masa_critica": 4.0,
+            "orden": 4.0,
+            "calidad": 4.0,
+            "entropia": 4.0,
+            "diversidad": 4.0
+          }
+        }
+      ],
+      "rules": [
+        {
+          "source_id": 1,
+          "target_id": 1,
+          "sign": -1,
+          "row": 2,
+          "column": 1,
+          "intensity": 1.0,
+          "probability": 1.0
+        },
+        {
+          "source_id": 1,
+          "target_id": 1,
+          "sign": -1,
+          "row": 3,
+          "column": 1,
+          "intensity": 1.0,
+          "probability": 1.0
+        }
+      ]
+    }
+  ]
+}

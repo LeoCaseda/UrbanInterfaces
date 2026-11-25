@@ -96,7 +96,11 @@ class FactorDialog(QDialog):
         # --- Ventana ---
         self.setWindowTitle("Editar datos del factor" if self.edit_mode else "Ingreso de datos de interface")
         self.setWindowFlag(Qt.WindowCloseButtonHint, True)  # mostramos la X, pero la bloqueamos en closeEvent
-        self.resize(500, 700) 
+        # UI-FIX-01: altura adaptable a pantalla; los botones quedan fijos.
+        pantalla = QApplication.primaryScreen()
+        alto_disponible = pantalla.availableGeometry().height() if pantalla else 850
+        alto_dialogo = min(700, max(420, int(alto_disponible * 0.78)))
+        self.resize(510, alto_dialogo)
         self.setMinimumWidth(450)
         self.setWindowIcon(QIcon())  # podés poner tu ícono aquí
         
@@ -133,11 +137,11 @@ class FactorDialog(QDialog):
         card = Card(self)
         card.setObjectName("Card")
         card_layout = QVBoxLayout(card)
-        card_layout.setContentsMargins(18, 18, 18, 18)
+        card_layout.setContentsMargins(12, 12, 12, 12)
         form = QFormLayout()
         form.setLabelAlignment(Qt.AlignLeft)
         form.setFormAlignment(Qt.AlignTop)
-        form.setVerticalSpacing(12)
+        form.setVerticalSpacing(8)
         form.setHorizontalSpacing(16)
 
         # Campos
@@ -369,11 +373,18 @@ class FactorDialog(QDialog):
 
         # Scroll para que el formulario no quede apretado en pantallas chicas.
         root = QVBoxLayout(self)
-        root.setContentsMargins(18, 18, 18, 18)
-        root.setSpacing(14)
+        root.setContentsMargins(12, 12, 12, 12)
+        root.setSpacing(10)
 
         root.addLayout(header)
-        root.addWidget(card)
+        # El contenido puede desplazarse, pero Guardar/Cancelar permanece visible.
+        self.form_scroll = QScrollArea(self)
+        self.form_scroll.setWidgetResizable(True)
+        self.form_scroll.setFrameShape(QFrame.NoFrame)
+        self.form_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.form_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        self.form_scroll.setWidget(card)
+        root.addWidget(self.form_scroll, 1)
         root.addLayout(buttons)
 
         # Atajo: Ctrl+S

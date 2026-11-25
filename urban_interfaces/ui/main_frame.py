@@ -12,6 +12,8 @@ import matplotlib.pyplot as plt
 from ..core.graphics.drawing_view import DrawingView
 from ..simulation.simulation_engine import SimulationEngine
 from ..core.models.factor_model import role_weight
+from ..core.models.metricas_vinculo import calcular_permeabilidad_interfase
+from ..core.models.metricas_borde import resumen_borde_factor, resumen_borde_interfase
 from ..persistence.project_repository import ProjectRepository, ProjectRepositoryError
 from .dialogs.custom_file_dialog import CustomFileSelector as QFileDialog
 import json
@@ -48,6 +50,9 @@ class BarChart(FigureCanvas):
         self.labels = ["MC", "DI", "OR", "CA", "EN"]
         self.values = [0, 0, 0, 0, 0]
         self.threshold = 4.0
+        # OPT-03: reutilizar artistas de Matplotlib entre ticks.
+        self._bars = None
+        self._threshold_line = None
         
         self.draw_bars()
 
@@ -59,27 +64,47 @@ class BarChart(FigureCanvas):
         self.draw_bars()
 
     def draw_bars(self):
-        if not self.figure or not self.ax: 
+        """Actualiza las cinco barras y el umbral sin reconstruir los ejes.
+
+        Conserva la escala dinámica y el dibujo síncrono del gráfico original.
+        """
+        if not self.figure or not self.ax:
             return
 
         try:
-            self.ax.clear()
-            
-            self.ax.tick_params(axis='x', colors=self.TEXT_COLOR, labelsize=9)
-            self.ax.tick_params(axis='y', colors=self.TEXT_COLOR, labelsize=9)
-            
-            self.ax.spines['top'].set_visible(False)
-            self.ax.spines['right'].set_visible(False)
-            self.ax.spines['bottom'].set_color(self.BORDER_COLOR)
-            self.ax.spines['left'].set_color(self.BORDER_COLOR)
-            
-            self.ax.bar(self.labels, self.values, color=self.BAR_COLOR, zorder=3)
-            self.ax.axhline(self.threshold, linestyle="--", linewidth=1, color=self.LINE_COLOR, zorder=4)
-            
-            self.ax.grid(axis='y', linestyle=':', linewidth=0.5, color=self.BORDER_COLOR, zorder=0)
-            
+            if self._bars is None or self._threshold_line is None:
+                # Configuración estática: se realiza una sola vez al crear la vista.
+                self.ax.clear()
+                self.ax.tick_params(axis='x', colors=self.TEXT_COLOR, labelsize=9)
+                self.ax.tick_params(axis='y', colors=self.TEXT_COLOR, labelsize=9)
+
+                self.ax.spines['top'].set_visible(False)
+                self.ax.spines['right'].set_visible(False)
+                self.ax.spines['bottom'].set_color(self.BORDER_COLOR)
+                self.ax.spines['left'].set_color(self.BORDER_COLOR)
+
+                self._bars = self.ax.bar(
+                    self.labels, self.values, color=self.BAR_COLOR, zorder=3
+                )
+                self._threshold_line = self.ax.axhline(
+                    self.threshold, linestyle='--', linewidth=1,
+                    color=self.LINE_COLOR, zorder=4
+                )
+                self.ax.grid(
+                    axis='y', linestyle=':', linewidth=0.5,
+                    color=self.BORDER_COLOR, zorder=0
+                )
+            else:
+                # No se vuelven a crear barras, línea, ticks, grilla ni spines.
+                for bar, value in zip(self._bars, self.values):
+                    bar.set_height(value)
+                self._threshold_line.set_ydata((self.threshold, self.threshold))
+
             ymax = max(7, max(self.values) + 1)
-            self.ax.set_ylim(0, ymax)
+            if self.ax.get_ylim() != (0.0, float(ymax)):
+                self.ax.set_ylim(0, ymax)
+            # draw() (no draw_idle()): el instrumento PF-01 sigue observando
+            # el resultado calculado, no una actualización diferida pendiente.
             self.draw()
         except Exception:
             pass
@@ -445,8 +470,28 @@ class Main_Frame(QWidget):
         self.Permeabilidad = add_row(row, "Permeab.:", read_only=True)
         row += 1
 
-        self.ed_borde = add_row(row, "Borde:", read_only=True)
+        self.ed_borde = add_row(row, "Borde prom.:", read_only=True)
+        self.ed_borde.setToolTip("Promedio de borde ponderado por la longitud visible de cada tramo.")
         row += 1
+
+        # Consulta de segmentos, exclusivamente en MainFrame y sin editar bordes.
+        self.btn_inspeccionar_borde = QPushButton("Inspeccionar tramo de borde")
+        self.btn_inspeccionar_borde.setObjectName("Ghost")
+        self.btn_inspeccionar_borde.setCheckable(True)
+        self.btn_inspeccionar_borde.setEnabled(False)
+        self.btn_inspeccionar_borde.setToolTip(
+            "Elegí un factor o interfase, activá el modo y hacé clic sobre "
+            "un tramo del contorno. No modifica el proyecto."
+        )
+        grid.addWidget(self.btn_inspeccionar_borde, row, 0, 1, 4)
+        row += 1
+        self.lbl_tramo_borde = QLabel("Seleccioná un elemento para consultar sus bordes.")
+        self.lbl_tramo_borde.setWordWrap(True)
+        self.lbl_tramo_borde.setStyleSheet("color: #cbd5e1; font-size: 11px;")
+        grid.addWidget(self.lbl_tramo_borde, row, 0, 1, 4)
+        row += 1
+        self._inspection_selected_id = ""
+        self.btn_inspeccionar_borde.toggled.connect(self._toggle_border_inspection)
 
         self.scenario_box = box
         lyt_controls.addWidget(box)
@@ -465,6 +510,7 @@ class Main_Frame(QWidget):
         self.view.set_intersection_color_mode("nia_step")
 
         self.view.shapeSelected.connect(self._update_properties_panel)
+        self.view.borderSegmentInspected.connect(self._on_border_segment_inspected)
         # Contadores exclusivos del tutorial: se incrementan solo con una
         # selección efectiva; no dependen de que el panel termine con cierto ID.
         self._tutorial_factor_selection_count = 0
@@ -511,6 +557,8 @@ class Main_Frame(QWidget):
         lyt_center.addLayout(row_sim)
 
         self.timer = QTimer(self)
+        # OPT-04: temporizador preciso para el avance de ticks lógicos.
+        self.timer.setTimerType(Qt.PreciseTimer)
         self.timer.timeout.connect(self._tick_progress)
         self.btn_start.clicked.connect(self._start_demo)
         self.btn_stop.clicked.connect(self._stop_demo)
@@ -1031,7 +1079,7 @@ class Main_Frame(QWidget):
         
         self._set_scenario_editing_enabled(False)
         
-        self.timer.start(100)
+        self.timer.start(80)
         self.btn_start.setEnabled(False)
         self.btn_stop.setEnabled(True)
 
@@ -2422,8 +2470,160 @@ class Main_Frame(QWidget):
                 f"No se pudo guardar el proyecto:\n{e}"
             )
 
+    def _permeabilidad_derivada_interfase(self, intersection_id):
+        """Consulta en vivo la permeabilidad de los factores de una interfase.
+
+        Devuelve texto visible y explicación para tooltip. No almacena datos,
+        no modifica factores y no interviene en SimulationEngine.
+        """
+        no_disponible = (
+            "No disponible",
+            "No se pudo obtener la permeabilidad de todos los factores "
+            "participantes. No se interpreta un dato faltante como valor cero.",
+        )
+        try:
+            inter = self.view.intersection_registry.get(str(intersection_id))
+            if inter is None:
+                return no_disponible
+            parent_ids = tuple(int(fid) for fid in inter.parent_ids)
+            if len(parent_ids) < 2 or len(set(parent_ids)) != len(parent_ids):
+                return no_disponible
+
+            valores = []
+            detalle = []
+            for fid in parent_ids:
+                factor = self.view.factor_registry.get(fid)
+                if factor is None or not bool(getattr(factor, "alive", True)):
+                    return no_disponible
+                permeabilidad = getattr(factor, "permeabilidad", None)
+                valores.append(permeabilidad)
+                detalle.append((fid, permeabilidad))
+
+            resultado = calcular_permeabilidad_interfase(valores)
+        except (AttributeError, TypeError, ValueError, KeyError):
+            return no_disponible
+
+        valor_texto = (
+            "0.00" if resultado.categoria == "Balanceada"
+            else f"{resultado.valor:+.2f}"
+        )
+        display = f"{resultado.categoria} ({valor_texto})"
+        sumandos = [
+            "+5" if str(perm).strip().casefold() in ("abierto", "abierta")
+            else "-5"
+            for _, perm in detalle
+        ]
+        tooltip = (
+            "Permeabilidad DERIVADA, calculada a partir de los factores.\n"
+            + "\n".join(f"Factor {fid}: {perm}" for fid, perm in detalle)
+            + f"\n({', '.join(sumandos)}) / {resultado.numero_factores} "
+              f"= {resultado.valor:+.2f}\n"
+            + f"Categoría: {resultado.categoria}."
+        )
+        if resultado.categoria == "Balanceada":
+            tooltip += (
+                "\nBalanceada significa que los aportes abiertos y cerrados "
+                "se compensan; no significa que falte información."
+            )
+        return display, tooltip
+
+    def _resumen_borde_seleccion(self, selected_id):
+        """Obtiene media y diagnóstico desde tramos existentes, sin persistirlos."""
+        try:
+            if str(selected_id).startswith("I:"):
+                inter = self.view.intersection_registry.get(str(selected_id))
+                if inter is None:
+                    return None
+                return resumen_borde_interfase(getattr(inter, "boundary_segments", []))
+            fid = int(selected_id)
+            for item in self.view.shapes:
+                if hasattr(item, "get_id") and int(item.get_id()) == fid:
+                    return resumen_borde_factor(item.boundary_segments_scene())
+        except (ValueError, TypeError, AttributeError, RuntimeError):
+            return None
+        return None
+
+    def _toggle_border_inspection(self, checked):
+        selected_id = str(self.ed_id.text() or "").strip()
+        valid = bool(selected_id and self._resumen_borde_seleccion(selected_id))
+        if checked and not valid:
+            self.btn_inspeccionar_borde.setChecked(False)
+            return
+        if not hasattr(self, "view"):
+            return
+        self.view.set_border_inspection_target(selected_id if checked else None)
+        self.lbl_tramo_borde.setText(
+            "Hacé clic sobre un segmento del contorno (Esc para salir)."
+            if checked else "Consulta de tramo desactivada."
+        )
+
+    def _on_border_segment_inspected(self, data):
+        if not isinstance(data, dict) or not self.btn_inspeccionar_borde.isChecked():
+            return
+        if not data.get("hit"):
+            self.lbl_tramo_borde.setText(
+                "No se identificó un tramo cercano. Acercá el zoom o tocá el contorno."
+            )
+            return
+        idx = int(data.get("index", 0)) + 1
+        value = float(data.get("edge_value", 0.0))
+        length = float(data.get("length", 0.0))
+        self.lbl_tramo_borde.setText(
+            f"Tramo {idx} · borde {value:+.2f} · longitud {length:.2f}"
+        )
+        sources = data.get("sources", [])
+        if sources:
+            origin = "; ".join(
+                f"Factor {int(src['factor_id'])}, tramo {int(src['base_segment_index']) + 1}: "
+                f"{float(src['edge_value']):+.2f}"
+                for src in sources
+            )
+            note = "Fuentes heredadas: " + origin
+        else:
+            note = (
+                "Sin fuentes directas; valor efectivo derivado 0."
+                if data.get("kind") == "interfase"
+                else "Valor del tramo base del factor."
+            )
+        self.lbl_tramo_borde.setToolTip(note)
+        self.ed_borde.setToolTip(
+            self.ed_borde.toolTip().split("\nTramo consultado:")[0]
+            + f"\nTramo consultado: {idx} · {value:+.2f} · {length:.2f} unidades.\n"
+            + note
+        )
+
+    def _live_selection_panel_props(self, props):
+        """Obtiene el estado ACTUAL del factor seleccionado para el panel.
+
+        DrawingView puede emitir ``prev_props`` (estado t-1) al seleccionar
+        una figura. Las consultas de Main_Frame deben usar ``model.props``
+        (estado t), sin cambiar la evolución del motor ni la persistencia.
+        Se respeta la ruta existente de interfases, que ya lee valores actuales.
+        """
+        if not isinstance(props, dict) or not props:
+            return props
+
+        selected_id = str(props.get("id", "") or "").strip()
+        if not selected_id or selected_id.startswith("I:"):
+            return props
+
+        try:
+            model = self.view.factor_registry.get(int(selected_id))
+        except (AttributeError, TypeError, ValueError, RuntimeError):
+            return props
+
+        if model is None or not isinstance(getattr(model, "props", None), dict):
+            return props
+
+        # Reutilizamos el mismo adaptador que emplea Reiniciar. Los datos del
+        # registro (incluyendo las cinco propiedades) prevalecen sobre los
+        # valores potencialmente desactualizados recibidos por la señal.
+        live_props = self._panel_data_from_factor_model(model)
+        return {**props, **live_props}
+
     def _update_properties_panel(self, props):
-        """ Actualiza los campos al hacer clic en una figura. """
+        """Actualiza el panel con el estado actual al seleccionar una entidad."""
+        props = self._live_selection_panel_props(props)
         if not props:
             self.ed_id.clear()
             self.ed_nombre.clear()
@@ -2440,7 +2640,14 @@ class Main_Frame(QWidget):
             self.ed_crecim.clear()
             self.ed_manten.clear()
             self.ed_borde.clear()
+            self.ed_borde.setToolTip("")
+            self._inspection_selected_id = ""
+            self.btn_inspeccionar_borde.setChecked(False)
+            self.btn_inspeccionar_borde.setEnabled(False)
+            self.lbl_tramo_borde.setText("Seleccioná un elemento para consultar sus bordes.")
+            self.lbl_tramo_borde.setToolTip("")
             self.Permeabilidad.clear()
+            self.Permeabilidad.setToolTip("")
 
             try:
                 self.chart.set_values([0, 0, 0, 0, 0])
@@ -2479,7 +2686,32 @@ class Main_Frame(QWidget):
         self.ed_en.setText(get_str("evaluacion_social"))
         self.ed_crecim.setText(get_str("coef_crecimiento"))
         self.ed_manten.setText(get_str("coef_mantenimiento"))
-        self.Permeabilidad.setText(get_str("tipo_permeabilidad"))
+        selected_id = str(props.get("id", "") or "").strip()
+        if selected_id != self._inspection_selected_id:
+            self.btn_inspeccionar_borde.setChecked(False)
+            self.lbl_tramo_borde.setToolTip("")
+            self._inspection_selected_id = selected_id
+        resumen = self._resumen_borde_seleccion(selected_id)
+        if resumen is None:
+            self.ed_borde.setText("No disponible")
+            self.ed_borde.setToolTip("No hay tramos válidos de borde para calcular el promedio.")
+        else:
+            self.ed_borde.setText(f"{resumen.promedio:+.2f}")
+            self.ed_borde.setToolTip(
+                "Promedio firmado ponderado por longitud visual.\n"
+                f"Longitud total: {resumen.longitud_total:.2f} unidades\n"
+                f"Tramos válidos: {resumen.tramos_validos}\n"
+                "Incluye tramos con valor cero. No modifica los bordes originales."
+            )
+        self.btn_inspeccionar_borde.setEnabled(resumen is not None)
+        if selected_id.startswith("I:"):
+            texto_perm, detalle_perm = self._permeabilidad_derivada_interfase(selected_id)
+            self.Permeabilidad.setText(texto_perm)
+            self.Permeabilidad.setToolTip(detalle_perm)
+        else:
+            # En factores se conserva la permeabilidad propia tal como estaba.
+            self.Permeabilidad.setText(get_str("tipo_permeabilidad"))
+            self.Permeabilidad.setToolTip("Permeabilidad propia del factor.")
         
         valores_reales = [
             float(props.get("masa_critica", 0.0)),
@@ -2679,15 +2911,6 @@ class Main_Frame(QWidget):
             try:
                 self.setWindowTitle(
                     f"Interfaz de Simulación - {os.path.basename(path)}"
-                )
-            except Exception:
-                pass
-
-            # Recalcular intersecciones inmediatamente.
-            try:
-                self.view.refresh_intersections(
-                    immediate=True,
-                    reason="main_frame_load_project"
                 )
             except Exception:
                 pass

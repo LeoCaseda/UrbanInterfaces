@@ -1,0 +1,3 @@
+Guardar en esta carpeta solo capturas que aporten evidencia de UX-01/02/03.
+Usar códigos anónimos (P01/P02). No incluir nombres ni datos personales.
+No grabar pantalla o voz sin autorización explícita. Si no se autoriza grabación, capturas de la interfaz sin datos personales son suficientes para documentar pasos.

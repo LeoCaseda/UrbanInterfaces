@@ -1,5 +1,6 @@
 import os
 import json
+import math
 from copy import deepcopy
 
 from PyQt5.QtCore import QSettings, Qt, QUrl, QTimer, pyqtSignal
@@ -32,6 +33,7 @@ from PyQt5.QtWidgets import (
     QToolButton,
     QHBoxLayout,
     QStackedWidget,
+    QGraphicsView,
 )
 
 from .dialogs.custom_file_dialog import CustomFileSelector as QFileDialog
@@ -243,9 +245,12 @@ class Drawing_Frame(QMainWindow):
             7000
         )
 
-        # El editor recién abierto parte de un estado limpio.
+        # Primero se marca el documento vacío como limpio; si existe un
+        # proyecto activo, se recupera luego desde ProjectSession. La
+        # restauración vuelve a establecer su propio snapshot limpio.
         self._capture_clean_project_snapshot()
         self._update_window_title()
+        self._restore_active_project_on_startup()
 
         offer_tour_once(
             self,
@@ -256,6 +261,61 @@ class Drawing_Frame(QMainWindow):
             self.start_guided_tour,
         )
 
+
+    def _load_background_with_centering(self):
+        """Carga un plano nuevo y asegura su encuadre tras terminar el dialogo.
+
+        No afecta la apertura de proyectos guardados ni la posicion de sus
+        factores; cambia solo la camara de QGraphicsView.
+        """
+        previous_item = getattr(self.view, "_background_item", None)
+        self.view.load_background_image()
+        current_item = getattr(self.view, "_background_item", None)
+        # Si se cancelo el selector, no cambiar el zoom ni la posicion.
+        if current_item is None or current_item is previous_item:
+            return
+
+        # Permitir que Qt actualice scrollbars/layout antes de centrar.
+        QTimer.singleShot(0, self._center_recently_loaded_background)
+        QTimer.singleShot(180, self._center_recently_loaded_background)
+
+    def _center_recently_loaded_background(self):
+        """Ajusta y centra el pixmap en coordenadas de escena (sin moverlo)."""
+        if self.central_stack.currentWidget() is not self.view:
+            return
+        item = getattr(self.view, "_background_item", None)
+        if item is None:
+            return
+
+        try:
+            scene = self.view.scene
+            if callable(scene):
+                scene = scene()
+            if item.scene() is not scene:
+                return
+            if self.view.viewport().width() < 50 or self.view.viewport().height() < 50:
+                return
+
+            old_anchor = self.view.transformationAnchor()
+            old_resize_anchor = self.view.resizeAnchor()
+            try:
+                self.view.setTransformationAnchor(QGraphicsView.AnchorViewCenter)
+                self.view.setResizeAnchor(QGraphicsView.AnchorViewCenter)
+                # Cambiar el encuadre NO altera el item, su geometria ni su origen.
+                self.view.resetTransform()
+                scene.setSceneRect(item.sceneBoundingRect())
+                self.view.fitInView(item, Qt.KeepAspectRatio)
+                self.view.centerOn(item)
+                if hasattr(self.view, "_pending_background_fit"):
+                    self.view._pending_background_fit = False
+                if hasattr(self.view, "zoomChanged") and hasattr(self.view, "get_zoom_percent"):
+                    self.view.zoomChanged.emit(self.view.get_zoom_percent())
+            finally:
+                self.view.setTransformationAnchor(old_anchor)
+                self.view.setResizeAnchor(old_resize_anchor)
+        except RuntimeError:
+            # La ventana podria haberse cerrado durante el ajuste diferido.
+            return
 
     def _count_tutorial_zoom(self, _value):
         self._tutorial_zoom_serial += 1
@@ -352,6 +412,8 @@ class Drawing_Frame(QMainWindow):
         """Permite practicar en una escena real o en una copia del ejemplo."""
         question = QMessageBox(self)
         question.setWindowTitle("Aprender a usar el editor")
+        # UI-FIX-01: opciones completas, sin etiquetas recortadas.
+        question.setMinimumWidth(620)
         question.setIcon(QMessageBox.Information)
         question.setText("¿Cómo querés realizar tu primera práctica?")
         question.setInformativeText(
@@ -360,7 +422,10 @@ class Drawing_Frame(QMainWindow):
         )
         own = question.addButton("Mi proyecto actual", QMessageBox.AcceptRole)
         demo = question.addButton("Proyecto de ejemplo", QMessageBox.ActionRole)
-        question.addButton("Cancelar", QMessageBox.RejectRole)
+        cancel = question.addButton("Cancelar", QMessageBox.RejectRole)
+        for boton in (own, demo, cancel):
+            boton.setMinimumWidth(165)
+            boton.setMinimumHeight(34)
         question.setDefaultButton(demo)
         question.exec_()
         selected = question.clickedButton()
@@ -611,9 +676,14 @@ class Drawing_Frame(QMainWindow):
         menu.addSeparator()
 
         act_open_bg = menu.addAction("Cargar plano base...")
-        act_open_bg.triggered.connect(self.view.load_background_image)
+        act_open_bg.triggered.connect(self._load_background_with_centering)
 
         menu.addSeparator()
+
+        self.act_new_project = menu.addAction("Nuevo proyecto...")
+        self.act_new_project.setShortcut("Ctrl+N")
+        self.act_new_project.setToolTip("Iniciar un proyecto vacío sin modificar el proyecto guardado.")
+        self.act_new_project.triggered.connect(self._new_project)
 
         self.act_save_project = menu.addAction("Guardar")
         self.act_save_project.setShortcut("Ctrl+S")
@@ -3024,41 +3094,130 @@ class Drawing_Frame(QMainWindow):
             self.view.categories_map = {}
 
 
-    def _open_project_dialog(self):
-        """Abre un proyecto mediante ProjectRepository y reconstruye su escena."""
-        path, _ = QFileDialog.getOpenFileName(self, "Abrir proyecto", "", "Proyecto (*.json)")
-        if not path:
+    def _restore_active_project_on_startup(self):
+        """Continúa el proyecto guardado activo en la sesión compartida.
+
+        No se recuperan cambios descartados ni estados temporales de la cámara:
+        el editor reconstruye el documento persistido desde el archivo JSON.
+        """
+        if self.session is None:
+            return
+        path = self.session.current_project_path
+        if not path or not self.session.project_valid:
             return
 
-        # No reemplazar silenciosamente un documento con cambios pendientes.
+        # El editor se crea en blanco; no debe ofrecer guardar antes de abrir
+        # automáticamente el documento que ya validó la ventana de inicio.
+        if not self._load_project_from_path(
+            path, confirm_pending_changes=False, show_success=False
+        ):
+            # No mantener en la sesión la referencia a un archivo cuya
+            # reconstrucción falló; el usuario puede seleccionar otro archivo.
+            self.session.clear_project_state()
+
+    def _restore_canvas_dimensions_from_project(self, project_data):
+        """Conserva el rectangulo del lienzo declarado por un proyecto sin plano.
+
+        QGraphicsScene calcula automaticamente sus limites a partir de los items
+        cuando no se le asigna un sceneRect explicito. Esa extension depende de
+        las figuras y no representa necesariamente el tamano del lienzo guardado.
+        El ajuste es documental; no desplaza ni modifica geometria de factores.
+
+        Con plano base, DrawingView mantiene su propia extension basada en la
+        imagen, de modo que esta funcion no cambia el centrado ya validado.
+        """
+        if not isinstance(project_data, dict) or project_data.get("background_image"):
+            return
+
+        try:
+            width = float(project_data["canvas_width"])
+            height = float(project_data["canvas_height"])
+        except (KeyError, TypeError, ValueError):
+            return
+
+        if not (math.isfinite(width) and math.isfinite(height)):
+            return
+        if width <= 0.0 or height <= 0.0:
+            return
+
+        # El esquema de proyecto guarda dimensiones, no origen del rectangulo.
+        # Por convencion el origen documental del lienzo es (0, 0).
+        self.view.scene.setSceneRect(0.0, 0.0, width, height)
+
+    def _new_project(self):
+        """Inicia un documento nuevo, separado del proyecto guardado activo."""
         if not self._confirm_pending_changes():
-            return
+            return False
 
-        # Si el usuario está inspeccionando en 3D, al terminar la carga hay que
-        # reconstruir explícitamente ese viewport con los factores del nuevo
-        # proyecto. La vista 2D continúa siendo la fuente de verdad.
+        try:
+            self._set_view_mode("2d")
+            self._apply_rules_snapshot({})
+            self.view.reset_layer_visibility(sync=False)
+            # load_scene_from_data no borra por sí solo file_path si el nuevo
+            # escenario carece de plano: hay que quitarlo explícitamente.
+            self.view.file_path = None
+            self.view.load_scene_from_data({
+                "version": "2.1", "canvas_width": 1200,
+                "canvas_height": 900, "items": [], "factors": [],
+            })
+            self.view.file_path = None
+            self.view.scene.setSceneRect(0.0, 0.0, 1200.0, 900.0)
+            self._on_selected_shape_changed(None)
+            self.current_project_path = None
+            if self.session is not None:
+                self.session.clear_project_state()
+            self.undo_stack.clear()
+            self._capture_clean_project_snapshot()
+            self._update_window_title()
+            self._apply_tool("Selección", source="internal")
+            self.statusBar().showMessage("Nuevo proyecto listo para editar.", 6000)
+            return True
+        except Exception as exc:
+            self._show_styled_message_box(
+                "Error", f"No se pudo iniciar el proyecto nuevo:\n{exc}",
+                QMessageBox.Critical,
+            )
+            return False
+
+    def _load_project_from_path(
+        self, path: str, *, confirm_pending_changes: bool = True,
+        show_success: bool = True,
+    ) -> bool:
+        """Carga un JSON en DrawingFrame, desde Inicio o desde Opciones.
+
+        En un documento activo, solo reemplaza el contenido tras la decisión
+        explícita del usuario sobre posibles cambios sin guardar.
+        """
+        if not path:
+            return False
+
+        if confirm_pending_changes and not self._confirm_pending_changes():
+            return False
+
         was_stacked = (
             self.stacked_view is not None
             and self.central_stack.currentWidget() is self.stacked_view
         )
 
         try:
+            path = os.path.abspath(os.path.expanduser(str(path)))
             project_data = self.project_repository.load(path)
 
-            # Los proyectos 2.1 incorporan reglas. Los proyectos anteriores no
-            # tienen esta clave y mantienen las reglas ya disponibles en sesión.
             if "rules" in project_data:
                 self._apply_rules_snapshot(project_data.get("rules", {}))
 
-            # La visibilidad de capas es estado de interfaz, no del documento.
-            # Al abrir otro proyecto todas sus capas comienzan visibles.
             self.view.reset_layer_visibility(sync=False)
-
+            # Una apertura SIN plano no debe heredar la referencia de la
+            # imagen del proyecto anterior.
+            self.view.file_path = None
             self.view.load_scene_from_data(
                 project_data,
                 project_base_dir=self.project_repository.project_base_dir(path),
             )
-
+            # Restaurar las dimensiones almacenadas antes de establecer la
+            # linea base limpia y antes de generar un nuevo guardado.
+            self._restore_canvas_dimensions_from_project(project_data)
+            self._on_selected_shape_changed(None)
             self.current_project_path = path
 
             try:
@@ -3066,21 +3225,15 @@ class Drawing_Frame(QMainWindow):
             except Exception:
                 pass
 
-            # Actualizar sesión solo cuando la apertura y reconstrucción fueron
-            # exitosas. Un archivo rechazado mantiene intacto el proyecto activo.
             self._update_project_session()
-
             self._capture_clean_project_snapshot()
             self._update_window_title()
 
-            self._show_styled_message_box("Proyecto", "Proyecto cargado correctamente.")
+            if show_success:
+                self._show_styled_message_box(
+                    "Proyecto", "Proyecto cargado correctamente."
+                )
 
-            # El diálogo de archivo y el mensaje de confirmación pueden haber
-            # provocado cambios de contexto en Windows. Refrescamos después de
-            # cerrarlos y en el siguiente ciclo del event loop, cuando el
-            # QOpenGLWidget vuelve a tener un contexto estable. Al tratarse de
-            # otro proyecto, se reencuadra la cámara en lugar de conservar el
-            # encuadre del documento anterior.
             if was_stacked and self.stacked_view is not None:
                 def _refresh_loaded_project_3d():
                     try:
@@ -3094,14 +3247,30 @@ class Drawing_Frame(QMainWindow):
 
                 QTimer.singleShot(0, _refresh_loaded_project_3d)
 
-        except ProjectRepositoryError as e:
-            print(f"Error abriendo: {e}")
-            self._show_styled_message_box("Error", f"No se pudo abrir:\n{e}", QMessageBox.Critical)
-        except Exception as e:
-            print(f"Error abriendo: {e}")
+            return True
+
+        except ProjectRepositoryError as exc:
+            print(f"Error abriendo: {exc}")
+            self._show_styled_message_box(
+                "Error", f"No se pudo abrir:\n{exc}", QMessageBox.Critical
+            )
+        except Exception as exc:
+            print(f"Error abriendo: {exc}")
             import traceback
             traceback.print_exc()
-            self._show_styled_message_box("Error", f"No se pudo abrir:\n{e}", QMessageBox.Critical)
+            self._show_styled_message_box(
+                "Error", f"No se pudo abrir:\n{exc}", QMessageBox.Critical
+            )
+        return False
+
+    def _open_project_dialog(self):
+        """Permite seleccionar otro documento desde el editor."""
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Abrir proyecto", "", "Proyecto (*.json)"
+        )
+        if path:
+            return self._load_project_from_path(path)
+        return False
 
     def _show_styled_message_box(self, title, text, icon=QMessageBox.Information):
         """

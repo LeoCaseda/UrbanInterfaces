@@ -1,0 +1,21 @@
+{
+  "archive_input_sha256": "e5aa8d8c515fbe5a1446450f4c8601b95840efb2a5432a2e85260049bd155597",
+  "engine_uploaded_sha256": "ac64d21727b1b907972cd6d8199d2f58daa65073e2f050ae52ad5e3b40e341f7",
+  "historical_files": {
+    "referencias/ejecucion_completa_2026-11-07.txt": "46c5269f099c93a844f602310935f2af976b2b450742e56bcf08a0548be6cf1d",
+    "referencias/2x_3x_sat/unittest.txt": "7a1e6ebc66b4cb4098d4b24b656d0741ef3407c2a796197d7c3c5f25576d169c",
+    "referencias/2x_3x_sat/salida_consola.txt": "ababbff8b6ec2a27d5e94fc632b6d9c9f425b112211e2da04e710f31e0a48bed",
+    "referencias/2x_3x_sat/resultados_completos.json": "0ea2e38eed9c32364d72c11f54fa836d1025250f0bc5ab1c690574e21bb8e38a",
+    "referencias/2x_3x_sat/resultados.csv": "76728f59f6d46067471321a3b05970b1b4b1f5c84b9c2b20edbf307fbe77f11b",
+    "referencias/4x/unittest.txt": "f89880212304d4cbee035f6859f69b8a95ea6f5a290c986501b14ff4a39a10c3",
+    "referencias/4x/salida_consola.txt": "f46759a83104c9b76a3ccda3c7c648b6b8442ddd4a4279667920380abeabff8b",
+    "referencias/4x/resultados_4x.csv": "ab5424aa1fac2701334a589ee2806c060b17f89069bfa10973120dab9efdbeb6",
+    "referencias/4x/resultados_monte_carlo.csv": "8b6f802b02bec10ecc3c2846a24c6abe35c271912ee52b7860940682cd3d344f",
+    "referencias/4x/resultado_completo.json": "9e3da50a719c5d9dca12344224cd3b1bf21df0ab304ee598933a56ba17d56e21"
+  },
+  "changes_to_scripts": [
+    "rutas y destino de evidencia de 2x/3x",
+    "ruta para importar y calcular SHA del motor en 4x",
+    "ruta por defecto para salidas 4x"
+  ]
+}

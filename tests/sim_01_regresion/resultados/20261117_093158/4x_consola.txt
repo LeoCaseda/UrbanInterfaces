@@ -1,0 +1,25 @@
+OK: 12 pruebas unitarias, 18 corridas controladas, 4 corridas probabil�sticas; 300 ticks cada corrida.
+Motor SHA-256: ac64d21727b1b907972cd6d8199d2f58daa65073e2f050ae52ad5e3b40e341f7
+Archivos: C:\Users\Leo\OneDrive\Escritorio\Proyecto de Investigacion\nuevaversion-proyecto\tests\sim_01_regresion\resultados\20261117_093158\4x
+MONTE CARLO seed=12345 modo=suma_bruta MC media=5.690, clamps=53/300
+MONTE CARLO seed=12345 modo=promedio_emisores MC media=5.165, clamps=0/300
+MONTE CARLO seed=98765 modo=suma_bruta MC media=5.521, clamps=34/300
+MONTE CARLO seed=98765 modo=promedio_emisores MC media=5.091, clamps=0/300
+4X-00_neutro                         suma_bruta         base=4.000 delta=+0.000 bruto=4.000 final=4.000 clamps=0
+4X-00_neutro                         promedio_emisores  base=4.000 delta=+0.000 bruto=4.000 final=4.000 clamps=0
+4X-01_un_emisor                      suma_bruta         base=4.000 delta=+0.900 bruto=4.900 final=4.900 clamps=0
+4X-01_un_emisor                      promedio_emisores  base=4.000 delta=+0.900 bruto=4.900 final=4.900 clamps=0
+4X-02_dos_emisores_moderado          suma_bruta         base=4.000 delta=+1.700 bruto=5.700 final=5.700 clamps=0
+4X-02_dos_emisores_moderado          promedio_emisores  base=4.000 delta=+0.850 bruto=4.850 final=4.850 clamps=0
+4X-03_tres_emisores_moderado         suma_bruta         base=4.000 delta=+2.200 bruto=6.200 final=6.200 clamps=0
+4X-03_tres_emisores_moderado         promedio_emisores  base=4.000 delta=+0.733 bruto=4.733 final=4.733 clamps=0
+4X-04_dos_emisores_presion_alta      suma_bruta         base=4.000 delta=+3.400 bruto=7.400 final=7.000 clamps=300
+4X-04_dos_emisores_presion_alta      promedio_emisores  base=4.000 delta=+1.700 bruto=5.700 final=5.700 clamps=0
+4X-05_tres_emisores_presion_alta     suma_bruta         base=4.000 delta=+4.400 bruto=8.400 final=7.000 clamps=300
+4X-05_tres_emisores_presion_alta     promedio_emisores  base=4.000 delta=+1.467 bruto=5.467 final=5.467 clamps=0
+4X-06_un_emisor_tres_receptores      suma_bruta         base=4.000 delta=+4.050 bruto=8.050 final=7.000 clamps=300
+4X-06_un_emisor_tres_receptores      promedio_emisores  base=4.000 delta=+4.050 bruto=8.050 final=7.000 clamps=300
+4X-07_impactos_contrarios            suma_bruta         base=4.000 delta=+0.200 bruto=4.200 final=4.200 clamps=0
+4X-07_impactos_contrarios            promedio_emisores  base=4.000 delta=+0.100 bruto=4.100 final=4.100 clamps=0
+4X-08_receptor_cerrado               suma_bruta         base=4.000 delta=+0.450 bruto=4.450 final=4.450 clamps=0
+4X-08_receptor_cerrado               promedio_emisores  base=4.000 delta=+0.450 bruto=4.450 final=4.450 clamps=0

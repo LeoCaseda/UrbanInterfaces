@@ -1,0 +1,411 @@
+{
+  "prueba": "PF-01-DIAGNOSTICO",
+  "fecha_utc": "2026-11-17T19:19:43.887424+00:00",
+  "estado": "COMPLETO",
+  "nota": "DIAGNOSTICO, NO APRUEBA PF-01 NI PF-02. Los tiempos de métodos son inclusivos; NO sumarlos por anidamiento.",
+  "proyecto": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\PF-01_00_escenario_30_factores.json",
+  "sha256_proyecto_antes": "e0a09a0aaffce4472f526740cbdbb625bf756072232e01ecf6bce4c1245944cc",
+  "sha256_proyecto_despues": "e0a09a0aaffce4472f526740cbdbb625bf756072232e01ecf6bce4c1245944cc",
+  "proyecto_intacto": true,
+  "commit": "253e765a45967ddd02f07a6ae711789da10b7af1",
+  "sha256_main_frame": "f06ed70fcc1e2bdbcaf582b7cd246a07955f981d8deceb0f8a8827975add3dd5",
+  "sha256_simulation_engine": "ac64d21727b1b907972cd6d8199d2f58daa65073e2f050ae52ad5e3b40e341f7",
+  "entorno": {
+    "os": "Windows-10-10.0.26300-SP0",
+    "python": "3.11.9",
+    "pyqt": "5.15.11",
+    "qt": "5.15.2"
+  },
+  "parametros": {
+    "ticks_diagnostico": 25,
+    "sin_modificar_qtimer": true,
+    "semilla": 12345,
+    "escenario": "PF-01 (30 factores)"
+  },
+  "tiempos_generales": {
+    "creacion_main_frame_ms": 715.415,
+    "carga_sincrona_ms": 300.837,
+    "factores_cargados": 30,
+    "interfases_cargadas": 40,
+    "postcarga_ventana_observada_ms": 499.382,
+    "intervalo_timer_nominal_ms": 100,
+    "ticks_integrados_ms": 2840.12,
+    "ticks_realizados": 25,
+    "intervalos_entre_ticks_ms": {
+      "muestras": 24,
+      "promedio_ms": 112.108,
+      "minimo_ms": 92.222,
+      "maximo_ms": 176.196,
+      "p95_ms": 128.165
+    }
+  },
+  "estadisticas_metodos": {
+    "creacion": {
+      "BarChart.draw": {
+        "llamadas": 3,
+        "total_ms": 110.261,
+        "promedio_ms": 36.754,
+        "maximo_ms": 59.263,
+        "p95_ms": 59.263
+      },
+      "BarChart.draw_bars": {
+        "llamadas": 2,
+        "total_ms": 93.147,
+        "promedio_ms": 46.573,
+        "maximo_ms": 68.959,
+        "p95_ms": 68.959
+      },
+      "BarChart.set_values": {
+        "llamadas": 1,
+        "total_ms": 24.193,
+        "promedio_ms": 24.193,
+        "maximo_ms": 24.193,
+        "p95_ms": 24.193
+      },
+      "DrawingView.refresh_intersection_colors": {
+        "llamadas": 1,
+        "total_ms": 0.012,
+        "promedio_ms": 0.012,
+        "maximo_ms": 0.012,
+        "p95_ms": 0.012
+      },
+      "Main_Frame._fit_loaded_project_to_window": {
+        "llamadas": 2,
+        "total_ms": 0.02,
+        "promedio_ms": 0.01,
+        "maximo_ms": 0.011,
+        "p95_ms": 0.011
+      }
+    },
+    "carga": {
+      "BarChart.draw": {
+        "llamadas": 1,
+        "total_ms": 24.742,
+        "promedio_ms": 24.742,
+        "maximo_ms": 24.742,
+        "p95_ms": 24.742
+      },
+      "BarChart.draw_bars": {
+        "llamadas": 1,
+        "total_ms": 24.811,
+        "promedio_ms": 24.811,
+        "maximo_ms": 24.811,
+        "p95_ms": 24.811
+      },
+      "BarChart.set_values": {
+        "llamadas": 1,
+        "total_ms": 24.816,
+        "promedio_ms": 24.816,
+        "maximo_ms": 24.816,
+        "p95_ms": 24.816
+      },
+      "DrawingView._delayed_show_intersections": {
+        "llamadas": 1,
+        "total_ms": 201.11,
+        "promedio_ms": 201.11,
+        "maximo_ms": 201.11,
+        "p95_ms": 201.11
+      },
+      "DrawingView._sync_factor_offset_masks_from_visible_intersections": {
+        "llamadas": 1,
+        "total_ms": 0.894,
+        "promedio_ms": 0.894,
+        "maximo_ms": 0.894,
+        "p95_ms": 0.894
+      },
+      "DrawingView.load_background_image_from_path": {
+        "llamadas": 1,
+        "total_ms": 7.819,
+        "promedio_ms": 7.819,
+        "maximo_ms": 7.819,
+        "p95_ms": 7.819
+      },
+      "DrawingView.load_scene_from_data": {
+        "llamadas": 1,
+        "total_ms": 271.47,
+        "promedio_ms": 271.47,
+        "maximo_ms": 271.47,
+        "p95_ms": 271.47
+      },
+      "DrawingView.refresh_intersection_colors": {
+        "llamadas": 1,
+        "total_ms": 0.327,
+        "promedio_ms": 0.327,
+        "maximo_ms": 0.327,
+        "p95_ms": 0.327
+      },
+      "DrawingView.refresh_intersections": {
+        "llamadas": 1,
+        "total_ms": 201.122,
+        "promedio_ms": 201.122,
+        "maximo_ms": 201.122,
+        "p95_ms": 201.122
+      },
+      "IntersectionService._build_base_intersections": {
+        "llamadas": 1,
+        "total_ms": 2.674,
+        "promedio_ms": 2.674,
+        "maximo_ms": 2.674,
+        "p95_ms": 2.674
+      },
+      "IntersectionService._build_models": {
+        "llamadas": 1,
+        "total_ms": 123.235,
+        "promedio_ms": 123.235,
+        "maximo_ms": 123.235,
+        "p95_ms": 123.235
+      },
+      "IntersectionService._make_exclusive": {
+        "llamadas": 1,
+        "total_ms": 2.625,
+        "promedio_ms": 2.625,
+        "maximo_ms": 2.625,
+        "p95_ms": 2.625
+      },
+      "IntersectionService._precompute_geoms": {
+        "llamadas": 1,
+        "total_ms": 6.47,
+        "promedio_ms": 6.47,
+        "maximo_ms": 6.47,
+        "p95_ms": 6.47
+      },
+      "IntersectionService.compute_exclusive_intersections": {
+        "llamadas": 1,
+        "total_ms": 135.142,
+        "promedio_ms": 135.142,
+        "maximo_ms": 135.142,
+        "p95_ms": 135.142
+      },
+      "Main_Frame._update_properties_panel": {
+        "llamadas": 1,
+        "total_ms": 24.909,
+        "promedio_ms": 24.909,
+        "maximo_ms": 24.909,
+        "p95_ms": 24.909
+      },
+      "ProjectRepository.load": {
+        "llamadas": 1,
+        "total_ms": 1.517,
+        "promedio_ms": 1.517,
+        "maximo_ms": 1.517,
+        "p95_ms": 1.517
+      }
+    },
+    "postcarga": {
+      "Main_Frame._fit_loaded_project_to_window": {
+        "llamadas": 2,
+        "total_ms": 0.116,
+        "promedio_ms": 0.058,
+        "maximo_ms": 0.088,
+        "p95_ms": 0.088
+      }
+    },
+    "pre_ticks": {
+      "BarChart.draw": {
+        "llamadas": 1,
+        "total_ms": 23.203,
+        "promedio_ms": 23.203,
+        "maximo_ms": 23.203,
+        "p95_ms": 23.203
+      },
+      "BarChart.draw_bars": {
+        "llamadas": 1,
+        "total_ms": 23.265,
+        "promedio_ms": 23.265,
+        "maximo_ms": 23.265,
+        "p95_ms": 23.265
+      },
+      "BarChart.set_values": {
+        "llamadas": 1,
+        "total_ms": 23.269,
+        "promedio_ms": 23.269,
+        "maximo_ms": 23.269,
+        "p95_ms": 23.269
+      },
+      "Main_Frame._update_properties_panel": {
+        "llamadas": 1,
+        "total_ms": 23.92,
+        "promedio_ms": 23.92,
+        "maximo_ms": 23.92,
+        "p95_ms": 23.92
+      }
+    },
+    "ticks": {
+      "BarChart.draw": {
+        "llamadas": 25,
+        "total_ms": 581.335,
+        "promedio_ms": 23.253,
+        "maximo_ms": 36.995,
+        "p95_ms": 34.676
+      },
+      "BarChart.draw_bars": {
+        "llamadas": 25,
+        "total_ms": 586.079,
+        "promedio_ms": 23.443,
+        "maximo_ms": 37.335,
+        "p95_ms": 34.994
+      },
+      "BarChart.set_values": {
+        "llamadas": 25,
+        "total_ms": 586.18,
+        "promedio_ms": 23.447,
+        "maximo_ms": 37.34,
+        "p95_ms": 34.998
+      },
+      "DrawingView.refresh_intersection_colors": {
+        "llamadas": 25,
+        "total_ms": 8.676,
+        "promedio_ms": 0.347,
+        "maximo_ms": 0.417,
+        "p95_ms": 0.392
+      },
+      "Main_Frame._tick_progress": {
+        "llamadas": 25,
+        "total_ms": 671.536,
+        "promedio_ms": 26.861,
+        "maximo_ms": 42.254,
+        "p95_ms": 39.526
+      },
+      "SimulationEngine.run_step_internal_only": {
+        "llamadas": 25,
+        "total_ms": 72.497,
+        "promedio_ms": 2.9,
+        "maximo_ms": 6.083,
+        "p95_ms": 5.74
+      }
+    }
+  },
+  "refresh_intersections_durante_carga": [
+    {
+      "fase": "carga",
+      "metodo": "DrawingView.refresh_intersections",
+      "duracion_ms": 201.122,
+      "dentro_de": "DrawingView.load_scene_from_data",
+      "immediate": true,
+      "reason": "load_scene_from_data"
+    }
+  ],
+  "dos_o_mas_refrescos_de_interfases_en_carga": false,
+  "eventos_paint_qt": {
+    "creacion.viewport": 2,
+    "creacion.contador": 2,
+    "postcarga.viewport": 4,
+    "ticks.viewport": 24,
+    "ticks.contador": 24,
+    "esperando_pintado_final.viewport": 1,
+    "esperando_pintado_final.contador": 1
+  },
+  "traza_carga": [
+    {
+      "fase": "carga",
+      "metodo": "ProjectRepository.load",
+      "duracion_ms": 1.517,
+      "dentro_de": null
+    },
+    {
+      "fase": "carga",
+      "metodo": "DrawingView.load_background_image_from_path",
+      "duracion_ms": 7.819,
+      "dentro_de": "DrawingView.load_scene_from_data"
+    },
+    {
+      "fase": "carga",
+      "metodo": "IntersectionService._precompute_geoms",
+      "duracion_ms": 6.47,
+      "dentro_de": "IntersectionService.compute_exclusive_intersections"
+    },
+    {
+      "fase": "carga",
+      "metodo": "IntersectionService._build_base_intersections",
+      "duracion_ms": 2.674,
+      "dentro_de": "IntersectionService.compute_exclusive_intersections"
+    },
+    {
+      "fase": "carga",
+      "metodo": "IntersectionService._make_exclusive",
+      "duracion_ms": 2.625,
+      "dentro_de": "IntersectionService.compute_exclusive_intersections"
+    },
+    {
+      "fase": "carga",
+      "metodo": "IntersectionService._build_models",
+      "duracion_ms": 123.235,
+      "dentro_de": "IntersectionService.compute_exclusive_intersections"
+    },
+    {
+      "fase": "carga",
+      "metodo": "IntersectionService.compute_exclusive_intersections",
+      "duracion_ms": 135.142,
+      "dentro_de": "DrawingView._delayed_show_intersections"
+    },
+    {
+      "fase": "carga",
+      "metodo": "DrawingView._sync_factor_offset_masks_from_visible_intersections",
+      "duracion_ms": 0.894,
+      "dentro_de": "DrawingView._delayed_show_intersections"
+    },
+    {
+      "fase": "carga",
+      "metodo": "DrawingView._delayed_show_intersections",
+      "duracion_ms": 201.11,
+      "dentro_de": "DrawingView.refresh_intersections"
+    },
+    {
+      "fase": "carga",
+      "metodo": "DrawingView.refresh_intersections",
+      "duracion_ms": 201.122,
+      "dentro_de": "DrawingView.load_scene_from_data",
+      "immediate": true,
+      "reason": "load_scene_from_data"
+    },
+    {
+      "fase": "carga",
+      "metodo": "DrawingView.load_scene_from_data",
+      "duracion_ms": 271.47,
+      "dentro_de": null
+    },
+    {
+      "fase": "carga",
+      "metodo": "DrawingView.refresh_intersection_colors",
+      "duracion_ms": 0.327,
+      "dentro_de": null
+    },
+    {
+      "fase": "carga",
+      "metodo": "BarChart.draw",
+      "duracion_ms": 24.742,
+      "dentro_de": "BarChart.draw_bars"
+    },
+    {
+      "fase": "carga",
+      "metodo": "BarChart.draw_bars",
+      "duracion_ms": 24.811,
+      "dentro_de": "BarChart.set_values"
+    },
+    {
+      "fase": "carga",
+      "metodo": "BarChart.set_values",
+      "duracion_ms": 24.816,
+      "dentro_de": "Main_Frame._update_properties_panel"
+    },
+    {
+      "fase": "carga",
+      "metodo": "Main_Frame._update_properties_panel",
+      "duracion_ms": 24.909,
+      "dentro_de": null
+    },
+    {
+      "fase": "postcarga",
+      "metodo": "Main_Frame._fit_loaded_project_to_window",
+      "duracion_ms": 0.028,
+      "dentro_de": null
+    },
+    {
+      "fase": "postcarga",
+      "metodo": "Main_Frame._fit_loaded_project_to_window",
+      "duracion_ms": 0.088,
+      "dentro_de": null
+    }
+  ],
+  "error": []
+}

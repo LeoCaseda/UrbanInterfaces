@@ -1,0 +1,255 @@
+{
+  "caso": "REG-01",
+  "fecha_utc": "2026-11-17T04:43:32+00:00",
+  "referencia": "Plan_Pruebas_y_Casos_Prueba_Sistema_Interfases_Urbanas_6_1_v1.docx",
+  "alcance": "Reglas internas y externas dirigidas: estructura, condiciones, operadores, intensidad, probabilidad y recuperacion.",
+  "limitacion": "La persistencia estructural no demuestra por si sola las interacciones con la interfaz. Registrar capturas de creacion y reapertura.",
+  "rutas": {
+    "base": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\fixtures\\REG-01_base_2_factores.json",
+    "configurado": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\REG-01_01_configurado_2_factores.json",
+    "reabierto": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\REG-01_02_reabierto_2_factores.json"
+  },
+  "archivos": {
+    "base": {
+      "ruta": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\fixtures\\REG-01_base_2_factores.json",
+      "existe": true,
+      "sha256": "95b64c8d95da7f62e569516cdde51bc3f70edfdfde28c69f81c42571b9640099"
+    },
+    "configurado": {
+      "ruta": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\REG-01_01_configurado_2_factores.json",
+      "existe": true,
+      "sha256": "be0b71787451615b16e95b42ebbe164b259ef7bc98c0cbe25cc0091500c96f67"
+    },
+    "reabierto": {
+      "ruta": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\REG-01_02_reabierto_2_factores.json",
+      "existe": true,
+      "sha256": "be0b71787451615b16e95b42ebbe164b259ef7bc98c0cbe25cc0091500c96f67"
+    }
+  },
+  "comprobaciones": {
+    "fixture_sin_reglas": {
+      "aprobado": true,
+      "detalle": "El fixture debe comenzar sin reglas (rules={})."
+    },
+    "dos_factores_base": {
+      "aprobado": true,
+      "detalle": "El escenario usa dos figuras de componentes diferentes, sin pares del mismo componente."
+    },
+    "componentes_distintos": {
+      "aprobado": true,
+      "detalle": "Se espera un factor de Trazado y uno de Parcelario."
+    },
+    "una_interfase_entre_componentes": {
+      "aprobado": true,
+      "detalle": "Area de solapamiento geometrico esperada: 12000; observada: 12000.0"
+    },
+    "alcance_requerido_base": {
+      "aprobado": true,
+      "detalle": "base: esperado ['1 - TRAZADO|1 - TRAZADO', '1 - TRAZADO|2 - PARCELARIO', '2 - PARCELARIO|1 - TRAZADO', '2 - PARCELARIO|2 - PARCELARIO']; observado ['1 - TRAZADO|1 - TRAZADO', '1 - TRAZADO|2 - PARCELARIO', '2 - PARCELARIO|1 - TRAZADO', '2 - PARCELARIO|2 - PARCELARIO']"
+    },
+    "alcance_requerido_configurado": {
+      "aprobado": true,
+      "detalle": "configurado: esperado ['1 - TRAZADO|1 - TRAZADO', '1 - TRAZADO|2 - PARCELARIO', '2 - PARCELARIO|1 - TRAZADO', '2 - PARCELARIO|2 - PARCELARIO']; observado ['1 - TRAZADO|1 - TRAZADO', '1 - TRAZADO|2 - PARCELARIO', '2 - PARCELARIO|1 - TRAZADO', '2 - PARCELARIO|2 - PARCELARIO']"
+    },
+    "alcance_requerido_reabierto": {
+      "aprobado": true,
+      "detalle": "reabierto: esperado ['1 - TRAZADO|1 - TRAZADO', '1 - TRAZADO|2 - PARCELARIO', '2 - PARCELARIO|1 - TRAZADO', '2 - PARCELARIO|2 - PARCELARIO']; observado ['1 - TRAZADO|1 - TRAZADO', '1 - TRAZADO|2 - PARCELARIO', '2 - PARCELARIO|1 - TRAZADO', '2 - PARCELARIO|2 - PARCELARIO']"
+    },
+    "geometria_conservada_1": {
+      "aprobado": true,
+      "detalle": "El primer guardado no debe alterar canvas, items ni factors."
+    },
+    "geometria_conservada_2": {
+      "aprobado": true,
+      "detalle": "La reapertura no debe alterar canvas, items ni factors."
+    },
+    "snapshot_reglas_presente": {
+      "aprobado": true,
+      "detalle": "Se espera rules={factores:[...], reglas:{...}, metadata_categorias:{...}}."
+    },
+    "interna_trazado": {
+      "aprobado": true,
+      "detalle": "1 - TRAZADO|1 - TRAZADO, fila 1, columna 2: Operadores, condiciones, conectores, intensidad y probabilidad correctos"
+    },
+    "interna_parcelario": {
+      "aprobado": true,
+      "detalle": "2 - PARCELARIO|2 - PARCELARIO, fila 3, columna 5: Operadores, condiciones, conectores, intensidad y probabilidad correctos"
+    },
+    "externa_trazado_a_parcelario": {
+      "aprobado": true,
+      "detalle": "1 - TRAZADO|2 - PARCELARIO, fila 2, columna 3: Operadores, condiciones, conectores, intensidad y probabilidad correctos"
+    },
+    "externa_parcelario_a_trazado": {
+      "aprobado": true,
+      "detalle": "2 - PARCELARIO|1 - TRAZADO, fila 5, columna 4: Operadores, condiciones, conectores, intensidad y probabilidad correctos"
+    },
+    "reglas_guardadas_recuperadas": {
+      "aprobado": true,
+      "detalle": "Comparacion integral de rules del primer guardado y del segundo guardado tras reabrir."
+    },
+    "sin_alteracion_otros_campos": {
+      "aprobado": true,
+      "detalle": "Todos los campos distintos de rules y ruta de plano deben conservarse."
+    },
+    "sin_plano_base": {
+      "aprobado": true,
+      "detalle": "El fixture REG-01 no lleva plano base; no debe heredar uno de otro proyecto."
+    }
+  },
+  "evidencia_gui": "PENDIENTE_COTEJO_MANUAL",
+  "resultado_datos": "APROBADO",
+  "resultado_integral": "APROBADO_DATOS_PENDIENTE_VERIFICACION_GUI",
+  "errores": [],
+  "metadatos": {
+    "relaciones_esperadas": [
+      "1 - TRAZADO|1 - TRAZADO",
+      "1 - TRAZADO|2 - PARCELARIO",
+      "2 - PARCELARIO|1 - TRAZADO",
+      "2 - PARCELARIO|2 - PARCELARIO"
+    ],
+    "conteo_figuras": {
+      "base": 2,
+      "configurado": 2,
+      "reabierto": 2
+    },
+    "conteo_factores": {
+      "base": 2,
+      "configurado": 2,
+      "reabierto": 2
+    }
+  },
+  "reglas_configuradas": {
+    "1 - TRAZADO|1 - TRAZADO": {
+      "fila": 1,
+      "columna": 2,
+      "observado": {
+        "type": "rules_v2",
+        "data": [
+          [
+            1,
+            2,
+            -1
+          ]
+        ],
+        "int": 0.6,
+        "prob": 0.75
+      },
+      "esperado": {
+        "row": 1,
+        "col": 2,
+        "data": [
+          [
+            1,
+            2,
+            -1
+          ]
+        ],
+        "int": 0.6,
+        "prob": 0.75
+      },
+      "aprobado": true
+    },
+    "2 - PARCELARIO|2 - PARCELARIO": {
+      "fila": 3,
+      "columna": 5,
+      "observado": {
+        "type": "rules_v2",
+        "data": [
+          [
+            -1,
+            1,
+            0
+          ]
+        ],
+        "int": 0.8,
+        "prob": 0.5
+      },
+      "esperado": {
+        "row": 3,
+        "col": 5,
+        "data": [
+          [
+            -1,
+            1,
+            0
+          ]
+        ],
+        "int": 0.8,
+        "prob": 0.5
+      },
+      "aprobado": true
+    },
+    "1 - TRAZADO|2 - PARCELARIO": {
+      "fila": 2,
+      "columna": 3,
+      "observado": {
+        "type": "rules_v2",
+        "data": [
+          [
+            1,
+            1,
+            -1
+          ],
+          "AND",
+          [
+            1,
+            5,
+            0
+          ]
+        ],
+        "int": 0.4,
+        "prob": 0.75
+      },
+      "esperado": {
+        "row": 2,
+        "col": 3,
+        "data": [
+          [
+            1,
+            1,
+            -1
+          ],
+          "AND",
+          [
+            1,
+            5,
+            0
+          ]
+        ],
+        "int": 0.4,
+        "prob": 0.75
+      },
+      "aprobado": true
+    },
+    "2 - PARCELARIO|1 - TRAZADO": {
+      "fila": 5,
+      "columna": 4,
+      "observado": {
+        "type": "rules_v2",
+        "data": [
+          [
+            -1,
+            3,
+            1
+          ]
+        ],
+        "int": 0.2,
+        "prob": 0.25
+      },
+      "esperado": {
+        "row": 5,
+        "col": 4,
+        "data": [
+          [
+            -1,
+            3,
+            1
+          ]
+        ],
+        "int": 0.2,
+        "prob": 0.25
+      },
+      "aprobado": true
+    }
+  }
+}

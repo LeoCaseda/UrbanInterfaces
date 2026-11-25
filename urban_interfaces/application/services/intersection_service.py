@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from itertools import combinations
 from typing import List, Optional, Dict, Iterable, Any
 
 from shapely.geometry import GeometryCollection, LineString, MultiLineString, Point
@@ -280,64 +279,95 @@ class IntersectionService:
         return not (b1[2] < b2[0] or b2[2] < b1[0] or b1[3] < b2[1] or b2[3] < b1[1])
 
     def _build_base_intersections(self, *, geoms, factor_ids, bounds, n: int):
+        """Intersecciones base: ampliación incremental con poda por AABB y área.
+
+        Equivalente a enumerar combinations(range(n), k), pero solo extiende
+        una tupla cuando todas sus intersecciones prefijas tienen área válida.
+        El orden de inserción se conserva: k creciente y tuplas lexicográficas.
+
+        No se cambia min_area, el uso de buffer(0), ni la exclusividad.
+        En escenas densas, el número de interfases puede crecer igualmente
+        de forma combinatoria: esta optimización no modifica max_order.
+        """
         base_geoms = {}
         base_meta = {}
-
         max_order = min(self.max_order, n)
+        if max_order < 2:
+            return base_geoms, base_meta
 
-        for k in range(2, max_order + 1):
-            for comb in combinations(range(n), k):
+        # Grafo de candidatos: una arista solo si las envolventes se tocan
+        # o superponen, exactamente con _bounds_intersect de la versión base.
+        # No modificamos la interpretación de min_area ni de las tangencias.
+        eligible = [i for i in range(n)
+                    if geoms[i] is not None and factor_ids[i] is not None]
+        adjacent = {i: set() for i in eligible}
+        for p, i in enumerate(eligible):
+            for j in eligible[p + 1:]:
+                if self._bounds_intersect(bounds[i], bounds[j]):
+                    adjacent[i].add(j)
 
-                # pruning por bounds
-                ok = True
-                for i in range(len(comb)):
-                    for j in range(i + 1, len(comb)):
-                        if not self._bounds_intersect(bounds[comb[i]], bounds[comb[j]]):
-                            ok = False
-                            break
-                    if not ok:
-                        break
-                if not ok:
+        # El orden de las tuplas coincide con itertools.combinations: primero
+        # (0,1), (0,2), ...; las extensiones se ordenan por índice creciente.
+        # La geometría de cada prefijo utiliza la misma secuencia de GEOS.
+        current = []
+        for p, i in enumerate(eligible):
+            for j in eligible[p + 1:]:
+                if j not in adjacent[i]:
                     continue
-
-                inter = geoms[comb[0]]
-                if inter is None:
+                inter = geoms[i].intersection(geoms[j])
+                if not inter.is_valid:
+                    inter = inter.buffer(0)
+                if inter.is_empty:
                     continue
-
-                empty = False
-                for idx in comb[1:]:
-                    g = geoms[idx]
-                    if g is None:
-                        empty = True
-                        break
-
-                    inter = inter.intersection(g)
-                    if not inter.is_valid:
-                        inter = inter.buffer(0)
-
-                    if inter.is_empty:
-                        empty = True
-                        break
-
-                if empty or inter.is_empty:
-                    continue
-
                 try:
                     if inter.area < self.min_area:
                         continue
                 except Exception:
                     pass
 
-                parent_ids = [factor_ids[i] for i in comb]
-                if any(pid is None for pid in parent_ids):
-                    continue
-
+                comb = (i, j)
+                current.append((comb, inter))
                 key = frozenset(comb)
                 base_geoms[key] = inter
                 base_meta[key] = {
-                    "parent_ids": [int(x) for x in parent_ids],
-                    "order": int(k),
+                    "parent_ids": [int(factor_ids[i]), int(factor_ids[j])],
+                    "order": 2,
                 }
+
+        for order in range(3, max_order + 1):
+            following = []
+            for comb, prefix_geom in current:
+                # Cada nuevo factor debe intersecar las envolventes de TODOS
+                # los padres anteriores; si no, el conjunto es imposible.
+                candidates = set(adjacent[comb[0]])
+                for i in comb[1:]:
+                    candidates.intersection_update(adjacent[i])
+                    if not candidates:
+                        break
+
+                for j in sorted(k for k in candidates if k > comb[-1]):
+                    inter = prefix_geom.intersection(geoms[j])
+                    if not inter.is_valid:
+                        inter = inter.buffer(0)
+                    if inter.is_empty:
+                        continue
+                    try:
+                        if inter.area < self.min_area:
+                            continue
+                    except Exception:
+                        pass
+
+                    new_comb = (*comb, j)
+                    following.append((new_comb, inter))
+                    key = frozenset(new_comb)
+                    base_geoms[key] = inter
+                    base_meta[key] = {
+                        "parent_ids": [int(factor_ids[idx]) for idx in new_comb],
+                        "order": order,
+                    }
+            current = following
+            if not current:
+                break
 
         return base_geoms, base_meta
 

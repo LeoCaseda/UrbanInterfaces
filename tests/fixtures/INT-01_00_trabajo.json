@@ -1,0 +1,454 @@
+{
+    "version": "2.1",
+    "canvas_width": 800.0,
+    "canvas_height": 800.0,
+    "items": [
+        {
+            "type": "EditablePathItem",
+            "id": 1,
+            "shape_type": "Polyline",
+            "closed": true,
+            "points": [
+                [
+                    0.0,
+                    546.5783664459161
+                ],
+                [
+                    0.8830022075055187,
+                    560.7064017660044
+                ],
+                [
+                    498.8962472406181,
+                    328.47682119205297
+                ],
+                [
+                    601.3245033112582,
+                    392.93598233995584
+                ],
+                [
+                    611.0375275938189,
+                    386.7549668874172
+                ],
+                [
+                    505.96026490066225,
+                    316.99779249448125
+                ],
+                [
+                    448.56512141280353,
+                    241.05960264900662
+                ],
+                [
+                    433.5540838852097,
+                    238.41059602649005
+                ],
+                [
+                    491.83222958057394,
+                    316.99779249448125
+                ]
+            ],
+            "pen_color": "#00cde8",
+            "pen_width": 3.0,
+            "item_pos": [
+                0.0,
+                0.0
+            ],
+            "handle_pens": [
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                }
+            ],
+            "edge_values": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+            ]
+        },
+        {
+            "type": "EditablePathItem",
+            "id": 2,
+            "shape_type": "Polyline",
+            "closed": true,
+            "points": [
+                [
+                    181.89845474613685,
+                    244.5916114790287
+                ],
+                [
+                    316.99779249448125,
+                    241.94260485651213
+                ],
+                [
+                    377.924944812362,
+                    369.09492273730683
+                ],
+                [
+                    390.28697571743925,
+                    362.0309050772627
+                ],
+                [
+                    455.62913907284764,
+                    505.0772626931567
+                ],
+                [
+                    418.5430463576159,
+                    506.84326710816777
+                ],
+                [
+                    267.5496688741722,
+                    633.1125827814569
+                ],
+                [
+                    272.8476821192053,
+                    435.32008830022073
+                ]
+            ],
+            "pen_color": "#00cde8",
+            "pen_width": 3.0,
+            "item_pos": [
+                0.0,
+                0.0
+            ],
+            "handle_pens": [
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                }
+            ],
+            "edge_values": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+            ]
+        },
+        {
+            "type": "EditablePathItem",
+            "id": 3,
+            "shape_type": "Polyline",
+            "closed": true,
+            "points": [
+                [
+                    142.16335540838853,
+                    305.51876379690947
+                ],
+                [
+                    236.64459161147903,
+                    355.849889624724
+                ],
+                [
+                    220.7505518763797,
+                    328.47682119205297
+                ],
+                [
+                    273.7306843267108,
+                    304.63576158940396
+                ],
+                [
+                    326.71081677704194,
+                    410.5960264900662
+                ],
+                [
+                    308.167770419426,
+                    419.4260485651214
+                ],
+                [
+                    329.3598233995585,
+                    463.5761589403973
+                ],
+                [
+                    176.60044150110375,
+                    536.8653421633553
+                ],
+                [
+                    144.81236203090506,
+                    463.5761589403973
+                ],
+                [
+                    126.26931567328917,
+                    473.289183222958
+                ],
+                [
+                    113.90728476821191,
+                    392.05298013245033
+                ]
+            ],
+            "pen_color": "#00cde8",
+            "pen_width": 3.0,
+            "item_pos": [
+                0.0,
+                0.0
+            ],
+            "handle_pens": [
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                }
+            ],
+            "edge_values": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+            ]
+        }
+    ],
+    "factors": [
+        {
+            "factor_id": 1,
+            "tipo_factor": "Fisicos",
+            "componente": "1 - TRAZADO",
+            "nombre": "Factor A",
+            "tipo_rol": "Gestor",
+            "permeabilidad": "Cerrado",
+            "valoracion_social": "Media",
+            "prev_props": {
+                "masa_critica": 3.0,
+                "orden": 3.0,
+                "calidad": 3.0,
+                "entropia": 3.0,
+                "diversidad": 3.0
+            },
+            "props": {
+                "masa_critica": 3.0,
+                "orden": 3.0,
+                "calidad": 3.0,
+                "entropia": 3.0,
+                "diversidad": 3.0
+            },
+            "coef_crecimiento": 1.0,
+            "coef_mantenimiento": 1.0,
+            "init_mode": "auto",
+            "init_trends": [
+                0,
+                0,
+                0,
+                0,
+                0
+            ],
+            "trends": [
+                0,
+                0,
+                0,
+                0,
+                0
+            ],
+            "alive": true,
+            "death_iter": null
+        },
+        {
+            "factor_id": 2,
+            "tipo_factor": "Fisicos",
+            "componente": "2 - PARCELARIO",
+            "nombre": "Factor B",
+            "tipo_rol": "Productor",
+            "permeabilidad": "Cerrado",
+            "valoracion_social": "Media",
+            "prev_props": {
+                "masa_critica": 4.0,
+                "orden": 4.0,
+                "calidad": 4.0,
+                "entropia": 4.0,
+                "diversidad": 4.0
+            },
+            "props": {
+                "masa_critica": 4.0,
+                "orden": 4.0,
+                "calidad": 4.0,
+                "entropia": 4.0,
+                "diversidad": 4.0
+            },
+            "coef_crecimiento": 1.0,
+            "coef_mantenimiento": 1.0,
+            "init_mode": "auto",
+            "init_trends": [
+                0,
+                0,
+                0,
+                0,
+                0
+            ],
+            "trends": [
+                0,
+                0,
+                0,
+                0,
+                0
+            ],
+            "alive": true,
+            "death_iter": null
+        },
+        {
+            "factor_id": 3,
+            "tipo_factor": "Fisicos",
+            "componente": "3 - DENSIDAD EDILICIA",
+            "nombre": "Factor C",
+            "tipo_rol": "Transmisor",
+            "permeabilidad": "Cerrado",
+            "valoracion_social": "Media",
+            "prev_props": {
+                "masa_critica": 5.0,
+                "orden": 5.0,
+                "calidad": 5.0,
+                "entropia": 5.0,
+                "diversidad": 5.0
+            },
+            "props": {
+                "masa_critica": 5.0,
+                "orden": 5.0,
+                "calidad": 5.0,
+                "entropia": 5.0,
+                "diversidad": 5.0
+            },
+            "coef_crecimiento": 1.0,
+            "coef_mantenimiento": 1.0,
+            "init_mode": "auto",
+            "init_trends": [
+                0,
+                0,
+                0,
+                0,
+                0
+            ],
+            "trends": [
+                0,
+                0,
+                0,
+                0,
+                0
+            ],
+            "alive": true,
+            "death_iter": null
+        }
+    ],
+    "required_rules": [
+        "1 - TRAZADO|1 - TRAZADO",
+        "1 - TRAZADO|2 - PARCELARIO",
+        "1 - TRAZADO|3 - DENSIDAD EDILICIA",
+        "2 - PARCELARIO|1 - TRAZADO",
+        "2 - PARCELARIO|2 - PARCELARIO",
+        "2 - PARCELARIO|3 - DENSIDAD EDILICIA",
+        "3 - DENSIDAD EDILICIA|1 - TRAZADO",
+        "3 - DENSIDAD EDILICIA|2 - PARCELARIO",
+        "3 - DENSIDAD EDILICIA|3 - DENSIDAD EDILICIA"
+    ],
+    "rules": {},
+    "background_image": "INT-01_00_trabajo_assets/plano_base.jpg"
+}

@@ -1,0 +1,532 @@
+{
+  "caso": "INT-01",
+  "tipo": "referencia_numerica_motor_sin_GUI",
+  "fecha_utc": "2026-11-17T16:15:46.014342+00:00",
+  "proyecto": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\INT-01_03_reabierto.json",
+  "sha256_proyecto": "484dd75b3beb67086ef80585e77e4b38ae7cf7b6ed74ec0f2461fd7ed2705dc2",
+  "sha256_motor": "ac64d21727b1b907972cd6d8199d2f58daa65073e2f050ae52ad5e3b40e341f7",
+  "configuracion": {
+    "seed": 12345,
+    "average_external_by_emitters": false,
+    "border_factor": 1.0,
+    "relaciones_activas": [
+      "1 - TRAZADO|1 - TRAZADO",
+      "1 - TRAZADO|2 - PARCELARIO",
+      "2 - PARCELARIO|2 - PARCELARIO",
+      "3 - DENSIDAD EDILICIA|3 - DENSIDAD EDILICIA"
+    ],
+    "interfases_evaluadas": [
+      [
+        1,
+        2
+      ],
+      [
+        1,
+        3
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        1,
+        2,
+        3
+      ]
+    ],
+    "ticks": [
+      0,
+      1,
+      10
+    ]
+  },
+  "etapas": [
+    {
+      "tick": 0,
+      "factores": {
+        "1": {
+          "nombre": "Factor A",
+          "componente": "1 - TRAZADO",
+          "propiedades": {
+            "masa_critica": 3.0,
+            "orden": 3.0,
+            "calidad": 3.0,
+            "entropia": 3.0,
+            "diversidad": 3.0
+          },
+          "nia": 3.0,
+          "tendencias": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "2": {
+          "nombre": "Factor B",
+          "componente": "2 - PARCELARIO",
+          "propiedades": {
+            "masa_critica": 4.0,
+            "orden": 4.0,
+            "calidad": 4.0,
+            "entropia": 4.0,
+            "diversidad": 4.0
+          },
+          "nia": 4.0,
+          "tendencias": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "3": {
+          "nombre": "Factor C",
+          "componente": "3 - DENSIDAD EDILICIA",
+          "propiedades": {
+            "masa_critica": 5.0,
+            "orden": 5.0,
+            "calidad": 5.0,
+            "entropia": 5.0,
+            "diversidad": 5.0
+          },
+          "nia": 5.0,
+          "tendencias": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "interfases": {
+        "I:1-2": {
+          "padres": [
+            1,
+            2
+          ],
+          "orden_superposicion": 2,
+          "propiedades": {
+            "masa_critica": 3.4,
+            "orden": 3.4,
+            "calidad": 3.4,
+            "entropia": 3.4,
+            "diversidad": 3.4
+          },
+          "nia": 3.4,
+          "tendencias": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "I:1-2-3": {
+          "padres": [
+            1,
+            2,
+            3
+          ],
+          "orden_superposicion": 3,
+          "propiedades": {
+            "masa_critica": 3.6666666666666665,
+            "orden": 3.6666666666666665,
+            "calidad": 3.6666666666666665,
+            "entropia": 3.6666666666666665,
+            "diversidad": 3.6666666666666665
+          },
+          "nia": 3.6666666666666665,
+          "tendencias": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "I:1-3": {
+          "padres": [
+            1,
+            3
+          ],
+          "orden_superposicion": 2,
+          "propiedades": {
+            "masa_critica": 3.5,
+            "orden": 3.5,
+            "calidad": 3.5,
+            "entropia": 3.5,
+            "diversidad": 3.5
+          },
+          "nia": 3.5,
+          "tendencias": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "I:2-3": {
+          "padres": [
+            2,
+            3
+          ],
+          "orden_superposicion": 2,
+          "propiedades": {
+            "masa_critica": 4.333333333333333,
+            "orden": 4.333333333333333,
+            "calidad": 4.333333333333333,
+            "entropia": 4.333333333333333,
+            "diversidad": 4.333333333333333
+          },
+          "nia": 4.333333333333333,
+          "tendencias": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "tick": 1,
+      "factores": {
+        "1": {
+          "nombre": "Factor A",
+          "componente": "1 - TRAZADO",
+          "propiedades": {
+            "masa_critica": 3.0,
+            "orden": 3.8,
+            "calidad": 3.0,
+            "entropia": 3.0,
+            "diversidad": 3.0
+          },
+          "nia": 3.16,
+          "tendencias": [
+            0,
+            1,
+            0,
+            0,
+            0
+          ]
+        },
+        "2": {
+          "nombre": "Factor B",
+          "componente": "2 - PARCELARIO",
+          "propiedades": {
+            "masa_critica": 4.0,
+            "orden": 4.8,
+            "calidad": 4.0,
+            "entropia": 4.0,
+            "diversidad": 4.0
+          },
+          "nia": 4.16,
+          "tendencias": [
+            0,
+            1,
+            0,
+            0,
+            0
+          ]
+        },
+        "3": {
+          "nombre": "Factor C",
+          "componente": "3 - DENSIDAD EDILICIA",
+          "propiedades": {
+            "masa_critica": 5.0,
+            "orden": 5.666666666666667,
+            "calidad": 5.0,
+            "entropia": 5.0,
+            "diversidad": 5.0
+          },
+          "nia": 5.133333333333334,
+          "tendencias": [
+            0,
+            1,
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "interfases": {
+        "I:1-2": {
+          "padres": [
+            1,
+            2
+          ],
+          "orden_superposicion": 2,
+          "propiedades": {
+            "masa_critica": 3.4,
+            "orden": 4.2,
+            "calidad": 4.3,
+            "entropia": 3.4,
+            "diversidad": 3.4
+          },
+          "nia": 3.7399999999999998,
+          "tendencias": [
+            0,
+            1,
+            1,
+            0,
+            0
+          ]
+        },
+        "I:1-2-3": {
+          "padres": [
+            1,
+            2,
+            3
+          ],
+          "orden_superposicion": 3,
+          "propiedades": {
+            "masa_critica": 3.6666666666666665,
+            "orden": 4.444444444444445,
+            "calidad": 4.566666666666666,
+            "entropia": 3.6666666666666665,
+            "diversidad": 3.6666666666666665
+          },
+          "nia": 4.002222222222223,
+          "tendencias": [
+            0,
+            1,
+            1,
+            0,
+            0
+          ]
+        },
+        "I:1-3": {
+          "padres": [
+            1,
+            3
+          ],
+          "orden_superposicion": 2,
+          "propiedades": {
+            "masa_critica": 3.5,
+            "orden": 4.266666666666667,
+            "calidad": 3.5,
+            "entropia": 3.5,
+            "diversidad": 3.5
+          },
+          "nia": 3.6533333333333333,
+          "tendencias": [
+            0,
+            1,
+            0,
+            0,
+            0
+          ]
+        },
+        "I:2-3": {
+          "padres": [
+            2,
+            3
+          ],
+          "orden_superposicion": 2,
+          "propiedades": {
+            "masa_critica": 4.333333333333333,
+            "orden": 5.088888888888889,
+            "calidad": 4.333333333333333,
+            "entropia": 4.333333333333333,
+            "diversidad": 4.333333333333333
+          },
+          "nia": 4.484444444444444,
+          "tendencias": [
+            0,
+            1,
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "tick": 10,
+      "factores": {
+        "1": {
+          "nombre": "Factor A",
+          "componente": "1 - TRAZADO",
+          "propiedades": {
+            "masa_critica": 3.0,
+            "orden": 6.570503270400001,
+            "calidad": 3.0,
+            "entropia": 3.0,
+            "diversidad": 3.0
+          },
+          "nia": 3.71410065408,
+          "tendencias": [
+            0,
+            1,
+            0,
+            0,
+            0
+          ]
+        },
+        "2": {
+          "nombre": "Factor B",
+          "componente": "2 - PARCELARIO",
+          "propiedades": {
+            "masa_critica": 4.0,
+            "orden": 6.8650616126026325,
+            "calidad": 4.0,
+            "entropia": 4.0,
+            "diversidad": 4.0
+          },
+          "nia": 4.573012322520526,
+          "tendencias": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "3": {
+          "nombre": "Factor C",
+          "componente": "3 - DENSIDAD EDILICIA",
+          "propiedades": {
+            "masa_critica": 5.0,
+            "orden": 6.965316940168335,
+            "calidad": 5.0,
+            "entropia": 5.0,
+            "diversidad": 5.0
+          },
+          "nia": 5.393063388033667,
+          "tendencias": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "interfases": {
+        "I:1-2": {
+          "padres": [
+            1,
+            2
+          ],
+          "orden_superposicion": 2,
+          "propiedades": {
+            "masa_critica": 3.4,
+            "orden": 6.688326607281053,
+            "calidad": 4.3,
+            "entropia": 3.4,
+            "diversidad": 3.4
+          },
+          "nia": 4.23766532145621,
+          "tendencias": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "I:1-2-3": {
+          "padres": [
+            1,
+            2,
+            3
+          ],
+          "orden_superposicion": 3,
+          "propiedades": {
+            "masa_critica": 3.6666666666666665,
+            "orden": 6.734491662762267,
+            "calidad": 4.566666666666666,
+            "entropia": 3.6666666666666665,
+            "diversidad": 3.6666666666666665
+          },
+          "nia": 4.460231665885787,
+          "tendencias": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "I:1-3": {
+          "padres": [
+            1,
+            3
+          ],
+          "orden_superposicion": 2,
+          "propiedades": {
+            "masa_critica": 3.5,
+            "orden": 6.669206687842085,
+            "calidad": 3.5,
+            "entropia": 3.5,
+            "diversidad": 3.5
+          },
+          "nia": 4.133841337568417,
+          "tendencias": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "I:2-3": {
+          "padres": [
+            2,
+            3
+          ],
+          "orden_superposicion": 2,
+          "propiedades": {
+            "masa_critica": 4.333333333333333,
+            "orden": 6.8984800551245335,
+            "calidad": 4.333333333333333,
+            "entropia": 4.333333333333333,
+            "diversidad": 4.333333333333333
+          },
+          "nia": 4.846362677691572,
+          "tendencias": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    }
+  ],
+  "diagnostico": {
+    "clamp_events_total": 0,
+    "clamp_events_factors": 0,
+    "clamp_events_intersections": 0,
+    "clamp_by_property": {
+      "masa_critica": 0,
+      "orden": 0,
+      "calidad": 0,
+      "entropia": 0,
+      "diversidad": 0
+    },
+    "recent_clamp_events": [],
+    "iterations": 10,
+    "seed": 12345,
+    "average_external_by_emitters": false,
+    "border_factor": 1.0,
+    "trend_threshold": 0.1,
+    "value_range": [
+      1.0,
+      7.0
+    ],
+    "coefficient_range": [
+      0.0,
+      2.0
+    ]
+  },
+  "origen_intacto": true,
+  "advertencia": "Esta evidencia no valida la GUI, el estado del panel ni las operaciones de zoom."
+}

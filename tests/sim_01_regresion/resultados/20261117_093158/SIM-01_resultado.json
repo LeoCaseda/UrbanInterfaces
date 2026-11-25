@@ -1,0 +1,77 @@
+{
+  "caso": "SIM-01",
+  "alcance": "Regresion numerica sintetica 2x, 3x, saturacion y 4x vs evidencias 2026-11-07",
+  "resultado_motor": "APROBADO",
+  "resultado_integral": "APROBADO",
+  "evidencia_gui": "NO_APLICA: estas baterias no inspeccionan GUI ni escenarios interactivos",
+  "limitaciones": [
+    "Son escenarios sinteticos controlados; no sustituyen ensayos empiricos de campo.",
+    "SAT-REG-01 de esta bateria no reproduce literalmente SAT-01 historico sin sus parametros originales.",
+    "Las pruebas de parametros probabilisticos del motor usan p=0.4 por API aunque el editor GUI exponga opciones discretas."
+  ],
+  "salidas": {
+    "2x_3x_sat": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\sim_01_regresion\\resultados\\20261117_093158\\2x_3x_sat\\resultados_completos.json",
+    "4x": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\sim_01_regresion\\resultados\\20261117_093158\\4x\\resultado_completo.json"
+  },
+  "resumen": {
+    "2x_3x_sat": {
+      "referencia_sha256": "0ea2e38eed9c32364d72c11f54fa836d1025250f0bc5ab1c690574e21bb8e38a",
+      "actual_sha256": "21399708b9fb7bd86d0e0501a8afa8a1dd146382c851c7630082e8deba0c6aaa",
+      "unitarias": {
+        "esperadas": 12,
+        "observadas": 12,
+        "exitoso": true
+      },
+      "controladas": {
+        "referencias": 16,
+        "actuales": 16,
+        "coincidencias": 16,
+        "resultado": "APROBADO",
+        "diferencias": []
+      },
+      "motor_sha256_referencia": "ac64d21727b1b907972cd6d8199d2f58daa65073e2f050ae52ad5e3b40e341f7",
+      "motor_sha256_ejecutado": "ac64d21727b1b907972cd6d8199d2f58daa65073e2f050ae52ad5e3b40e341f7",
+      "motor_mismo_hash_historico": true,
+      "resultado": "APROBADO"
+    },
+    "4x": {
+      "referencia_sha256": "9e3da50a719c5d9dca12344224cd3b1bf21df0ab304ee598933a56ba17d56e21",
+      "actual_sha256": "a5cf60774061a2d393efd5bca01f9ddf3706d5c01e354c63321b4065a3d3e502",
+      "unitarias": {
+        "esperadas": 12,
+        "observadas": 12,
+        "exitoso": true
+      },
+      "controladas": {
+        "referencias": 18,
+        "actuales": 18,
+        "coincidencias": 18,
+        "resultado": "APROBADO",
+        "diferencias": []
+      },
+      "probabilisticas": {
+        "referencias": 4,
+        "actuales": 4,
+        "coincidencias": 4,
+        "resultado": "APROBADO",
+        "diferencias": []
+      },
+      "motor_sha256_referencia": "ac64d21727b1b907972cd6d8199d2f58daa65073e2f050ae52ad5e3b40e341f7",
+      "motor_sha256_ejecutado": "ac64d21727b1b907972cd6d8199d2f58daa65073e2f050ae52ad5e3b40e341f7",
+      "motor_mismo_hash_historico": true,
+      "resultado": "APROBADO"
+    }
+  },
+  "errores": [],
+  "advertencias": [],
+  "comandos": {
+    "2x_3x_sat": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\sim_01_regresion\\scripts\\validar_motor_2x_3x_sat.py",
+    "4x": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\sim_01_regresion\\scripts\\validar_motor_4x.py"
+  },
+  "codigos_salida": {
+    "2x_3x_sat": 0,
+    "4x": 0
+  },
+  "motor_ubicacion": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\urban_interfaces\\simulation\\simulation_engine.py",
+  "motor_sha256": "ac64d21727b1b907972cd6d8199d2f58daa65073e2f050ae52ad5e3b40e341f7"
+}

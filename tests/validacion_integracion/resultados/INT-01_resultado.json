@@ -1,0 +1,166 @@
+{
+  "caso": "INT-01",
+  "fecha_utc": "2026-11-17T15:57:42.471995+00:00",
+  "alcance": "Geometria, factores, recursos y persistencia funcional de reglas",
+  "limitacion": "No verifica automáticamente la GUI, los ticks ni los valores NIA tras cada tick. No certifica la prueba integral.",
+  "archivos": {
+    "original": {
+      "ruta": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\fixtures\\INT-01_00_trabajo.json",
+      "sha256": "2e238f6babb328286ad35872386a7c70da4bf38296d0adf7c222085eba815128",
+      "plano_base": {
+        "declarado": true,
+        "relativo_y_contenido": true,
+        "accesible": true,
+        "ruta": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\fixtures\\INT-01_00_trabajo_assets\\plano_base.jpg",
+        "sha256": "6d1f6928c7d43591a41bd102992c83cc7a427e0d9adfffe989d2458e0f67db6a"
+      }
+    },
+    "configurado": {
+      "ruta": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\INT-01_01_reglas_configuradas.json",
+      "sha256": "2f6c1a8ee2b5d46579af4675ad1d71af4c4656a9944c11977672d3159f69d715",
+      "plano_base": {
+        "declarado": true,
+        "relativo_y_contenido": true,
+        "accesible": true,
+        "ruta": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\INT-01_00_trabajo_assets\\plano_base.jpg",
+        "sha256": "6d1f6928c7d43591a41bd102992c83cc7a427e0d9adfffe989d2458e0f67db6a"
+      }
+    },
+    "reabierto": {
+      "ruta": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\INT-01_03_reabierto.json",
+      "sha256": "484dd75b3beb67086ef80585e77e4b38ae7cf7b6ed74ec0f2461fd7ed2705dc2",
+      "plano_base": {
+        "declarado": true,
+        "relativo_y_contenido": true,
+        "accesible": true,
+        "ruta": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\INT-01_03_reabierto_assets\\plano_base.jpg",
+        "sha256": "6d1f6928c7d43591a41bd102992c83cc7a427e0d9adfffe989d2458e0f67db6a"
+      }
+    }
+  },
+  "comprobaciones": {
+    "exactamente_tres_poligonos": {
+      "aprobado": true,
+      "detalle": "ids=[1, 2, 3]"
+    },
+    "tres_factores_identificados": {
+      "aprobado": true,
+      "detalle": "ids=[1, 2, 3]"
+    },
+    "factor_1_datos_y_valores": {
+      "aprobado": true,
+      "detalle": "1 - TRAZADO / Gestor / 3.0 en las 5 propiedades"
+    },
+    "factor_2_datos_y_valores": {
+      "aprobado": true,
+      "detalle": "2 - PARCELARIO / Productor / 4.0 en las 5 propiedades"
+    },
+    "factor_3_datos_y_valores": {
+      "aprobado": true,
+      "detalle": "3 - DENSIDAD EDILICIA / Transmisor / 5.0 en las 5 propiedades"
+    },
+    "nueve_relaciones_requeridas": {
+      "aprobado": true,
+      "detalle": "['1 - TRAZADO|1 - TRAZADO', '1 - TRAZADO|2 - PARCELARIO', '1 - TRAZADO|3 - DENSIDAD EDILICIA', '2 - PARCELARIO|1 - TRAZADO', '2 - PARCELARIO|2 - PARCELARIO', '2 - PARCELARIO|3 - DENSIDAD EDILICIA', '3 - DENSIDAD EDILICIA|1 - TRAZADO', '3 - DENSIDAD EDILICIA|2 - PARCELARIO', '3 - DENSIDAD EDILICIA|3 - DENSIDAD EDILICIA']"
+    },
+    "proyecto_original_sin_reglas": {
+      "aprobado": true,
+      "detalle": "Es la evidencia previa a la configuracion"
+    },
+    "bordes_originales_neutros": {
+      "aprobado": true,
+      "detalle": "Bordes de cada tramo = 0"
+    },
+    "geometrias_validas": {
+      "aprobado": true,
+      "detalle": "ID 1: Valid Geometry; ID 2: Valid Geometry; ID 3: Valid Geometry"
+    },
+    "interfase_exclusiva_3x_presente": {
+      "aprobado": true,
+      "detalle": "area=786.334828"
+    },
+    "tres_pares_2x_presentes": {
+      "aprobado": true,
+      "detalle": "{'1-2': {'area': 1043.7961501260213, 'partes': 1}, '1-3': {'area': 1704.423184948259, 'partes': 1}, '2-3': {'area': 8661.989441327052, 'partes': 2}}"
+    },
+    "ruta_de_plano_relativa": {
+      "aprobado": true,
+      "detalle": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\fixtures\\INT-01_00_trabajo_assets\\plano_base.jpg"
+    },
+    "geometrias_conservadas_tras_reglas": {
+      "aprobado": true,
+      "detalle": "Las reglas no deben modificar el dibujo ni los bordes"
+    },
+    "factores_conservados_tras_reglas": {
+      "aprobado": true,
+      "detalle": "Las reglas no deben modificar las propiedades iniciales"
+    },
+    "relaciones_requeridas_conservadas": {
+      "aprobado": true,
+      "detalle": "El alcance de 9 relaciones debe persistir"
+    },
+    "snapshot_reglas_presente": {
+      "aprobado": true,
+      "detalle": "No asegura cobertura correcta por celda; contrastar habilitacion GUI"
+    },
+    "plano_base_conservado_reglas": {
+      "aprobado": true,
+      "detalle": "Comparacion SHA-256 del recurso"
+    },
+    "reapertura_items_conservado": {
+      "aprobado": true,
+      "detalle": "Comparacion funcional entre configurado y reabierto: items"
+    },
+    "reapertura_factors_conservado": {
+      "aprobado": true,
+      "detalle": "Comparacion funcional entre configurado y reabierto: factors"
+    },
+    "reapertura_required_rules_conservado": {
+      "aprobado": true,
+      "detalle": "Comparacion funcional entre configurado y reabierto: required_rules"
+    },
+    "reapertura_rules_conservado": {
+      "aprobado": true,
+      "detalle": "Comparacion funcional entre configurado y reabierto: rules"
+    },
+    "reapertura_canvas_width_conservado": {
+      "aprobado": true,
+      "detalle": "Comparacion funcional entre configurado y reabierto: canvas_width"
+    },
+    "reapertura_canvas_height_conservado": {
+      "aprobado": true,
+      "detalle": "Comparacion funcional entre configurado y reabierto: canvas_height"
+    },
+    "plano_base_conservado_reapertura": {
+      "aprobado": true,
+      "detalle": "Comparacion SHA-256 del recurso"
+    }
+  },
+  "oraculo_geometrico": {
+    "areas_factores": {
+      "1": 9863.505011963396,
+      "2": 48587.34266040963,
+      "3": 33310.42985444107
+    },
+    "areas_exclusivas_2x": {
+      "1-2": {
+        "area": 1043.7961501260213,
+        "partes": 1
+      },
+      "1-3": {
+        "area": 1704.423184948259,
+        "partes": 1
+      },
+      "2-3": {
+        "area": 8661.989441327052,
+        "partes": 2
+      }
+    },
+    "area_exclusiva_3x": 786.3348280484988,
+    "nota": "Oraculo geometrico Shapely. Comparar con el servicio real: puede desagregar porciones desconectadas."
+  },
+  "resultado_datos": "REAPERTURA_APROBADA",
+  "resultado_integral": "PENDIENTE_EVIDENCIA_GUI_Y_TICKS",
+  "plano_base_pendiente_verificacion_local": false,
+  "etapa": "REAPERTURA"
+}

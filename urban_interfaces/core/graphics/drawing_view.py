@@ -11,6 +11,7 @@ from PyQt5.QtCore import QPointF, QRectF, Qt, QTimer, pyqtSignal
 
 import copy
 import json
+import math
 
 from shapely.geometry import GeometryCollection, LineString, MultiPolygon, Polygon
 
@@ -60,6 +61,7 @@ class DrawingView(QGraphicsView):
     zoomChanged = pyqtSignal(float)
     selectedShapeChanged = pyqtSignal(object)
     shapeSelected = pyqtSignal(dict)
+    borderSegmentInspected = pyqtSignal(dict)
     layersChanged = pyqtSignal()
     copyBufferChanged = pyqtSignal()
 
@@ -143,6 +145,8 @@ class DrawingView(QGraphicsView):
         self._selection_overlay = None
         # --- Overlay para resaltar selección de interseccion (solo visual) ---
         self._intersection_overlay = None
+        self._border_inspection_target = None
+        self._border_inspection_overlay = None
 
         self.pan_mode = False
         self._panning = False
@@ -1530,7 +1534,174 @@ class DrawingView(QGraphicsView):
         except Exception:
             pass
 
+    def set_border_inspection_target(self, target_id):
+        """Habilita consulta puntual sin alterar las reglas de selección normales."""
+        if not getattr(self, "read_only_select", False):
+            return
+        self._border_inspection_target = str(target_id) if target_id else None
+        self._clear_border_inspection_overlay()
+        if self._border_inspection_target:
+            self.viewport().setCursor(Qt.CrossCursor)
+        else:
+            self.viewport().unsetCursor()
+
+    def _clear_border_inspection_overlay(self):
+        overlay = getattr(self, "_border_inspection_overlay", None)
+        self._border_inspection_overlay = None
+        if overlay is not None:
+            try:
+                if overlay.scene() == self.scene:
+                    self.scene.removeItem(overlay)
+            except (RuntimeError, AttributeError):
+                pass
+
+    @staticmethod
+    def _distance_sq_point_to_segment(px, py, ax, ay, bx, by):
+        dx, dy = bx - ax, by - ay
+        den = dx * dx + dy * dy
+        if den <= 1e-14:
+            return (px - ax) ** 2 + (py - ay) ** 2
+        t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / den))
+        return (px - ax - t * dx) ** 2 + (py - ay - t * dy) ** 2
+
+    def _inspection_segments(self, target_id):
+        """Segmentos VISUALES de factor o DERIVADOS de interfase.
+
+        Devuelve entradas de geometría en coordenadas de escena. No reconstruye
+        bordes desde colores ni modifica ningún modelo.
+        """
+        if str(target_id).startswith("I:"):
+            inter = self.intersection_registry.get(str(target_id))
+            if inter is None:
+                return []
+            out = []
+            for i, seg in enumerate(getattr(inter, "boundary_segments", []) or []):
+                pts = seg.get("points", []) if isinstance(seg, dict) else []
+                if len(pts) < 2:
+                    continue
+                out.append({
+                    "kind": "interfase",
+                    "index": i,
+                    "edge_value": float(seg.get("effective_value", 0.0)),
+                    "points": list(pts),
+                    "sources": list(seg.get("sources", []) or []),
+                    "base_segment_index": None,
+                })
+            return out
+
+        try:
+            fid = int(target_id)
+        except (ValueError, TypeError):
+            return []
+        for item in self.shapes:
+            try:
+                if int(item.get_id()) != fid:
+                    continue
+                out = []
+                for i, seg in enumerate(item.boundary_segments_scene()):
+                    out.append({
+                        "kind": "factor",
+                        "index": int(seg.get("base_segment_index", i)),
+                        "base_segment_index": int(seg.get("base_segment_index", i)),
+                        "edge_value": float(seg.get("edge_value", 0.0)),
+                        "points": [seg["a"], seg["b"]],
+                        "sources": [],
+                    })
+                return out
+            except (RuntimeError, AttributeError, TypeError, ValueError, KeyError):
+                continue
+        return []
+
+    def _inspect_border_at_scene_pos(self, scene_pos, mouse_pos):
+        """Consulta el tramo MÁS CERCANO a <= 10 píxeles del clic.
+
+        La distancia se calcula en viewport para que el radio de búsqueda sea
+        independiente del zoom. Al inspeccionar NO se seleccionan otros factores.
+        """
+        target = getattr(self, "_border_inspection_target", None)
+        if not target:
+            return False
+        segments = self._inspection_segments(target)
+        px, py = float(mouse_pos.x()), float(mouse_pos.y())
+        nearest = None
+        nearest_d2 = 10.0 ** 2
+        for seg in segments:
+            pts = seg.get("points", [])
+            for a, b in zip(pts, pts[1:]):
+                try:
+                    av = self.mapFromScene(QPointF(float(a[0]), float(a[1])))
+                    bv = self.mapFromScene(QPointF(float(b[0]), float(b[1])))
+                except (TypeError, ValueError, IndexError):
+                    continue
+                d2 = self._distance_sq_point_to_segment(
+                    px, py, float(av.x()), float(av.y()), float(bv.x()), float(bv.y())
+                )
+                if d2 <= nearest_d2:
+                    nearest, nearest_d2 = seg, d2
+
+        self._clear_border_inspection_overlay()
+        if nearest is None:
+            self.borderSegmentInspected.emit({"hit": False, "target_id": target})
+            return True
+
+        # Con Freehand/Chaikin muchos tramos visuales comparten un segmento
+        # base. Se resalta y suma su longitud total como UN tramo semántico.
+        if nearest["kind"] == "factor":
+            group = [seg for seg in segments
+                     if seg["base_segment_index"] == nearest["base_segment_index"]]
+        else:
+            group = [nearest]
+        path = QPainterPath()
+        total_length = 0.0
+        for seg in group:
+            pts = seg["points"]
+            if len(pts) < 2:
+                continue
+            path.moveTo(float(pts[0][0]), float(pts[0][1]))
+            for a, b in zip(pts, pts[1:]):
+                ax, ay = float(a[0]), float(a[1])
+                bx, by = float(b[0]), float(b[1])
+                total_length += math.hypot(bx - ax, by - ay)
+                path.lineTo(bx, by)
+        self._draw_border_inspected_path(path)
+        self.borderSegmentInspected.emit({
+            "hit": True,
+            "target_id": target,
+            "kind": nearest["kind"],
+            "index": int(nearest["index"]),
+            "edge_value": float(nearest["edge_value"]),
+            "length": float(total_length),
+            "sources": nearest.get("sources", []),
+        })
+        return True
+
+    def _draw_border_inspected_path(self, path):
+        if path is None or path.isEmpty():
+            return
+        overlay = QGraphicsPathItem(path)
+        overlay.setZValue(30000)
+        overlay.setAcceptedMouseButtons(Qt.NoButton)
+        overlay.setFlag(QGraphicsPathItem.ItemIsSelectable, False)
+        overlay.setBrush(QBrush(Qt.NoBrush))
+        dark = QPen(QColor(7, 18, 34), 11.0)
+        dark.setCosmetic(True)
+        dark.setCapStyle(Qt.RoundCap)
+        dark.setJoinStyle(Qt.RoundJoin)
+        overlay.setPen(dark)
+        accent = QGraphicsPathItem(path, overlay)
+        accent.setZValue(1.0)
+        accent.setAcceptedMouseButtons(Qt.NoButton)
+        accent.setBrush(QBrush(Qt.NoBrush))
+        pen = QPen(QColor(232, 121, 249), 5.0)
+        pen.setCosmetic(True)
+        pen.setCapStyle(Qt.RoundCap)
+        pen.setJoinStyle(Qt.RoundJoin)
+        accent.setPen(pen)
+        self.scene.addItem(overlay)
+        self._border_inspection_overlay = overlay
+
     def _clear_selection_overlay(self):
+        self._clear_border_inspection_overlay()
         if self._selection_overlay is not None:
             try:
                 if self._selection_overlay.scene() == self.scene:
@@ -1539,35 +1710,71 @@ class DrawingView(QGraphicsView):
                 pass
             self._selection_overlay = None
 
+    def _make_readonly_selection_overlay(self, path: QPainterPath, *, intersection: bool):
+        """Crea un resaltado de alto contraste sin cambiar los bordes reales.
+
+        Una sola referencia al item raiz facilita limpiar todas las capas.
+        El contorno exterior oscuro contrasta con fondos claros y fotografias;
+        el interior amarillo es continuo para factores y discontinuo para
+        interfases. Los dos QPen son cosmeticos: grosor fijo al hacer zoom.
+        """
+        if path is None or path.isEmpty():
+            return None
+
+        # La capa base dibuja el halo oscuro y UNICAMENTE un relleno suave.
+        overlay = QGraphicsPathItem(path)
+        overlay.setZValue(20000 if intersection else 10000)
+        overlay.setAcceptedMouseButtons(Qt.NoButton)
+        overlay.setFlag(QGraphicsPathItem.ItemIsSelectable, False)
+        overlay.setFlag(QGraphicsPathItem.ItemIsFocusable, False)
+
+        dark_pen = QPen(QColor(7, 18, 34, 240), 9.0)
+        dark_pen.setCosmetic(True)
+        dark_pen.setCapStyle(Qt.RoundCap)
+        dark_pen.setJoinStyle(Qt.RoundJoin)
+        overlay.setPen(dark_pen)
+
+        # Alpha 18/255 (~7 %): no tapa la ortofoto ni la escala NIA.
+        overlay.setBrush(QBrush(QColor(255, 214, 10, 18), Qt.SolidPattern))
+
+        # Segunda pasada, vinculada al item raiz: se elimina en una sola accion.
+        accent = QGraphicsPathItem(path, overlay)
+        accent.setZValue(1.0)
+        accent.setAcceptedMouseButtons(Qt.NoButton)
+        accent.setFlag(QGraphicsPathItem.ItemIsSelectable, False)
+        accent.setFlag(QGraphicsPathItem.ItemIsFocusable, False)
+        accent.setBrush(QBrush(Qt.NoBrush))
+        accent_pen = QPen(QColor(255, 214, 10, 255), 3.5)
+        accent_pen.setCosmetic(True)
+        accent_pen.setCapStyle(Qt.RoundCap)
+        accent_pen.setJoinStyle(Qt.RoundJoin)
+        if intersection:
+            accent_pen.setStyle(Qt.DashLine)
+        else:
+            accent_pen.setStyle(Qt.SolidLine)
+        accent.setPen(accent_pen)
+
+        self.scene.addItem(overlay)
+        return overlay
+
     def _highlight_shape_readonly(self, item: EditablePathItem):
-        """Overlay estético para resaltar figura sin modificar su pen real."""
+        """Resalta un factor sin modificar los valores ni colores de su borde."""
         self._clear_selection_overlay()
         if item is None:
             return
 
         try:
-            base_path = item.path()
-            scene_path = item.mapToScene(base_path)
+            # Convierte geometria local a coordenadas globales de escena.
+            scene_path = item.mapToScene(item.path())
         except Exception:
             return
 
-        overlay = QGraphicsPathItem(scene_path)
-        overlay.setZValue(10000)
-        overlay.setAcceptedMouseButtons(Qt.NoButton)
-        overlay.setFlag(QGraphicsPathItem.ItemIsSelectable, False)
-        overlay.setFlag(QGraphicsPathItem.ItemIsFocusable, False)
-
-        # Estética: contorno celeste suave, grosor un poco mayor (coherente con tu UI dark)
-        pen = QPen(QColor(56, 189, 248, 220), 4.0)  # sky-ish
-        pen.setCapStyle(Qt.RoundCap)
-        pen.setJoinStyle(Qt.RoundJoin)
-        overlay.setPen(pen)
-        overlay.setBrush(QBrush(Qt.NoBrush))
-
-        self.scene.addItem(overlay)
-        self._selection_overlay = overlay
+        self._selection_overlay = self._make_readonly_selection_overlay(
+            scene_path, intersection=False
+        )
 
     def _clear_intersection_overlay(self):
+        self._clear_border_inspection_overlay()
         if self._intersection_overlay is not None:
             try:
                 if self._intersection_overlay.scene() == self.scene:
@@ -1577,30 +1784,20 @@ class DrawingView(QGraphicsView):
             self._intersection_overlay = None
 
     def _highlight_intersection(self, it: QGraphicsPathItem):
-        """Highlight visible para intersección: overlay arriba (no modifica el item real)."""
+        """Resalta la interfase con doble contorno DISCONTINUO y relleno tenue."""
+        self._clear_intersection_overlay()
+        self._clear_selection_overlay()
         if it is None:
             return
 
-        self._clear_intersection_overlay()
-        self._clear_selection_overlay()  # si querés que no queden ambos a la vez
+        try:
+            scene_path = it.mapToScene(it.path())
+        except Exception:
+            return
 
-        overlay = QGraphicsPathItem(it.path())
-        overlay.setAcceptedMouseButtons(Qt.NoButton)
-        overlay.setFlag(QGraphicsPathItem.ItemIsSelectable, False)
-        overlay.setFlag(QGraphicsPathItem.ItemIsFocusable, False)
-
-        # MUY ARRIBA para que se vea aunque la intersección real esté en z bajo
-        overlay.setZValue(20000)
-
-        # Estética consistente: relleno rojo más intenso + borde rojo suave
-        overlay.setBrush(QBrush(QColor(56, 189, 248, 220), Qt.SolidPattern))
-        pen = QPen(QColor(255, 0, 0, 0), 0)
-        pen.setCapStyle(Qt.RoundCap)
-        pen.setJoinStyle(Qt.RoundJoin)
-        overlay.setPen(pen)
-
-        self.scene.addItem(overlay)
-        self._intersection_overlay = overlay
+        self._intersection_overlay = self._make_readonly_selection_overlay(
+            scene_path, intersection=True
+        )
 
     def _unhighlight_intersection(self):
         """Quita el overlay de intersección."""
@@ -2396,6 +2593,19 @@ class DrawingView(QGraphicsView):
         return
 
 
+    def keyPressEvent(self, event):
+        if (event.key() == Qt.Key_Escape
+                and getattr(self, "_border_inspection_target", None)):
+            parent = self.parent()
+            btn = getattr(parent, "btn_inspeccionar_borde", None)
+            if btn is not None:
+                btn.setChecked(False)
+            else:
+                self.set_border_inspection_target(None)
+            event.accept()
+            return
+        return super().keyPressEvent(event)
+
     def mousePressEvent(self, event):
         # Modo temporal "Pegar en un punto": el siguiente clic izquierdo
         # fija el centro de la copia. Clic derecho cancela.
@@ -2427,6 +2637,15 @@ class DrawingView(QGraphicsView):
                 except Exception:
                     pass
 
+                event.accept()
+                return
+
+        # La consulta de bordes tiene prioridad sobre el modo Pan temporal:
+        # el clic no debe desplazar el escenario ni cambiar la seleccion.
+        if (self.read_only_select and event.button() == Qt.LeftButton
+                and getattr(self, "_border_inspection_target", None)):
+            scene_pos = self.mapToScene(event.pos())
+            if self._inspect_border_at_scene_pos(scene_pos, event.pos()):
                 event.accept()
                 return
 
@@ -4272,7 +4491,7 @@ class DrawingView(QGraphicsView):
         Limpia completamente la selección visual actual.
 
         Importante para Main_Frame:
-        en modo read_only_select se usa un overlay celeste separado
+        en modo read_only_select se usa un resaltado de doble contorno
         (_selection_overlay / _intersection_overlay). Ese overlay NO desaparece
         con scene.clearSelection(), porque no es una selección real de Qt,
         sino un QGraphicsPathItem agregado manualmente.

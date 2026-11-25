@@ -1,0 +1,125 @@
+{
+  "prueba": "OPT-02",
+  "fecha_utc": "2026-11-17T18:49:52.588026+00:00",
+  "modo": "GUI",
+  "archivo_actual": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\urban_interfaces\\application\\services\\intersection_service.py",
+  "proyecto": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\PF-01_00_escenario_30_factores.json",
+  "estado": "APROBADO_GUI",
+  "synthetic": [
+    {
+      "caso": "GEO-01",
+      "factores": 10,
+      "base": 5,
+      "exclusivas": 5,
+      "tiempo_base_original_s": 0.00102,
+      "tiempo_base_opt_s": 0.000341,
+      "por_orden_exclusivo": {
+        "2": 5
+      }
+    },
+    {
+      "caso": "GEO-02",
+      "factores": 4,
+      "base": 11,
+      "exclusivas": 1,
+      "tiempo_base_original_s": 0.001015,
+      "tiempo_base_opt_s": 0.000658,
+      "por_orden_exclusivo": {
+        "4": 1
+      }
+    },
+    {
+      "caso": "GEO-03_tangencias",
+      "factores": 3,
+      "base": 0,
+      "exclusivas": 0,
+      "tiempo_base_original_s": 0.000287,
+      "tiempo_base_opt_s": 0.000146,
+      "por_orden_exclusivo": {}
+    },
+    {
+      "caso": "GEOM_concava",
+      "factores": 4,
+      "base": 4,
+      "exclusivas": 3,
+      "tiempo_base_original_s": 0.000384,
+      "tiempo_base_opt_s": 0.000262,
+      "por_orden_exclusivo": {
+        "2": 2,
+        "3": 1
+      }
+    },
+    {
+      "caso": "orden_hasta_9",
+      "factores": 9,
+      "base": 502,
+      "exclusivas": 1,
+      "tiempo_base_original_s": 0.092695,
+      "tiempo_base_opt_s": 0.026894,
+      "por_orden_exclusivo": {
+        "9": 1
+      }
+    },
+    {
+      "caso": "aleatorio_1",
+      "factores": 18,
+      "base": 10,
+      "exclusivas": 10,
+      "tiempo_base_original_s": 0.076936,
+      "tiempo_base_opt_s": 0.000816,
+      "por_orden_exclusivo": {
+        "2": 10
+      }
+    },
+    {
+      "caso": "aleatorio_2",
+      "factores": 18,
+      "base": 14,
+      "exclusivas": 13,
+      "tiempo_base_original_s": 0.095936,
+      "tiempo_base_opt_s": 0.000979,
+      "por_orden_exclusivo": {
+        "2": 11,
+        "3": 2
+      }
+    },
+    {
+      "caso": "aleatorio_3",
+      "factores": 18,
+      "base": 9,
+      "exclusivas": 9,
+      "tiempo_base_original_s": 0.085359,
+      "tiempo_base_opt_s": 0.001297,
+      "por_orden_exclusivo": {
+        "2": 8,
+        "3": 1
+      }
+    }
+  ],
+  "json": [
+    {
+      "caso": "PF-01_00_escenario_30_factores.json",
+      "factores": 30,
+      "base": 40,
+      "exclusivas": 40,
+      "tiempo_base_original_s": 11.793843,
+      "tiempo_base_opt_s": 0.002405,
+      "por_orden_exclusivo": {
+        "2": 30,
+        "3": 10
+      }
+    }
+  ],
+  "gui": {
+    "proyecto": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\PF-01_00_escenario_30_factores.json",
+    "sha256": "e0a09a0aaffce4472f526740cbdbb625bf756072232e01ecf6bce4c1245944cc",
+    "factores": 30,
+    "interfases": 40,
+    "tiempo_carga_s": 0.283431,
+    "tiempo_servicio_original_s": 12.102726,
+    "tiempo_servicio_optimizado_s": 0.119049,
+    "modelos_bordes_wkb_identicos": true,
+    "ids_cargados_coinciden": true
+  },
+  "error": null
+}

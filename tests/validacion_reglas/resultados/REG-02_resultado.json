@@ -1,0 +1,58 @@
+{
+  "caso": "REG-02",
+  "fecha_utc": "2026-11-17T04:57:36.299892+00:00",
+  "objetivo": "Bloqueo de simulacion por regla interna obligatoria ausente y habilitacion posterior.",
+  "rutas": {
+    "origen_reg01": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\REG-01_01_configurado_2_factores.json",
+    "antes_pendiente": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\REG-02_01_pendiente.json",
+    "despues_completo": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\REG-02_02_completo.json"
+  },
+  "sha256": {
+    "origen_reg01": "be0b71787451615b16e95b42ebbe164b259ef7bc98c0cbe25cc0091500c96f67",
+    "antes_pendiente": "35d5d4548de9c00b1bd2620e249be5e4b531a5f51e260b1dd993b475b2070130",
+    "despues_completo": "23e316cbce2b7acbdbd7dca4e7b3962c5649a0beec416b8de4e692b3b77e00fd"
+  },
+  "comprobaciones": {
+    "mismo_alcance_cuatro_relaciones": {
+      "aprobado": true,
+      "detalle": "Las cuatro relaciones requeridas deben permanecer constantes."
+    },
+    "escenario_conservado": {
+      "aprobado": true,
+      "detalle": "Lienzo, figuras y factores identicos en tres etapas."
+    },
+    "interna_trazado_pendiente_antes": {
+      "aprobado": true,
+      "detalle": "La matriz Trazado|Trazado debe estar sin condiciones antes de completar."
+    },
+    "otras_tres_relaciones_completas_antes": {
+      "aprobado": true,
+      "detalle": "Las otras tres matrices mantienen reglas con condiciones."
+    },
+    "solamente_celda_objetivo_modificada_antes": {
+      "aprobado": true,
+      "detalle": "La unica alteracion del proyecto original debe ser la celda MC x OR interna de Trazado."
+    },
+    "interna_trazado_completa_despues": {
+      "aprobado": true,
+      "detalle": "La regla interna vuelve a tener condicion, intensidad 60% y probabilidad 75%."
+    },
+    "cuatro_relaciones_completas_despues": {
+      "aprobado": true,
+      "detalle": "Todas las relaciones requieren al menos una condicion en la etapa final de REG-02."
+    },
+    "snapshot_final_igual_a_reg01": {
+      "aprobado": true,
+      "detalle": "Al restaurar los valores se recupera el snapshot completo de reglas de REG-01."
+    },
+    "proyecto_final_igual_a_reg01": {
+      "aprobado": true,
+      "detalle": "El resultado final debe ser estructuralmente identico al proyecto aprobado REG-01."
+    }
+  },
+  "errores": [],
+  "evidencia_gui": "PENDIENTE_COTEJO_MANUAL",
+  "limitacion": "Este validador no observa PyQt, botones ni apertura real del simulador.",
+  "resultado_datos": "APROBADO",
+  "resultado_integral": "APROBADO_DATOS_PENDIENTE_VERIFICACION_GUI"
+}

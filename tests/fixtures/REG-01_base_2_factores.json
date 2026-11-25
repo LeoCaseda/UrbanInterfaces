@@ -1,0 +1,208 @@
+{
+    "version": "2.1",
+    "canvas_width": 800.0,
+    "canvas_height": 800.0,
+    "items": [
+        {
+            "type": "EditablePathItem",
+            "id": 1,
+            "shape_type": "Polyline",
+            "closed": true,
+            "points": [
+                [
+                    80.0,
+                    80.0
+                ],
+                [
+                    280.0,
+                    80.0
+                ],
+                [
+                    280.0,
+                    280.0
+                ],
+                [
+                    80.0,
+                    280.0
+                ]
+            ],
+            "pen_color": "#00cde8",
+            "pen_width": 3.0,
+            "item_pos": [
+                0.0,
+                0.0
+            ],
+            "handle_pens": [
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                }
+            ],
+            "edge_values": [
+                0.0,
+                0.0,
+                0.0,
+                0.0
+            ]
+        },
+        {
+            "type": "EditablePathItem",
+            "id": 2,
+            "shape_type": "Polyline",
+            "closed": true,
+            "points": [
+                [
+                    180.0,
+                    160.0
+                ],
+                [
+                    380.0,
+                    160.0
+                ],
+                [
+                    380.0,
+                    360.0
+                ],
+                [
+                    180.0,
+                    360.0
+                ]
+            ],
+            "pen_color": "#00cde8",
+            "pen_width": 3.0,
+            "item_pos": [
+                0.0,
+                0.0
+            ],
+            "handle_pens": [
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                },
+                {
+                    "color": "#00cde8",
+                    "width": 3.0
+                }
+            ],
+            "edge_values": [
+                0.0,
+                0.0,
+                0.0,
+                0.0
+            ]
+        }
+    ],
+    "factors": [
+        {
+            "factor_id": 1,
+            "tipo_factor": "Fisicos",
+            "componente": "1 - TRAZADO",
+            "nombre": "REG01_Trazado_A",
+            "tipo_rol": "Transmisor",
+            "permeabilidad": "Abierto",
+            "valoracion_social": "Alta",
+            "prev_props": {
+                "masa_critica": 4.0,
+                "orden": 4.0,
+                "calidad": 4.0,
+                "entropia": 4.0,
+                "diversidad": 4.0
+            },
+            "props": {
+                "masa_critica": 4.0,
+                "orden": 4.0,
+                "calidad": 4.0,
+                "entropia": 4.0,
+                "diversidad": 4.0
+            },
+            "coef_crecimiento": 1.0,
+            "coef_mantenimiento": 1.0,
+            "init_mode": "auto",
+            "init_trends": [
+                0,
+                0,
+                0,
+                0,
+                0
+            ],
+            "trends": [
+                0,
+                0,
+                0,
+                0,
+                0
+            ],
+            "alive": true,
+            "death_iter": null
+        },
+        {
+            "factor_id": 2,
+            "tipo_factor": "Fisicos",
+            "componente": "2 - PARCELARIO",
+            "nombre": "REG01_Parcelario_B",
+            "tipo_rol": "Transmisor",
+            "permeabilidad": "Abierto",
+            "valoracion_social": "Alta",
+            "prev_props": {
+                "masa_critica": 4.0,
+                "orden": 4.0,
+                "calidad": 4.0,
+                "entropia": 4.0,
+                "diversidad": 4.0
+            },
+            "props": {
+                "masa_critica": 4.0,
+                "orden": 4.0,
+                "calidad": 4.0,
+                "entropia": 4.0,
+                "diversidad": 4.0
+            },
+            "coef_crecimiento": 1.0,
+            "coef_mantenimiento": 1.0,
+            "init_mode": "auto",
+            "init_trends": [
+                0,
+                0,
+                0,
+                0,
+                0
+            ],
+            "trends": [
+                0,
+                0,
+                0,
+                0,
+                0
+            ],
+            "alive": true,
+            "death_iter": null
+        }
+    ],
+    "required_rules": [
+        "1 - TRAZADO|1 - TRAZADO",
+        "1 - TRAZADO|2 - PARCELARIO",
+        "2 - PARCELARIO|1 - TRAZADO",
+        "2 - PARCELARIO|2 - PARCELARIO"
+    ],
+    "rules": {}
+}

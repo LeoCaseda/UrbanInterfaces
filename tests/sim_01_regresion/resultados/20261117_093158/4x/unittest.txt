@@ -1,0 +1,17 @@
+test_factor_state_unchanged_with_neutral_coefficients (__main__.EngineTest.test_factor_state_unchanged_with_neutral_coefficients) ... ok
+test_invalid_domain_rejected (__main__.EngineTest.test_invalid_domain_rejected) ... ok
+test_multiple_emitter_clamping (__main__.EngineTest.test_multiple_emitter_clamping) ... ok
+test_neutral_and_weighted_base (__main__.EngineTest.test_neutral_and_weighted_base) ... ok
+test_no_memory_in_interface (__main__.EngineTest.test_no_memory_in_interface) ... ok
+test_one_emitter_multiple_receivers_still_clamps (__main__.EngineTest.test_one_emitter_multiple_receivers_still_clamps) ... ok
+test_opposite_impact_signs (__main__.EngineTest.test_opposite_impact_signs) ... ok
+test_probabilistic_reproducibility (__main__.EngineTest.test_probabilistic_reproducibility) ... ok
+test_registry_order_deterministic (__main__.EngineTest.test_registry_order_deterministic) ... ok
+test_role_and_permeability (__main__.EngineTest.test_role_and_permeability) ... ok
+test_single_emitter_same_in_both_modes (__main__.EngineTest.test_single_emitter_same_in_both_modes) ... ok
+test_stochastic_reference_and_diagnostics (__main__.EngineTest.test_stochastic_reference_and_diagnostics) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 0.485s
+
+OK

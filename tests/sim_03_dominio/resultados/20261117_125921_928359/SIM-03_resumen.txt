@@ -1,0 +1,19 @@
+SIM-03 · RESUMEN DE EVIDENCIA
+Motor SHA-256: ac64d21727b1b907972cd6d8199d2f58daa65073e2f050ae52ad5e3b40e341f7
+Escenarios aprobados: 12/12
+Rechazos de entrada invalida: 2/2
+Resultado motor: APROBADO
+
+Escenario                                 MC base  MC bruto  MC final   Clamps       Estado
+SAT-REG-01_3x_superior                     3.6667    7.9167    7.0000      300 APROBADO
+CP-MOT-4X-05_superior                      4.0000    8.4000    7.0000      300 APROBADO
+CP-MOT-4X-05_promedio                      4.0000    5.4667    5.4667        0 APROBADO
+4X_inferior                                4.0000   -0.4000    1.0000      300 APROBADO
+2X_superior                                3.4000   12.4000    7.0000      300 APROBADO
+2X_inferior                                3.4000   -5.6000    1.0000      300 APROBADO
+4X_cinco_propiedades_superior              4.0000    8.4000    7.0000     1500 APROBADO
+4X_cinco_propiedades_inferior              4.0000   -0.4000    1.0000     1500 APROBADO
+2X_borde_inferior_sin_clamp                1.0000    1.0000    1.0000        0 APROBADO
+2X_borde_superior_sin_clamp                7.0000    7.0000    7.0000        0 APROBADO
+1X_clamp_interno_positivo                  4.0000    8.0000    7.0000        1 APROBADO
+1X_clamp_interno_negativo                  4.0000    0.0000    1.0000        1 APROBADO

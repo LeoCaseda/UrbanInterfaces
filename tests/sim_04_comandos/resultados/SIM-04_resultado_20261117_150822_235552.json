@@ -1,0 +1,58 @@
+{
+  "caso": "SIM-04",
+  "fecha_utc": "2026-11-17T15:08:22.235552+00:00",
+  "metodologia": "Observaciones manuales de interfaz; NO instrumentación ni inspección GUI automática.",
+  "plan": "Plan de Pruebas 6.1 SIM-04, actividad 6.3",
+  "evidencia_preparacion": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\sim_04_comandos\\resultados\\SIM-04_preparacion.json",
+  "proyecto": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\SIM-04_00_trabajo.json",
+  "sha256_proyecto_actual": "23e316cbce2b7acbdbd7dca4e7b3962c5649a0beec416b8de4e692b3b77e00fd",
+  "factor_controlado": "1",
+  "ticks": {
+    "inicial": 0,
+    "detenido_1": 5,
+    "espera_1": 5,
+    "detenido_2": 13,
+    "espera_2": 13,
+    "reinicio_1": 0,
+    "nueva_corrida": 16,
+    "reinicio_2": 0
+  },
+  "propiedades_iniciales": {
+    "Masa Crítica": 4.0,
+    "Diversidad": 4.0,
+    "Orden": 4.0,
+    "Calidad": 4.0,
+    "Entropía": 4.0
+  },
+  "propiedades_reiniciadas": {
+    "Masa Crítica": 4.0,
+    "Diversidad": 4.0,
+    "Orden": 4.0,
+    "Calidad": 4.0,
+    "Entropía": 4.0
+  },
+  "observaciones": {
+    "iniciar_habilitado_tras_reinicio": true,
+    "detener_deshabilitado_tras_reinicio": true,
+    "hubo_errores": false,
+    "capturas_conservadas": true
+  },
+  "comprobaciones_sobre_observaciones": {
+    "proyecto_intacto_en_disco": "APROBADO",
+    "contador_inicial_cero": "APROBADO",
+    "iniciar_avanza_ticks": "APROBADO",
+    "detener_congela_ticks": "APROBADO",
+    "continuar_retoma_sin_reiniciar": "APROBADO",
+    "segunda_detencion_congela_ticks": "APROBADO",
+    "reinicio_restaura_tick_cero": "APROBADO",
+    "reinicio_restaura_propiedades": "APROBADO",
+    "controles_coherentes_tras_reinicio": "APROBADO",
+    "segunda_ejecucion_avanza": "APROBADO",
+    "segundo_reinicio_tick_cero": "APROBADO",
+    "sin_errores_reportados": "APROBADO",
+    "mismo_factor_identificado": "APROBADO"
+  },
+  "resultado_registro_manual": "APROBADO",
+  "resultado_integral": "PENDIENTE_COTEJO_GUI",
+  "limitacion": "El script valida consistencia del registro manual, no interacciona con PyQt ni inspecciona capturas. El cierre integral exige cotejo de las evidencias visuales."
+}

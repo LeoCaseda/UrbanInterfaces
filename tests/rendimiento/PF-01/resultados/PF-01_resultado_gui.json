@@ -1,0 +1,64 @@
+{
+  "prueba": "PF-01",
+  "fecha_utc": "2026-11-17T19:31:55.299451+00:00",
+  "estado": "APROBADO",
+  "criterio": "100 ticks con >=30 factores y resultado final pintado <=10.0s cada corrida",
+  "metodo": "time.perf_counter desde _start_demo hasta callback de Qt posterior a Paint de lbl_ticks en tick objetivo; chart.draw sincrónico",
+  "temporizador_original_no_modificado": false,
+  "intervalo_timer_final_ms": 80,
+  "tipo_temporizador_Qt": "PreciseTimer",
+  "escenario": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\PF-01_00_escenario_30_factores.json",
+  "sha256_escenario": "e0a09a0aaffce4472f526740cbdbb625bf756072232e01ecf6bce4c1245944cc",
+  "commit": "253e765a45967ddd02f07a6ae711789da10b7af1",
+  "sha256_main_frame": "5f80d7d7be8a110a0e4ee428bd4e91fca130f216cfd942ace4cccaf53e34ae40",
+  "sha256_simulation_engine": "ac64d21727b1b907972cd6d8199d2f58daa65073e2f050ae52ad5e3b40e341f7",
+  "factores": 30,
+  "interfases": 40,
+  "hardware": {
+    "cpu": "Intel64 Family 6 Model 165 Stepping 5, GenuineIntel",
+    "arquitectura": "AMD64"
+  },
+  "software": {
+    "os": "Windows-10-10.0.26300-SP0",
+    "python": "3.11.9 (tags/v3.11.9:de54cf5, Apr  2 2024, 10:12:12) [MSC v.1938 64 bit (AMD64)]",
+    "pyqt": "5.15.11",
+    "qt": "5.15.2"
+  },
+  "semilla": 12345,
+  "calentamiento_tics_fuera_medicion": 5,
+  "corridas": [
+    {
+      "corrida": 1,
+      "ticks": 100,
+      "intervalo_timer_ms": 80,
+      "tiempo_integrado_s": 8.035116,
+      "tiempo_motor_s": 0.269331,
+      "llamadas_motor": 100,
+      "pintado_tick_final_observado": true,
+      "cumple_10_s": true
+    },
+    {
+      "corrida": 2,
+      "ticks": 100,
+      "intervalo_timer_ms": 80,
+      "tiempo_integrado_s": 8.034889,
+      "tiempo_motor_s": 0.256143,
+      "llamadas_motor": 100,
+      "pintado_tick_final_observado": true,
+      "cumple_10_s": true
+    },
+    {
+      "corrida": 3,
+      "ticks": 100,
+      "intervalo_timer_ms": 80,
+      "tiempo_integrado_s": 8.032116,
+      "tiempo_motor_s": 0.261671,
+      "llamadas_motor": 100,
+      "pintado_tick_final_observado": true,
+      "cumple_10_s": true
+    }
+  ],
+  "promedio_integrado_s": 8.03404,
+  "maximo_integrado_s": 8.035116,
+  "error": null
+}

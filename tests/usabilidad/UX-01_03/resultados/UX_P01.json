@@ -1,0 +1,98 @@
+{
+  "plan": "Plan 6.1 v1.0 (12/11/2026)",
+  "version_registro": "1.0",
+  "sesion": "UX_P01",
+  "participante_anonimo": "P01",
+  "fecha_creacion_utc": "2026-11-24T23:15:40.977755+00:00",
+  "observador": "",
+  "entorno": {
+    "sistema": "Windows-10-10.0.26300-SP0",
+    "python": "3.10.11",
+    "commit": "253e765a45967ddd02f07a6ae711789da10b7af1",
+    "sha256_main_frame": "5f80d7d7be8a110a0e4ee428bd4e91fca130f216cfd942ace4cccaf53e34ae40",
+    "sha256_simulation_engine": "ac64d21727b1b907972cd6d8199d2f58daa65073e2f050ae52ad5e3b40e341f7",
+    "manual_entregado": true,
+    "manual_identificacion": "04_Guia_breve_permitida_UX01"
+  },
+  "consentimiento": {
+    "participacion": true,
+    "grabacion_autorizada": true,
+    "nota": "La grabación es opcional; no se realiza sin autorización explícita."
+  },
+  "ux01": {
+    "inicio_utc": null,
+    "fin_utc": null,
+    "duracion_segundos": null,
+    "hitos": {
+      "tres_factores_creados": null,
+      "datos_completados": null,
+      "reglas_configuradas": null,
+      "simulacion_ejecutada": null,
+      "resultados_consultados": null
+    },
+    "ayuda_humana_adicional": null,
+    "bloqueo_tecnico": null,
+    "observaciones": "",
+    "capturas": []
+  },
+  "ux02": {
+    "escenario_y_regla": "",
+    "cambio_interpretable": null,
+    "bloqueo_tecnico": null,
+    "preguntas": {
+      "nia": {
+        "respuesta_literal": "",
+        "adecuada_segun_observador": null
+      },
+      "propiedades": {
+        "respuesta_literal": "",
+        "adecuada_segun_observador": null
+      },
+      "regla": {
+        "respuesta_literal": "",
+        "adecuada_segun_observador": null
+      },
+      "limites": {
+        "respuesta_literal": "",
+        "adecuada_segun_observador": null
+      }
+    },
+    "observaciones": "",
+    "capturas": []
+  },
+  "ux03": {
+    "perfil_limpio": null,
+    "procedimiento_perfil_limpio": "",
+    "bloqueo_tecnico": null,
+    "modulos": {
+      "LoginFrame": {
+        "accesible": null,
+        "legible": null,
+        "control_visible": null,
+        "continuar_sin_bloqueo": null
+      },
+      "DrawingFrame": {
+        "accesible": null,
+        "legible": null,
+        "control_visible": null,
+        "continuar_sin_bloqueo": null
+      },
+      "Reglas": {
+        "accesible": null,
+        "legible": null,
+        "control_visible": null,
+        "continuar_sin_bloqueo": null
+      },
+      "MainFrame": {
+        "accesible": null,
+        "legible": null,
+        "control_visible": null,
+        "continuar_sin_bloqueo": null
+      }
+    },
+    "omitir_global_sin_bloqueo": null,
+    "observaciones": "",
+    "capturas": []
+  },
+  "observaciones_generales": ""
+}

@@ -1,0 +1,151 @@
+{
+  "format": "sim02_engine_fixture_v1",
+  "case": "SIM-02",
+  "description": "Escenario sintetico 4x controlado sobre el motor real. Tres emisores dirigidos de masa critica y un receptor. No es un proyecto de la interfaz grafica.",
+  "ticks": 300,
+  "engine_options": {
+    "average_external_by_emitters": false,
+    "border_factor": 1.0
+  },
+  "factors": [
+    {
+      "id": 1,
+      "component": "1 - TRAZADO",
+      "role": "Gestor",
+      "permeability": "Abierto",
+      "name": "SIM02_Factor_1",
+      "growth": 1.0,
+      "maintenance": 1.0,
+      "props": {
+        "masa_critica": 3.0,
+        "orden": 4.0,
+        "calidad": 4.0,
+        "entropia": 4.0,
+        "diversidad": 4.0
+      },
+      "trends": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 2,
+      "component": "2 - PARCELARIO",
+      "role": "Productor",
+      "permeability": "Abierto",
+      "name": "SIM02_Factor_2",
+      "growth": 1.0,
+      "maintenance": 1.0,
+      "props": {
+        "masa_critica": 4.0,
+        "orden": 4.0,
+        "calidad": 4.0,
+        "entropia": 4.0,
+        "diversidad": 4.0
+      },
+      "trends": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 3,
+      "component": "3 - DENSIDAD EDILICIA",
+      "role": "Transmisor",
+      "permeability": "Abierto",
+      "name": "SIM02_Factor_3",
+      "growth": 1.0,
+      "maintenance": 1.0,
+      "props": {
+        "masa_critica": 5.0,
+        "orden": 4.0,
+        "calidad": 4.0,
+        "entropia": 4.0,
+        "diversidad": 4.0
+      },
+      "trends": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 4,
+      "component": "4 - TIPOLOGÍA EDILICIA",
+      "role": "Transmisor",
+      "permeability": "Abierto",
+      "name": "SIM02_Factor_4",
+      "growth": 1.0,
+      "maintenance": 1.0,
+      "props": {
+        "masa_critica": 6.0,
+        "orden": 4.0,
+        "calidad": 4.0,
+        "entropia": 4.0,
+        "diversidad": 4.0
+      },
+      "trends": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "intersections": [
+    {
+      "parent_ids": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "exclusive": true,
+      "area": 10000.0
+    }
+  ],
+  "rules": [
+    {
+      "source_id": 1,
+      "target_id": 4,
+      "row": 1,
+      "column": 1,
+      "sign": 1,
+      "driver_property": 1,
+      "required_trend": 0,
+      "intensity": 0.2,
+      "probability": 0.5
+    },
+    {
+      "source_id": 2,
+      "target_id": 4,
+      "row": 1,
+      "column": 1,
+      "sign": 1,
+      "driver_property": 1,
+      "required_trend": 0,
+      "intensity": 0.2,
+      "probability": 0.5
+    },
+    {
+      "source_id": 3,
+      "target_id": 4,
+      "row": 1,
+      "column": 1,
+      "sign": 1,
+      "driver_property": 1,
+      "required_trend": 0,
+      "intensity": 0.2,
+      "probability": 0.5
+    }
+  ]
+}

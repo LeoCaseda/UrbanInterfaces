@@ -1,0 +1,144 @@
+{
+  "prueba": "PF-03",
+  "fecha_utc": "2026-11-24T19:14:17.011925+00:00",
+  "estado": "APROBADO_GUI_SIMULACION",
+  "alcance": "Carga + reconstrucción de interfases + simulación. La edición se certifica por separado.",
+  "escenario": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\PF-03_01_editado.json",
+  "sha256_escenario": "7867a3df34cd5fa8808fa16835af0b2e2f1ef322980581cf5beb9695faf21bc3",
+  "commit": "253e765a45967ddd02f07a6ae711789da10b7af1",
+  "sha256_main_frame": "5f80d7d7be8a110a0e4ee428bd4e91fca130f216cfd942ace4cccaf53e34ae40",
+  "sha256_simulation_engine": "ac64d21727b1b907972cd6d8199d2f58daa65073e2f050ae52ad5e3b40e341f7",
+  "factores": 50,
+  "interfases": 50,
+  "ticks_objetivo": 25,
+  "ticks_realizados": 25,
+  "temporizador_ms": 80,
+  "tiempo_carga_s": 0.669759,
+  "tiempo_simulacion_s": 2.05571,
+  "tiempo_motor_s": 0.249708,
+  "llamadas_motor": 25,
+  "pintado_final_observado": true,
+  "memoria_fuente": "RSS/working set del proceso (psutil o API del sistema)",
+  "memoria_mb": {
+    "antes_de_crear_ventana": 73.543,
+    "antes_de_cargar": 97.992,
+    "al_cargar": 109.93,
+    "al_finalizar": 115.059,
+    "maxima_observada": 115.059
+  },
+  "memoria_por_tick": [
+    {
+      "tick": 1,
+      "rss_mb": 114.953
+    },
+    {
+      "tick": 2,
+      "rss_mb": 114.957
+    },
+    {
+      "tick": 3,
+      "rss_mb": 114.961
+    },
+    {
+      "tick": 4,
+      "rss_mb": 114.961
+    },
+    {
+      "tick": 5,
+      "rss_mb": 114.965
+    },
+    {
+      "tick": 6,
+      "rss_mb": 114.965
+    },
+    {
+      "tick": 7,
+      "rss_mb": 114.973
+    },
+    {
+      "tick": 8,
+      "rss_mb": 114.973
+    },
+    {
+      "tick": 9,
+      "rss_mb": 114.977
+    },
+    {
+      "tick": 10,
+      "rss_mb": 114.984
+    },
+    {
+      "tick": 11,
+      "rss_mb": 114.984
+    },
+    {
+      "tick": 12,
+      "rss_mb": 114.984
+    },
+    {
+      "tick": 13,
+      "rss_mb": 114.988
+    },
+    {
+      "tick": 14,
+      "rss_mb": 114.992
+    },
+    {
+      "tick": 15,
+      "rss_mb": 115.004
+    },
+    {
+      "tick": 16,
+      "rss_mb": 115.004
+    },
+    {
+      "tick": 17,
+      "rss_mb": 115.012
+    },
+    {
+      "tick": 18,
+      "rss_mb": 115.016
+    },
+    {
+      "tick": 19,
+      "rss_mb": 115.02
+    },
+    {
+      "tick": 20,
+      "rss_mb": 115.02
+    },
+    {
+      "tick": 21,
+      "rss_mb": 115.027
+    },
+    {
+      "tick": 22,
+      "rss_mb": 115.035
+    },
+    {
+      "tick": 23,
+      "rss_mb": 115.039
+    },
+    {
+      "tick": 24,
+      "rss_mb": 115.043
+    },
+    {
+      "tick": 25,
+      "rss_mb": 115.059
+    }
+  ],
+  "entorno": {
+    "os": "Windows-10-10.0.26300-SP0",
+    "python": "3.10.11 (tags/v3.10.11:7d4cc5a, Apr  5 2023, 00:38:17) [MSC v.1929 64 bit (AMD64)]",
+    "pyqt": "5.15.11",
+    "qt": "5.15.2"
+  },
+  "error": null,
+  "limitaciones": [
+    "PF-03 no exige tiempo máximo ni memoria máxima: se registran con fines diagnósticos.",
+    "El evento Paint de Qt no demuestra observación fotométrica del monitor.",
+    "El escenario añade 10 interfases de parejas, no evalúa explosión combinatoria de 50 factores.",
+    "La edición debe hacerse y guardarse en el editor antes de esta ejecución."
+  ]
+}

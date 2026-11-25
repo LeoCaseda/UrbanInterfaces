@@ -1,0 +1,17 @@
+test_2x_base_y_rol (__main__.Motor2x3xTests.test_2x_base_y_rol) ... ok
+test_2x_permeabilidad (__main__.Motor2x3xTests.test_2x_permeabilidad) ... ok
+test_2x_signo (__main__.Motor2x3xTests.test_2x_signo) ... ok
+test_3x_base_y_rol (__main__.Motor2x3xTests.test_3x_base_y_rol) ... ok
+test_3x_dos_emisores (__main__.Motor2x3xTests.test_3x_dos_emisores) ... ok
+test_3x_impactos_contrarios (__main__.Motor2x3xTests.test_3x_impactos_contrarios) ... ok
+test_3x_promedio_versus_suma (__main__.Motor2x3xTests.test_3x_promedio_versus_suma) ... ok
+test_3x_receptor_cerrado (__main__.Motor2x3xTests.test_3x_receptor_cerrado) ... ok
+test_falla_de_dominio (__main__.Motor2x3xTests.test_falla_de_dominio) ... ok
+test_independencia_orden_registro (__main__.Motor2x3xTests.test_independencia_orden_registro) ... ok
+test_saturacion_diagnosticada (__main__.Motor2x3xTests.test_saturacion_diagnosticada) ... ok
+test_un_emisor_dos_receptores (__main__.Motor2x3xTests.test_un_emisor_dos_receptores) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 0.012s
+
+OK

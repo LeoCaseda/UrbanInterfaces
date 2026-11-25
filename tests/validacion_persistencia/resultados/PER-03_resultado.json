@@ -1,0 +1,198 @@
+{
+  "caso": "PER-03",
+  "fecha_utc": "2026-11-17T03:35:22+00:00",
+  "alcance": "Comparación estructural de A antes/después del guardado en 3D y B antes/después de cambio de proyecto y alternancia 2D/3D.",
+  "limitacion": "Los JSON no certifican la vista activa, ausencia de restos visuales de A, ni eventos Qt; requieren capturas y ejecución manual.",
+  "referencia_a": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\fixtures\\GEO-01_Fixture_10_factores_5_pares.json",
+  "guardado_a_3d": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\PER-03_A_guardado_3D.json",
+  "referencia_b": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\PER-01_01_guardado.json",
+  "guardado_b_2d": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\PER-03_B_reabierto_2D.json",
+  "comparaciones": {
+    "A": {
+      "nombre": "A: guardado desde vista 3D",
+      "original": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\fixtures\\GEO-01_Fixture_10_factores_5_pares.json",
+      "guardado": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\PER-03_A_guardado_3D.json",
+      "sha256_original": "5683458793046867fa3b0553b0cb438ca11763837d50e9eb6ae4b4cf236683a7",
+      "sha256_guardado": "4de00667eb6be5914a2e113858506ff94654a5219612b89b8ef5f73fa30c692a",
+      "num_figuras_original": 10,
+      "num_figuras_guardadas": 10,
+      "num_factores_original": 10,
+      "num_factores_guardados": 10,
+      "ids_figuras": {
+        "origen": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10"
+        ],
+        "guardado": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10"
+        ]
+      },
+      "ids_factores": {
+        "origen": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10"
+        ],
+        "guardado": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10"
+        ]
+      },
+      "diferencias_de_contenido": [],
+      "normalizaciones_admitidas_y_verificadas": {
+        "required_rules": {
+          "fundamento": "GEO-01: cinco pares aislados, cuatro componentes con relaciones propias",
+          "referencia": [
+            "1 - TRAZADO|1 - TRAZADO",
+            "1 - TRAZADO|2 - PARCELARIO",
+            "1 - TRAZADO|3 - DENSIDAD EDILICIA",
+            "1 - TRAZADO|4 - TIPOLOGÍA EDILICIA",
+            "2 - PARCELARIO|1 - TRAZADO",
+            "2 - PARCELARIO|2 - PARCELARIO",
+            "2 - PARCELARIO|3 - DENSIDAD EDILICIA",
+            "2 - PARCELARIO|4 - TIPOLOGÍA EDILICIA",
+            "3 - DENSIDAD EDILICIA|1 - TRAZADO",
+            "3 - DENSIDAD EDILICIA|2 - PARCELARIO",
+            "3 - DENSIDAD EDILICIA|3 - DENSIDAD EDILICIA",
+            "3 - DENSIDAD EDILICIA|4 - TIPOLOGÍA EDILICIA",
+            "4 - TIPOLOGÍA EDILICIA|1 - TRAZADO",
+            "4 - TIPOLOGÍA EDILICIA|2 - PARCELARIO",
+            "4 - TIPOLOGÍA EDILICIA|3 - DENSIDAD EDILICIA",
+            "4 - TIPOLOGÍA EDILICIA|4 - TIPOLOGÍA EDILICIA"
+          ],
+          "derivadas": [
+            "1 - TRAZADO|1 - TRAZADO",
+            "2 - PARCELARIO|2 - PARCELARIO",
+            "3 - DENSIDAD EDILICIA|3 - DENSIDAD EDILICIA",
+            "4 - TIPOLOGÍA EDILICIA|4 - TIPOLOGÍA EDILICIA"
+          ]
+        }
+      },
+      "campos_de_vista_informativos": {},
+      "plano_original": {
+        "declarado": false,
+        "ruta_relativa": null,
+        "accesible": null,
+        "sha256": null
+      },
+      "plano_guardado": {
+        "declarado": false,
+        "ruta_relativa": null,
+        "accesible": null,
+        "sha256": null
+      },
+      "comprobaciones": {
+        "figuras_y_factores_sin_perdidas_ni_duplicados": true,
+        "contenido_funcional_conservado": true,
+        "presencia_del_plano_conservada": true,
+        "reglas_requeridas_geo01_coherentes": true,
+        "otros_metadatos_conservados": true
+      },
+      "resultado": "APROBADO"
+    },
+    "B": {
+      "nombre": "B: reapertura y guardado desde vista 2D",
+      "original": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\PER-01_01_guardado.json",
+      "guardado": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\PER-03_B_reabierto_2D.json",
+      "sha256_original": "5e701924851ceb280c6861ffd1e0066456bffe6fa9e3cde4f09836acfe659ea8",
+      "sha256_guardado": "ba997a479f4049475a2dcd6a309d7dd3038cf33c3d2233e655a2c7ccdb310eab",
+      "num_figuras_original": 2,
+      "num_figuras_guardadas": 2,
+      "num_factores_original": 2,
+      "num_factores_guardados": 2,
+      "ids_figuras": {
+        "origen": [
+          "2",
+          "3"
+        ],
+        "guardado": [
+          "2",
+          "3"
+        ]
+      },
+      "ids_factores": {
+        "origen": [
+          "2",
+          "3"
+        ],
+        "guardado": [
+          "2",
+          "3"
+        ]
+      },
+      "diferencias_de_contenido": [],
+      "normalizaciones_admitidas_y_verificadas": {},
+      "campos_de_vista_informativos": {},
+      "plano_original": {
+        "declarado": true,
+        "ruta_relativa": true,
+        "ruta_declarada": "PER-01_01_guardado_assets/plano_base.jpg",
+        "ruta_resuelta": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\PER-01_01_guardado_assets\\plano_base.jpg",
+        "accesible": true,
+        "sha256": "6d1f6928c7d43591a41bd102992c83cc7a427e0d9adfffe989d2458e0f67db6a"
+      },
+      "plano_guardado": {
+        "declarado": true,
+        "ruta_relativa": true,
+        "ruta_declarada": "PER-03_B_reabierto_2D_assets/plano_base.jpg",
+        "ruta_resuelta": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\PER-03_B_reabierto_2D_assets\\plano_base.jpg",
+        "accesible": true,
+        "sha256": "6d1f6928c7d43591a41bd102992c83cc7a427e0d9adfffe989d2458e0f67db6a"
+      },
+      "comprobaciones": {
+        "figuras_y_factores_sin_perdidas_ni_duplicados": true,
+        "contenido_funcional_conservado": true,
+        "presencia_del_plano_conservada": true,
+        "plano_original_accesible": true,
+        "plano_guardado_accesible": true,
+        "referencias_de_plano_relativas": true,
+        "mismo_contenido_plano": true,
+        "otros_metadatos_conservados": true
+      },
+      "resultado": "APROBADO"
+    }
+  },
+  "comprobaciones_globales": {
+    "A_contiene_diez_figuras_y_factores": true,
+    "B_contiene_dos_figuras_y_factores": true,
+    "A_y_B_son_escenarios_diferentes": true,
+    "A_sin_plano_y_B_con_plano": true,
+    "A_guardado_fiel_a_A": true,
+    "B_reabierto_fiel_a_B": true
+  },
+  "evidencia_gui": "PENDIENTE_COTEJO_MANUAL",
+  "resultado_datos": "APROBADO",
+  "resultado_integral": "APROBADO_DATOS_PENDIENTE_VERIFICACION_GUI"
+}

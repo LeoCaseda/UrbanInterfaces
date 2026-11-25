@@ -1,0 +1,9 @@
+{
+  "caso": "SIM-04",
+  "fecha_utc": "2026-11-17T13:18:14.857820+00:00",
+  "referencia_original": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\REG-02_02_completo.json",
+  "proyecto_de_trabajo": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\SIM-04_00_trabajo.json",
+  "sha256_referencia": "23e316cbce2b7acbdbd7dca4e7b3962c5649a0beec416b8de4e692b3b77e00fd",
+  "sha256_trabajo": "23e316cbce2b7acbdbd7dca4e7b3962c5649a0beec416b8de4e692b3b77e00fd",
+  "nota": "Copia byte a byte, no se modificó la referencia REG-02."
+}

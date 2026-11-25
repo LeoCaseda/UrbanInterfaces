@@ -1,0 +1,115 @@
+{
+  "prueba": "OPT-02",
+  "fecha_utc": "2026-11-17T18:48:51.620793+00:00",
+  "modo": "ALGEBRA_GEOMETRICA",
+  "archivo_actual": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\urban_interfaces\\application\\services\\intersection_service.py",
+  "proyecto": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\PF-01_00_escenario_30_factores.json",
+  "estado": "APROBADO_DIFERENCIAL_SIN_GUI",
+  "synthetic": [
+    {
+      "caso": "GEO-01",
+      "factores": 10,
+      "base": 5,
+      "exclusivas": 5,
+      "tiempo_base_original_s": 0.001025,
+      "tiempo_base_opt_s": 0.000338,
+      "por_orden_exclusivo": {
+        "2": 5
+      }
+    },
+    {
+      "caso": "GEO-02",
+      "factores": 4,
+      "base": 11,
+      "exclusivas": 1,
+      "tiempo_base_original_s": 0.001027,
+      "tiempo_base_opt_s": 0.000637,
+      "por_orden_exclusivo": {
+        "4": 1
+      }
+    },
+    {
+      "caso": "GEO-03_tangencias",
+      "factores": 3,
+      "base": 0,
+      "exclusivas": 0,
+      "tiempo_base_original_s": 0.000317,
+      "tiempo_base_opt_s": 0.00015,
+      "por_orden_exclusivo": {}
+    },
+    {
+      "caso": "GEOM_concava",
+      "factores": 4,
+      "base": 4,
+      "exclusivas": 3,
+      "tiempo_base_original_s": 0.000403,
+      "tiempo_base_opt_s": 0.000268,
+      "por_orden_exclusivo": {
+        "2": 2,
+        "3": 1
+      }
+    },
+    {
+      "caso": "orden_hasta_9",
+      "factores": 9,
+      "base": 502,
+      "exclusivas": 1,
+      "tiempo_base_original_s": 0.10776,
+      "tiempo_base_opt_s": 0.031393,
+      "por_orden_exclusivo": {
+        "9": 1
+      }
+    },
+    {
+      "caso": "aleatorio_1",
+      "factores": 18,
+      "base": 10,
+      "exclusivas": 10,
+      "tiempo_base_original_s": 0.099859,
+      "tiempo_base_opt_s": 0.001357,
+      "por_orden_exclusivo": {
+        "2": 10
+      }
+    },
+    {
+      "caso": "aleatorio_2",
+      "factores": 18,
+      "base": 14,
+      "exclusivas": 13,
+      "tiempo_base_original_s": 0.115691,
+      "tiempo_base_opt_s": 0.001113,
+      "por_orden_exclusivo": {
+        "2": 11,
+        "3": 2
+      }
+    },
+    {
+      "caso": "aleatorio_3",
+      "factores": 18,
+      "base": 9,
+      "exclusivas": 9,
+      "tiempo_base_original_s": 0.090153,
+      "tiempo_base_opt_s": 0.001097,
+      "por_orden_exclusivo": {
+        "2": 8,
+        "3": 1
+      }
+    }
+  ],
+  "json": [
+    {
+      "caso": "PF-01_00_escenario_30_factores.json",
+      "factores": 30,
+      "base": 40,
+      "exclusivas": 40,
+      "tiempo_base_original_s": 12.363956,
+      "tiempo_base_opt_s": 0.002545,
+      "por_orden_exclusivo": {
+        "2": 30,
+        "3": 10
+      }
+    }
+  ],
+  "gui": null,
+  "error": null
+}
