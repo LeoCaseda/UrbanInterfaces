@@ -1,31 +1,31 @@
 {
   "caso": "PER-01",
-  "fecha_utc": "2026-11-16T19:58:01+00:00",
+  "fecha_utc": "2026-12-09T21:20:53+00:00",
   "proposito": "Guardar mediante la aplicacion, cerrar y recuperar un proyecto con plano, factores y bordes personalizados.",
   "metodo": "Comparacion de los tres proyectos JSON y sus recursos reales con SHA-256.",
   "alcance": "Prueba estructural; la apertura real, el cierre y la respuesta grafica deben verificarse mediante capturas del usuario.",
   "tolerancia_numerica": 1e-08,
   "archivos": {
     "original": {
-      "ruta": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\fixtures\\EDI-03_01_valido.json",
+      "ruta": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\PER-01_01_guardado.json",
       "existe": true,
-      "sha256": "cd07ddefea0c1a844403eac96021c0e3dfc0f500b66f92316cb542ed489cc8ce",
+      "sha256": "5e701924851ceb280c6861ffd1e0066456bffe6fa9e3cde4f09836acfe659ea8",
       "version": "2.1",
       "cantidad_figuras": 2,
       "cantidad_factores": 2
     },
     "guardado": {
-      "ruta": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\PER-01_01_guardado.json",
+      "ruta": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\PER-01_05_con_reglas.json",
       "existe": true,
-      "sha256": "549083d1ff03d3dc9833006806dc0a5c7d206bf6f5f1304d95fd57936ff049c0",
+      "sha256": "21fab38916b6839a27e0ae762864798b19692922b48460d9fd32825a299e0493",
       "version": "2.1",
       "cantidad_figuras": 2,
       "cantidad_factores": 2
     },
     "reabierto": {
-      "ruta": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\PER-01_02_reabierto.json",
+      "ruta": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\PER-01_06_con_reglas_reabierto.json",
       "existe": true,
-      "sha256": "37d6076131ccff0cd0c12a442369edc2fcbb981988e375197d2117385e8872c8",
+      "sha256": "20a4c5aaec7c877f235aa51d0bf1a63ccf60b43afe810f07626ad4468578b4fd",
       "version": "2.1",
       "cantidad_figuras": 2,
       "cantidad_factores": 2
@@ -34,24 +34,24 @@
   "recursos": {
     "original": {
       "declarado": true,
-      "ruta_declarada": "EDI-03_01_valido_assets/plano_base.jpg",
-      "ruta_resuelta": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\tests\\fixtures\\EDI-03_01_valido_assets\\plano_base.jpg",
+      "ruta_declarada": "PER-01_01_guardado_assets/plano_base.jpg",
+      "ruta_resuelta": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\PER-01_01_guardado_assets\\plano_base.jpg",
       "existe": true,
       "sha256": "6d1f6928c7d43591a41bd102992c83cc7a427e0d9adfffe989d2458e0f67db6a",
       "es_relativa": true
     },
     "guardado": {
       "declarado": true,
-      "ruta_declarada": "PER-01_01_guardado_assets/plano_base.jpg",
-      "ruta_resuelta": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\PER-01_01_guardado_assets\\plano_base.jpg",
+      "ruta_declarada": "PER-01_05_con_reglas_assets/plano_base.jpg",
+      "ruta_resuelta": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\PER-01_05_con_reglas_assets\\plano_base.jpg",
       "existe": true,
       "sha256": "6d1f6928c7d43591a41bd102992c83cc7a427e0d9adfffe989d2458e0f67db6a",
       "es_relativa": true
     },
     "reabierto": {
       "declarado": true,
-      "ruta_declarada": "PER-01_02_reabierto_assets/plano_base.jpg",
-      "ruta_resuelta": "C:\\Users\\leoca\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\PER-01_02_reabierto_assets\\plano_base.jpg",
+      "ruta_declarada": "PER-01_06_con_reglas_reabierto_assets/plano_base.jpg",
+      "ruta_resuelta": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\PER-01_06_con_reglas_reabierto_assets\\plano_base.jpg",
       "existe": true,
       "sha256": "6d1f6928c7d43591a41bd102992c83cc7a427e0d9adfffe989d2458e0f67db6a",
       "es_relativa": true

@@ -36,6 +36,10 @@ class SimulationEngine:
     - clamp final usado solo como salvaguarda computacional y diagnosticado.
     """
 
+    # Versión explícita del modelo matemático utilizado en los registros.
+    # Debe incrementarse cuando cambien las ecuaciones o el orden de actualización.
+    MODEL_VERSION = "1.1"
+
     def __init__(
         self,
         factor_registry: FactorRegistry,

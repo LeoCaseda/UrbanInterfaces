@@ -1,6 +1,6 @@
 {
   "caso": "REG-03",
-  "fecha_utc": "2026-11-17T05:18:06.645249+00:00",
+  "fecha_utc": "2026-12-09T21:29:18.195899+00:00",
   "referencia_plan": "REG-03 · Signo, tendencia y probabilidad; Plan 6.1",
   "rutas": {
     "referencia": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\projects\\REG-03_01_referencia.json",
@@ -10,7 +10,7 @@
   "sha256": {
     "referencia": "77362b9694b847911ff8df103b6ac93cf2cca8c9f4a8fa998d042417bc5f6721",
     "signos_tendencias": "7339762d5c694fd8809e89df122c6919863fd4dfe9e13bb3246c3d36e6a5a22f",
-    "probabilidad": "fee74c0812303a02a02b5968bfb7a7ffb691c2869c5615504624642f920d6643"
+    "probabilidad": "e43a4793be79501482963663cf4b1e962d783d4b148f405ec2e0334aab0ed9c5"
   },
   "comprobaciones": {
     "escenario_y_factores_intactos": {
@@ -121,7 +121,7 @@
   "nota": "Las tendencias para el calculo aislado se fijan como condiciones controladas; no equivalen al tick 1 de la GUI, que recalcula tendencias.",
   "motor_real": {
     "ruta": "C:\\Users\\Leo\\OneDrive\\Escritorio\\Proyecto de Investigacion\\nuevaversion-proyecto\\urban_interfaces\\simulation\\simulation_engine.py",
-    "sha256": "ac64d21727b1b907972cd6d8199d2f58daa65073e2f050ae52ad5e3b40e341f7"
+    "sha256": "ae735c10c060f2b6d6c737b6c6c11e5b40bb24371f3db34a0ccc237b2bda12be"
   },
   "resultado_datos": "APROBADO",
   "resultado_integral": "APROBADO_DATOS_PENDIENTE_VERIFICACION_GUI"

@@ -136,8 +136,10 @@ class CustomFileSelector(QDialog):
                 dirs.append(item)
             else:
                 if self.file_filter:
-                    ext = os.path.splitext(item)[1].lower()
-                    if ext in self.file_filter:
+                    lower_name = item.lower()
+                    # Admitir extensiones compuestas como .uirun.json, además
+                    # de extensiones simples (.json, .png, etc.).
+                    if any(lower_name.endswith(ext.lower()) for ext in self.file_filter):
                         files.append(item)
                 else:
                     files.append(item)

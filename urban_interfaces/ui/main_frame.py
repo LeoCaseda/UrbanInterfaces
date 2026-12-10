@@ -1,20 +1,30 @@
 import gc
+import secrets
+import uuid
+from copy import deepcopy
+from datetime import datetime, timezone
+from pathlib import Path
 from PyQt5.QtCore import Qt, QTimer, pyqtSignal, QSettings
 from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import (
     QWidget, QLabel, QPushButton, QLineEdit, QVBoxLayout, QHBoxLayout, QSplitter,
     QFrame, QSizePolicy, QComboBox, QGroupBox, QGridLayout, QSpacerItem, QSpinBox,
-    QStyleFactory, QFileDialog, QMessageBox, QScrollArea, QInputDialog, QDialog, QPlainTextEdit
+    QStyleFactory, QFileDialog as QtFileDialog, QMessageBox, QScrollArea, QInputDialog, QDialog, QPlainTextEdit
 )
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
 import matplotlib.pyplot as plt 
 from ..core.graphics.drawing_view import DrawingView
 from ..simulation.simulation_engine import SimulationEngine
+from ..simulation.simulation_history_recorder import SimulationHistoryRecorder
+from ..simulation.simulation_run_result import SimulationRunResult
 from ..core.models.factor_model import role_weight
 from ..core.models.metricas_vinculo import calcular_permeabilidad_interfase
 from ..core.models.metricas_borde import resumen_borde_factor, resumen_borde_interfase
 from ..persistence.project_repository import ProjectRepository, ProjectRepositoryError
+from ..persistence.simulation_run_repository import SimulationRunRepository, SimulationRunRepositoryError
+from ..application.services.scenario_comparison_service import ScenarioComparisonService, ScenarioComparisonError
+from .dialogs.scenario_comparison_dialog import ScenarioComparisonDialog
 from .dialogs.custom_file_dialog import CustomFileSelector as QFileDialog
 import json
 import os
@@ -222,18 +232,27 @@ class Main_Frame(QWidget):
 
         self.simulation_engine = None
         self.project_loaded = False
+        self._next_simulation_seed = None
 
         # Acceso centralizado a la persistencia de proyectos.
         # Toda apertura pasa por ProjectRepository para validar primero el JSON
         # y su estructura antes de modificar el estado de Main_Frame.
         self.project_repository = ProjectRepository()
+        self.simulation_run_repository = SimulationRunRepository()
+        self.scenario_comparison_service = ScenarioComparisonService()
 
         # Guarda las condiciones iniciales del escenario actualmente aplicado.
         self._scenario_snapshot = None
 
+        # Registro de la corrida actual y ejecuciones finalizadas en memoria.
+        # Los resultados se persisten en archivos .uirun.json independientes.
+        self._simulation_history_recorder = None
+        self._completed_simulation_runs = []
+
         # Ruta del proyecto cargado actualmente.
         # Sirve para sugerir nombre al guardar.
         self._current_project_path = None
+        self._tutorial_example_name = None
 
         # Si Main_Frame fue abierta desde Login_Frame con un proyecto concreto,
         # se carga de forma diferida cuando toda la interfaz ya está construida.
@@ -294,10 +313,10 @@ class Main_Frame(QWidget):
         self.btn_tutorial_example = QPushButton("Abrir ejemplo didáctico")
         self.btn_tutorial_example.setObjectName("Ghost")
         self.btn_tutorial_example.setToolTip(
-            "Carga el proyecto de práctica con tres factores y una interfase. "
+            "Carga el caso Pedro Vittori (20 %): tres factores y tres interfases. "
             "No modifica el archivo original del ejemplo."
         )
-        self.btn_tutorial_example.clicked.connect(self._load_tutorial_example)
+        self.btn_tutorial_example.clicked.connect(lambda: self._load_tutorial_example())
         lyt_controls.addWidget(self.btn_tutorial_example)
 
         # 1. Archivo
@@ -308,8 +327,12 @@ class Main_Frame(QWidget):
         self.cmb_archivo.addItems([
             "Seleccione una opción",
             "Abrir proyecto...",
+            "Abrir variante didáctica (10 %)...",
             "Guardar proyecto...",
-            "Cargar reglas..."
+            "Cargar reglas...",
+            "Guardar resultados de simulación...",
+            "Comparar escenarios...",
+            "Reutilizar semilla de una ejecución..."
         ])
 
         self.btn_archivo_apply = QPushButton("Aplicar")
@@ -889,9 +912,11 @@ class Main_Frame(QWidget):
                 return
             self._tutorial_factor_selection_count += 1
 
-    def _load_tutorial_example(self):
-        """Abre el ejemplo sin tocar el original; solicita permiso para reemplazar escena."""
-        example = resource_path("tutorial", "proyecto_practica.json")
+    def _load_tutorial_example(self, *, alternative=False):
+        """Abre una copia de Pedro Vittori sin asociarla al archivo de recursos."""
+        filename = "proyecto_practica_10.json" if alternative else "proyecto_practica.json"
+        intensity = 10 if alternative else 20
+        example = resource_path("tutorial", filename)
         if not example.is_file():
             QMessageBox.warning(
                 self, "Proyecto de ejemplo",
@@ -914,12 +939,13 @@ class Main_Frame(QWidget):
         if success:
             # El ejemplo se ofrece para aprendizaje, NO como destino de guardado.
             self._current_project_path = None
-            self.setWindowTitle("Interfaz de Simulación - Ejemplo didáctico (sin guardar)")
+            self._tutorial_example_name = f"Vittori_Intensidad_{intensity}.json"
+            self.setWindowTitle(f"Interfaz de Simulación - Pedro Vittori ({intensity} %, sin guardar)")
             self._update_properties_panel({})
             QMessageBox.information(
                 self, "Proyecto de práctica cargado",
-                "El plano de práctica está listo. Seleccioná un factor en el lienzo "
-                "y después la zona donde se superponen dos figuras.\n\n"
+                f"Caso Pedro Vittori: intensidad del {intensity} %. "
+                "Seleccioná Uso1, Simbol1 o Flujo1 y después la interfase triple I:1-2-3.\n\n"
                 "El ejemplo original no se modifica."
             )
         return success
@@ -931,7 +957,8 @@ class Main_Frame(QWidget):
                 "title": "Preparar un escenario",
                 "description": (
                     "Para practicar podés cargar tu propio proyecto o pulsar Abrir ejemplo "
-                    "didáctico. El ejemplo contiene tres factores y una zona de intersección. "
+                    "didáctico (Pedro Vittori, intensidad 20 %). El ejemplo incluye Uso1, "
+                    "Simbol1 y Flujo1, dos interfases dobles y una triple. "
                     "Si ya tenés un escenario cargado, podés continuar directamente."
                 ),
                 "target": self.btn_tutorial_example,
@@ -973,8 +1000,8 @@ class Main_Frame(QWidget):
                 "capture": lambda: self._tutorial_intersection_selection_count,
                 "check": lambda old: self._tutorial_intersection_selection_count > old,
                 "instruction": (
-                    "El ID de una interfase empieza con 'I:'. En el ejemplo, buscá "
-                    "el solapamiento entre los dos primeros polígonos."
+                    "El ID de una interfase empieza con 'I:'. En Pedro Vittori, buscá "
+                    "I:1-2-3, donde coinciden Uso1, Simbol1 y Flujo1."
                 ),
             },
             {
@@ -982,7 +1009,9 @@ class Main_Frame(QWidget):
                 "description": (
                     "El gráfico presenta las dimensiones que componen el Nivel de "
                     "Inteligencia Ambiental del elemento seleccionado. Las interfases "
-                    "también tienen valores derivados que podés inspeccionar."
+                    "también tienen valores derivados que podés inspeccionar. "
+                    "Un NIA mayor no implica por sí solo una mejora: revisá las cinco propiedades, "
+                    "en especial Orden, Calidad y Entropía."
                 ),
                 "target": self.grp_chart,
                 "before": lambda: self._reveal_tour_group(self.grp_chart),
@@ -1053,8 +1082,394 @@ class Main_Frame(QWidget):
                 "target": self.btn_start,
                 "instruction": "Si solo querés aprender la navegación, no necesitás iniciar la simulación.",
             },
+            {
+                "title": "Explorar la hipótesis de Pedro Vittori",
+                "description": (
+                    "En el caso didáctico, la hipótesis plantea mayor Masa Crítica y Diversidad "
+                    "junto con mayor Entropía y menor Orden y Calidad. Ejecutá una corrida, "
+                    "pausala y observá Flujo1 y la interfase triple. Las tendencias son una "
+                    "referencia cualitativa, no una predicción empírica."
+                ),
+                "target": self.btn_start,
+                "instruction": "Si usás el ejemplo, probá observar los primeros ticks y el estado al tick 100.",
+            },
+            {
+                "title": "Comparar dos ejecuciones",
+                "description": (
+                    "En Archivo, guardá los resultados del ejemplo al 20 %. Abrí la variante "
+                    "didáctica (10 %), reutilizá la semilla de la primera ejecución y simulá "
+                    "el mismo número de ticks. Guardá el segundo registro y elegí Comparar escenarios. "
+                    "Solo cambia la intensidad de Entropía → Masa Crítica del flujo vehicular."
+                ),
+                "target": self.cmb_archivo,
+                "before": lambda: self.left_scroll.ensureWidgetVisible(self.cmb_archivo, 12, 12),
+                "instruction": "Seleccioná la acción en Archivo y pulsá Aplicar. Podés omitir este paso.",
+            },
         ]
         launch_guided_tour(self, "simulation", steps)
+
+    def _generate_simulation_seed(self) -> int:
+        """Genera una semilla explícita o consume una solicitada para reutilización."""
+        requested = getattr(self, "_next_simulation_seed", None)
+        if requested is not None:
+            self._next_simulation_seed = None
+            return int(requested)
+        return secrets.randbits(64)
+
+    def set_next_simulation_seed(self, seed: int) -> None:
+        """Programa una semilla para el próximo motor que se reconstruya."""
+        self._next_simulation_seed = int(seed)
+        applied_now = False
+        if (
+            getattr(self, "project_loaded", False)
+            and getattr(self, "_simulation_history_recorder", None) is None
+            and int(getattr(self, "current_tick", 0) or 0) == 0
+            and not (hasattr(self, "timer") and self.timer.isActive())
+        ):
+            self._rebuild_simulation_engine()
+            applied_now = (
+                getattr(self.simulation_engine, "seed", None) == int(seed)
+            )
+        message = (
+            "La semilla se aplicó al motor actual."
+            if applied_now
+            else "La próxima reconstrucción del motor utilizará la semilla seleccionada. Reiniciá la simulación antes de iniciar la nueva ejecución."
+        )
+        QMessageBox.information(self, "Semilla configurada", message)
+
+    def _start_simulation_history_recording(self):
+        """Crea el registro y captura el escenario inicial antes del tick 1."""
+        if self._simulation_history_recorder is not None:
+            return
+
+        if getattr(self, "simulation_engine", None) is None:
+            raise ValueError("No hay un motor de simulación inicializado.")
+
+        scenario_snapshot = deepcopy(self.view.get_scene_data())
+        try:
+            scenario_snapshot = self._apply_snapshot_to_project_data(scenario_snapshot)
+        except Exception:
+            # La escena actual sigue siendo una fuente válida si el proyecto
+            # todavía no tiene un snapshot de condiciones iniciales.
+            scenario_snapshot = deepcopy(self.view.get_scene_data())
+
+        # Los campos informativos de guardado y las rutas de recursos no forman
+        # parte de la identidad conceptual del escenario.
+        scenario_snapshot.pop("saved_from", None)
+        scenario_snapshot.pop("saved_content", None)
+        scenario_snapshot.pop("background_image", None)
+        scenario_snapshot = self.scenario_comparison_service.normalize_scenario_snapshot(
+            scenario_snapshot
+        )
+        rules_snapshot = deepcopy(self.rules if isinstance(self.rules, dict) else {})
+
+        seed = getattr(self.simulation_engine, "seed", None)
+        engine_config = {}
+        try:
+            engine_config = self.simulation_engine.get_diagnostics()
+        except Exception:
+            pass
+
+        now = datetime.now(timezone.utc).isoformat()
+        project_name = os.path.basename(
+            getattr(self, "_current_project_path", "") or ""
+        ) or getattr(self, "_tutorial_example_name", None) or "Proyecto sin nombre"
+        scenario_fingerprint = self.scenario_comparison_service.scenario_fingerprint(scenario_snapshot)
+        rules_fingerprint = self.scenario_comparison_service.fingerprint(rules_snapshot)
+
+        metadata = {
+            "run_id": str(uuid.uuid4()),
+            "run_name": f"{Path(project_name).stem} · {datetime.now().strftime('%Y-%m-%d %H-%M')}",
+            "project_name": project_name,
+            "started_at": now,
+            "model_version": str(getattr(self.simulation_engine, "MODEL_VERSION", "1.1")),
+            "seed": seed,
+            "scenario_snapshot": scenario_snapshot,
+            "rules_snapshot": rules_snapshot,
+            "scenario_fingerprint": scenario_fingerprint,
+            "rules_fingerprint": rules_fingerprint,
+            "engine_config": engine_config,
+            "background_image_name": os.path.basename(
+                getattr(self.view, "file_path", "") or ""
+            ),
+            "status": "running",
+        }
+        recorder = SimulationHistoryRecorder(metadata=metadata)
+        recorder.start(
+            self.view.factor_registry,
+            self.view.intersection_registry,
+        )
+        self._simulation_history_recorder = recorder
+
+    def _archive_simulation_history(self, status: str):
+        """Conserva en memoria la corrida actual antes de reiniciar/cambiar proyecto."""
+        recorder = getattr(self, "_simulation_history_recorder", None)
+        if recorder is None:
+            return
+
+        try:
+            if recorder.history:
+                result = recorder.finish(status=status)
+                self._completed_simulation_runs.append(result)
+        except Exception as exc:
+            print(f"[simulation-history] No se pudo cerrar el registro: {exc}")
+        finally:
+            self._simulation_history_recorder = None
+
+    def _all_simulation_run_entries(self):
+        entries = []
+        recorder = getattr(self, "_simulation_history_recorder", None)
+        if recorder is not None and recorder.history:
+            entries.append(("Ejecución actual", recorder.result))
+        for index, result in enumerate(getattr(self, "_completed_simulation_runs", []) or [], 1):
+            entries.append((f"Ejecución archivada {index}", result))
+        return entries
+
+    @staticmethod
+    def _run_last_tick(result) -> int:
+        history = getattr(result, "history", []) or []
+        return int(history[-1].get("tick", 0)) if history else 0
+
+    def _simulation_run_is_unsaved(self, result) -> bool:
+        last_tick = self._run_last_tick(result)
+        saved_tick = getattr(result, "metadata", {}).get("last_saved_tick")
+        if saved_tick is None:
+            return True
+        try:
+            return last_tick > int(saved_tick)
+        except (TypeError, ValueError):
+            return True
+
+    def _has_unsaved_simulation_runs(self) -> bool:
+        return any(self._simulation_run_is_unsaved(result) for _, result in self._all_simulation_run_entries())
+
+    def _save_simulation_run_dialog(self, result=None) -> bool:
+        """Guarda una ejecución completa o una instantánea pausada en .uirun.json."""
+        if hasattr(self, "timer") and self.timer.isActive():
+            QMessageBox.information(
+                self,
+                "Guardar resultados",
+                "Primero pausá la simulación con el botón Detener. "
+                "Así se guarda un historial estable hasta el tick actual.",
+            )
+            return False
+
+        entries = self._all_simulation_run_entries()
+        if result is not None:
+            entries = [(label, candidate) for label, candidate in entries if candidate is result]
+            if not entries:
+                entries = [("Ejecución seleccionada", result)]
+        else:
+            entries = [
+                (label, candidate)
+                for label, candidate in entries
+                if self._simulation_run_is_unsaved(candidate)
+            ]
+        if not entries:
+            QMessageBox.information(
+                self,
+                "Guardar resultados",
+                "Todavía no hay una ejecución registrada. Iniciá una simulación para generar el historial.",
+            )
+            return False
+
+        selected_result = result
+        if selected_result is None:
+            labels = []
+            for index, (label, candidate) in enumerate(entries, 1):
+                run_name = candidate.metadata.get("run_name", label)
+                run_id = str(candidate.metadata.get("run_id", f"{index}"))[:8]
+                labels.append(
+                    f"{run_name} · {self._run_last_tick(candidate)} ticks · {run_id}"
+                )
+            if len(entries) == 1:
+                selected_result = entries[0][1]
+            else:
+                selected_label, ok = QInputDialog.getItem(
+                    self,
+                    "Guardar resultados de simulación",
+                    "Seleccioná la ejecución que querés guardar:",
+                    labels,
+                    0,
+                    False,
+                )
+                if not ok:
+                    return False
+                selected_result = entries[labels.index(selected_label)][1]
+
+        default_name = str(
+            selected_result.metadata.get("run_name", "Ejecucion_UrbanInterfaces")
+        ).strip() or "Ejecucion_UrbanInterfaces"
+        run_name, ok = QInputDialog.getText(
+            self,
+            "Nombre de la ejecución",
+            "Asigná un nombre identificatorio al registro:",
+            text=default_name,
+        )
+        if not ok or not run_name.strip():
+            return False
+        run_name = run_name.strip()
+
+        current_path = getattr(self, "_current_project_path", None)
+        if current_path:
+            start_dir = str(Path(current_path).expanduser().parent)
+        else:
+            start_dir = str(projects_dir(create=True))
+        safe_name = "".join(ch if ch not in '<>:"/\\|?*' else "_" for ch in run_name)
+        default_path = str(Path(start_dir) / f"{safe_name}.uirun.json")
+        path, _ = QtFileDialog.getSaveFileName(
+            self,
+            "Guardar resultados de simulación",
+            default_path,
+            "Registros UrbanInterfaces (*.uirun.json)",
+        )
+        if not path:
+            return False
+        if not path.lower().endswith(".uirun.json"):
+            path += ".uirun.json"
+        if os.path.exists(path):
+            reply = QMessageBox.question(
+                self,
+                "Sobrescribir registro",
+                "El archivo seleccionado ya existe. ¿Deseás reemplazarlo?",
+                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.No,
+            )
+            if reply != QMessageBox.Yes:
+                return False
+
+        tick = self._run_last_tick(selected_result)
+        snapshot = SimulationRunResult(
+            history=deepcopy(selected_result.history),
+            metrics=deepcopy(selected_result.metrics),
+            metadata=deepcopy(selected_result.metadata),
+        )
+        snapshot.metadata["run_name"] = run_name
+        snapshot.metadata["last_saved_tick"] = tick
+        snapshot.metadata["saved_at"] = datetime.now(timezone.utc).isoformat()
+        if snapshot.metadata.get("status") == "running":
+            snapshot.metadata["status"] = "paused_snapshot"
+
+        try:
+            saved_path = self.simulation_run_repository.save(path, snapshot)
+        except SimulationRunRepositoryError as exc:
+            QMessageBox.critical(self, "Guardar resultados", str(exc))
+            return False
+
+        selected_result.metadata["run_name"] = run_name
+        selected_result.metadata["last_saved_tick"] = tick
+        selected_result.metadata["saved_at"] = snapshot.metadata["saved_at"]
+        QMessageBox.information(
+            self,
+            "Resultados guardados",
+            "La ejecución se guardó correctamente en un archivo independiente.\n\n"
+            f"Ticks registrados: {tick}\nArchivo:\n{saved_path}",
+        )
+        return True
+
+    def _select_seed_from_saved_run(self):
+        """Permite reutilizar la semilla de un registro .uirun.json anterior."""
+        current_project = getattr(self, "_current_project_path", None)
+        start_dir = str(Path(current_project).expanduser().parent) if current_project else os.getcwd()
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Seleccionar ejecución para reutilizar su semilla",
+            start_dir,
+            "Registros UrbanInterfaces (*.uirun.json)",
+        )
+        if not path:
+            return
+        try:
+            result = self.simulation_run_repository.load(path)
+        except SimulationRunRepositoryError as exc:
+            QMessageBox.warning(self, "Semilla no disponible", str(exc))
+            return
+        seed = result.metadata.get("seed")
+        if seed is None:
+            QMessageBox.warning(
+                self,
+                "Semilla no disponible",
+                "El registro seleccionado no conserva una semilla reutilizable.",
+            )
+            return
+        self.set_next_simulation_seed(seed)
+
+    def _compare_simulation_runs_dialog(self):
+        current_project = getattr(self, "_current_project_path", None)
+        start_dir = str(Path(current_project).expanduser().parent) if current_project else os.getcwd()
+        path_a, _ = QFileDialog.getOpenFileName(
+            self,
+            "Seleccionar ejecución A",
+            start_dir,
+            "Registros UrbanInterfaces (*.uirun.json)",
+        )
+        if not path_a:
+            return
+        path_b, _ = QFileDialog.getOpenFileName(
+            self,
+            "Seleccionar ejecución B",
+            str(Path(path_a).parent),
+            "Registros UrbanInterfaces (*.uirun.json)",
+        )
+        if not path_b:
+            return
+        if os.path.abspath(path_a) == os.path.abspath(path_b):
+            QMessageBox.warning(
+                self,
+                "Comparar escenarios",
+                "Seleccioná dos archivos de ejecución diferentes.",
+            )
+            return
+
+        try:
+            run_a = self.simulation_run_repository.load(path_a)
+            run_b = self.simulation_run_repository.load(path_b)
+            comparison = self.scenario_comparison_service.compare(run_a, run_b)
+        except (SimulationRunRepositoryError, ScenarioComparisonError) as exc:
+            QMessageBox.warning(self, "No se puede comparar", str(exc))
+            return
+        except Exception as exc:
+            QMessageBox.critical(
+                self,
+                "Error de comparación",
+                f"No se pudo preparar la comparación:\n{exc}",
+            )
+            return
+
+        dialog = ScenarioComparisonDialog(comparison, self)
+        dialog.exec_()
+
+    def _confirm_current_history_transition(self, action_label: str) -> bool:
+        """Antes de reiniciar/cambiar contexto, permite guardar, descartar o cancelar."""
+        recorder = getattr(self, "_simulation_history_recorder", None)
+        if recorder is None or not recorder.history or not self._simulation_run_is_unsaved(recorder.result):
+            return True
+
+        if hasattr(self, "timer") and self.timer.isActive():
+            self.timer.stop()
+            self.btn_start.setEnabled(True)
+            self.btn_stop.setEnabled(False)
+
+        box = QMessageBox(self)
+        box.setWindowTitle("Ejecución sin guardar")
+        box.setIcon(QMessageBox.Warning)
+        box.setText(
+            f"Hay una ejecución sin guardar antes de {action_label}.\n\n"
+            "¿Querés guardar sus resultados, descartarlos o cancelar la operación?"
+        )
+        save_button = box.addButton("Guardar ejecución...", QMessageBox.AcceptRole)
+        discard_button = box.addButton("Descartar", QMessageBox.DestructiveRole)
+        cancel_button = box.addButton("Cancelar", QMessageBox.RejectRole)
+        box.setDefaultButton(save_button)
+        box.exec_()
+        clicked = box.clickedButton()
+
+        if clicked is save_button:
+            return self._save_simulation_run_dialog(result=recorder.result)
+        if clicked is discard_button:
+            self._simulation_history_recorder = None
+            return True
+        return False
 
     def _start_demo(self):
         """
@@ -1077,6 +1492,18 @@ class Main_Frame(QWidget):
             )
             return
         
+        try:
+            # La primera pulsación registra el tick 0. Si estaba pausada,
+            # el registrador existente conserva el historial y no duplica ese estado.
+            self._start_simulation_history_recording()
+        except (TypeError, ValueError, RuntimeError) as exc:
+            QMessageBox.critical(
+                self,
+                "Registro de simulación",
+                f"No se pudo iniciar el registro del escenario:\n{exc}",
+            )
+            return
+
         self._set_scenario_editing_enabled(False)
         
         self.timer.start(80)
@@ -1097,7 +1524,10 @@ class Main_Frame(QWidget):
             - carga inicial del proyecto;
             - o Aplicar cambios al escenario.
         """
+        if not self._confirm_current_history_transition("reiniciar la simulación"):
+            return
         self._stop_demo()
+        self._archive_simulation_history("reset")
 
         self.current_tick = 0
         self.lbl_ticks.setText("Ticks: 0")
@@ -1146,6 +1576,11 @@ class Main_Frame(QWidget):
                 self.btn_stop.setEnabled(False)
                 return
 
+            # Garantizar que el estado inicial haya sido registrado antes
+            # del primer paso del motor, incluso si el método se invoca desde
+            # un flujo distinto al botón Iniciar / Continuar.
+            self._start_simulation_history_recording()
+
             # 1. Ejecutar primero el tick completo t -> t+1.
             # El motor realiza snapshot global, commit simultáneo y luego
             # recalcula las interfases con los factores ya actualizados.
@@ -1154,6 +1589,30 @@ class Main_Frame(QWidget):
             # 2. Sincronizar el contador visible con la iteración real del motor.
             self.current_tick = int(getattr(self.simulation_engine, "iteracion", 0))
             self.lbl_ticks.setText(f"Ticks: {self.current_tick}")
+
+            # 3. Registrar el estado posterior al tick. La captura incluye
+            # todos los factores e interfases, no solamente los visibles.
+            try:
+                self._simulation_history_recorder.record_tick(
+                    self.current_tick,
+                    self.view.factor_registry,
+                    self.view.intersection_registry,
+                )
+            except (TypeError, ValueError, RuntimeError) as exc:
+                self.timer.stop()
+                self.btn_start.setEnabled(False)
+                self.btn_stop.setEnabled(False)
+                self._archive_simulation_history("capture_error")
+                QMessageBox.critical(
+                    self,
+                    "Error al registrar la simulación",
+                    "El motor avanzó, pero no se pudo conservar el estado "
+                    f"del tick {self.current_tick}:\n{exc}\n\n"
+                    "La ejecución se detuvo para evitar continuar con un "
+                    "historial incompleto. Reiniciá la simulación antes de "
+                    "volver a ejecutarla.",
+                )
+                return
 
             # 3. Leer DESPUÉS del tick los valores actuales de la selección.
             valores_reales = [1.0, 1.0, 1.0, 1.0, 1.0]
@@ -1315,6 +1774,29 @@ class Main_Frame(QWidget):
             ]
         )
 
+        # Información del nuevo registro de historial, útil para verificar
+        # la captura sin depender de los filtros de visualización.
+        recorder = getattr(self, "_simulation_history_recorder", None)
+        summary_lines.extend(["", "REGISTRO DE HISTORIAL"])
+        if recorder is not None and recorder.history:
+            initial_state = recorder.history[0]
+            summary_lines.extend(
+                [
+                    f"Estados capturados: {len(recorder.history)}",
+                    f"Ticks registrados: {max(0, len(recorder.history) - 1)}",
+                    f"Factores por estado: {len(initial_state.get('factors', []))}",
+                    f"Interfases por estado: {len(initial_state.get('intersections', []))}",
+                    "Estado: en curso o pausado",
+                ]
+            )
+        else:
+            summary_lines.append("No hay una ejecución actual registrada.")
+
+        completed_runs = getattr(self, "_completed_simulation_runs", []) or []
+        summary_lines.append(
+            f"Ejecuciones archivadas en memoria: {len(completed_runs)}"
+        )
+
         events = diagnostics.get("recent_clamp_events", []) or []
         detail_lines = []
 
@@ -1351,8 +1833,8 @@ class Main_Frame(QWidget):
         dialog = QDialog(self)
         dialog.setWindowTitle("Diagnóstico de simulación")
         dialog.setModal(True)
-        dialog.resize(600, 610)
-        dialog.setMinimumSize(520, 500)
+        dialog.resize(600, 700)
+        dialog.setMinimumSize(520, 560)
 
         layout = QVBoxLayout(dialog)
         layout.setContentsMargins(18, 18, 18, 16)
@@ -1508,7 +1990,39 @@ class Main_Frame(QWidget):
 
 
     def closeEvent(self, event):
-        """Limpia recursos ANTES de cerrar."""
+        """Protege las ejecuciones no guardadas y libera recursos antes de cerrar."""
+        if hasattr(self, "timer") and self.timer.isActive():
+            self.timer.stop()
+            self.btn_start.setEnabled(True)
+            self.btn_stop.setEnabled(False)
+
+        if self._has_unsaved_simulation_runs():
+            box = QMessageBox(self)
+            box.setWindowTitle("Resultados de simulación sin guardar")
+            box.setIcon(QMessageBox.Warning)
+            box.setText(
+                "Hay una o más ejecuciones que todavía no se guardaron por completo.\n\n"
+                "Podés guardar las ejecuciones pendientes, descartarlas o cancelar el cierre."
+            )
+            save_button = box.addButton("Guardar pendientes...", QMessageBox.AcceptRole)
+            discard_button = box.addButton("Descartar y cerrar", QMessageBox.DestructiveRole)
+            cancel_button = box.addButton("Cancelar", QMessageBox.RejectRole)
+            box.setDefaultButton(save_button)
+            box.exec_()
+            clicked = box.clickedButton()
+
+            if clicked is save_button:
+                while self._has_unsaved_simulation_runs():
+                    if not self._save_simulation_run_dialog():
+                        event.ignore()
+                        return
+            elif clicked is discard_button:
+                self._simulation_history_recorder = None
+                self._completed_simulation_runs.clear()
+            else:
+                event.ignore()
+                return
+
         if hasattr(self, 'timer') and self.timer.isActive():
             self.timer.stop()
             self.timer.deleteLater()
@@ -2103,7 +2617,7 @@ class Main_Frame(QWidget):
                 self.view.factor_registry,
                 self.view.intersection_registry,
                 self.reglas_calculo,
-                seed=None
+                seed=self._generate_simulation_seed()
             )
             if hasattr(self, "btn_diagnostics"):
                 self.btn_diagnostics.setEnabled(True)
@@ -2429,6 +2943,7 @@ class Main_Frame(QWidget):
             )
 
             self._current_project_path = final_path
+            self._tutorial_example_name = None
 
             # ProjectRepository puede copiar el plano a un asset propio.
             # Mantener DrawingView apuntando al recurso realmente persistido.
@@ -2757,11 +3272,23 @@ class Main_Frame(QWidget):
         if action == "Abrir proyecto...":
             self._on_load_project_clicked()
 
+        elif action == "Abrir variante didáctica (10 %)...":
+            self._load_tutorial_example(alternative=True)
+
         elif action == "Guardar proyecto...":
             self._save_initial_conditions_project_dialog()
 
         elif action == "Cargar reglas...":
             self._on_load_rules_clicked()
+
+        elif action == "Guardar resultados de simulación...":
+            self._save_simulation_run_dialog()
+
+        elif action == "Comparar escenarios...":
+            self._compare_simulation_runs_dialog()
+
+        elif action == "Reutilizar semilla de una ejecución...":
+            self._select_seed_from_saved_run()
 
         else:
             QMessageBox.warning(
@@ -2821,6 +3348,13 @@ class Main_Frame(QWidget):
                     "La vista no está inicializada."
                 )
                 return False
+
+            # El archivo ya fue validado. Antes de reemplazar la escena se
+            # protege el historial actual y luego se conserva en memoria.
+            if not self._confirm_current_history_transition("cargar otro proyecto"):
+                return False
+            self._stop_demo()
+            self._archive_simulation_history("project_changed")
 
             # --------------------------------------------------------
             # 2.a Reglas autocontenidas del proyecto.
@@ -2906,6 +3440,7 @@ class Main_Frame(QWidget):
             # La ruta actual se actualiza recién después de una reconstrucción
             # válida de la escena.
             self._current_project_path = path
+            self._tutorial_example_name = None
 
             # Actualizar título con el proyecto activo.
             try:
@@ -2920,7 +3455,7 @@ class Main_Frame(QWidget):
                 self.view.factor_registry,
                 self.view.intersection_registry,
                 self.reglas_calculo,
-                seed=None
+                seed=self._generate_simulation_seed()
             )
 
             # Las intersecciones arrancan como condiciones iniciales derivadas
@@ -3325,15 +3860,38 @@ class Main_Frame(QWidget):
                 print("El archivo JSON no tiene el formato de reglas correcto.")
                 return
 
+            if not self._confirm_current_history_transition("cambiar la configuración de reglas"):
+                return
+            if hasattr(self, "timer") and self.timer.isActive():
+                QMessageBox.warning(
+                    self,
+                    "Cargar reglas",
+                    "Pausá la simulación antes de cambiar la configuración de reglas.",
+                )
+                return
+
             # Guardar datos
             self.rules_data = data
             self.factor_names = data["factores"]
             self._remember_rules_path(path)
 
-            # Actualizar reglas activas del Main_Frame
+            # Actualizar reglas activas del Main_Frame.
             self.rules = data
             self.reglas_calculo = self.generar_reglas_para_calculo()
-            
+
+            # Si ya hay un escenario cargado, la siguiente ejecución debe usar
+            # realmente estas reglas. Se cierra la corrida anterior y se
+            # reconstruye el motor desde las condiciones iniciales confirmadas.
+            if getattr(self, "project_loaded", False):
+                self._stop_demo()
+                self._archive_simulation_history("rules_changed")
+                self._restore_scenario_snapshot()
+                self._reset_intersections_to_initial_from_parents()
+                self.current_tick = 0
+                if hasattr(self, "lbl_ticks"):
+                    self.lbl_ticks.setText("Ticks: 0")
+                self._rebuild_simulation_engine()
+
             self.allowed_factors_strings = data.get("factores", [])
             meta_raw = data.get("metadata_categorias", {})
             self.categories_map = {int(k): v for k, v in meta_raw.items()}

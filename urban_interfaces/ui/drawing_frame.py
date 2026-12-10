@@ -384,21 +384,29 @@ class Drawing_Frame(QMainWindow):
         if not self._confirm_pending_changes():
             return False
         try:
-            with sample.open("r", encoding="utf-8") as fh:
-                data = json.load(fh)
+            data = self.project_repository.load(sample)
+            background = self.project_repository.resolve_background_path(sample, data)
+            if background is None or not background.is_file():
+                raise ProjectRepositoryError("No se encontró el plano del ejemplo Pedro Vittori.")
             self._set_view_mode("2d")
+            # El ejemplo tiene sus propias nueve matrices: no heredar reglas ni plano.
+            self._apply_rules_snapshot(data.get("rules", {}))
             self.view.reset_layer_visibility(sync=False)
+            self.view.file_path = None
             self.view.load_scene_from_data(data, project_base_dir=str(sample.parent))
+            self._restore_canvas_dimensions_from_project(data)
             # Al sustituir la escena, limpiar también la referencia del panel.
             # El objeto previo ya no pertenece al QGraphicsScene actual.
             self._on_selected_shape_changed(None)
             self.current_project_path = None  # nunca asociar la escena al original
+            if self.session is not None:
+                self.session.clear_project_state()
             self.undo_stack.clear()
             self._capture_clean_project_snapshot()
             self._update_window_title()
             self._apply_tool("Selección", source="internal")
             self.statusBar().showMessage(
-                "Proyecto de práctica cargado. Es una copia sin guardar; usá Guardar como para conservarlo.",
+                "Ejemplo Pedro Vittori (20 %) cargado. Usá Guardar como para conservar tu copia.",
                 12000,
             )
             return True
@@ -417,7 +425,7 @@ class Drawing_Frame(QMainWindow):
         question.setIcon(QMessageBox.Information)
         question.setText("¿Cómo querés realizar tu primera práctica?")
         question.setInformativeText(
-            "Podés utilizar tu escena actual o abrir un ejemplo con plano y factores. "
+            "Podés utilizar tu escena actual o abrir el caso Pedro Vittori, con plano y tres factores. "
             "Las actividades se validan cuando las realizás; podés saltar cada una."
         )
         own = question.addButton("Mi proyecto actual", QMessageBox.AcceptRole)
@@ -451,8 +459,9 @@ class Drawing_Frame(QMainWindow):
                 "description": (
                     "En este recorrido vas a practicar sobre el lienzo real: cargar un plano, "
                     "dibujar factores, seleccionarlos, moverlos y editar sus propiedades. "
-                    "Si elegiste el ejemplo, sus figuras sirven como referencia y podés "
-                    "agregar otras sin alterar el archivo original."
+                    "El ejemplo representa el corredor Pedro Vittori entre Domingo Silva y Pedro Ferré: "
+                    "Uso1 (uso del suelo), Simbol1 (simbolismo) y Flujo1 (flujo vehicular). "
+                    "Podés editar tu copia sin alterar el recurso original."
                 ),
                 "target": self.view,
                 "instruction": "Pulsá Siguiente para comenzar. Cada ejercicio también se puede saltar.",
@@ -462,7 +471,8 @@ class Drawing_Frame(QMainWindow):
                 "description": (
                     "Abrí Opciones → Cargar plano base... y seleccioná una imagen PNG o JPG. "
                     "El plano se usa como referencia, no como un factor. "
-                    "Si abriste el ejemplo, ya tiene un plano y podés continuar o reemplazarlo."
+                    "El caso Pedro Vittori ya incluye su plano original. Para conservar la "
+                    "correspondencia con las figuras, continuá sin reemplazarlo."
                 ),
                 "target": self.menuBar(),
                 "instruction": "Cargá la imagen; cuando esté visible se habilitará Siguiente.",

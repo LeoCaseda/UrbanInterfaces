@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Calculadora Q - Edificios Simbólicos</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #fdfbf7; padding: 20px; }
+        .container { max-width: 600px; margin: auto; background: white; padding: 30px; border-radius: 8px; border: 1px solid #ccc; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        h2 { color: #d35400; border-bottom: 2px solid #d35400; padding-bottom: 10px; }
+        .input-group { margin-bottom: 20px; }
+        label { display: block; font-weight: bold; margin-bottom: 5px; }
+        .desc { font-size: 0.85em; color: #555; margin-bottom: 5px; font-style: italic; }
+        input { width: 100%; padding: 8px; box-sizing: border-box; border: 1px solid #ddd; border-radius: 4px; }
+        button { width: 100%; padding: 12px; background: #d35400; color: white; border: none; cursor: pointer; border-radius: 4px; }
+        #resultado { margin-top: 20px; font-size: 1.4em; text-align: center; font-weight: bold; background: #f9f9f9; padding: 15px; border-radius: 4px; border: 1px solid #ddd; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>Calidad de Edificios Simbólicos (Q)</h2>
+        <p>Evalúe del 1 (olvidado/descontextualizado) al 7 (referente/integrado):</p>
+        
+        <div class="input-group">
+            <label>1. Valor Histórico/Arquitectónico (Ih)</label>
+            <div class="desc">Relevancia cultural, estilo y peso en la memoria local.</div>
+            <input type="number" id="Ih" min="1" max="7" step="0.1">
+        </div>
+        <div class="input-group">
+            <label>2. Visibilidad y Legibilidad (Iv)</label>
+            <div class="desc">¿Es un hito claro que ayuda a orientarse en la ciudad?</div>
+            <input type="number" id="Iv" min="1" max="7" step="0.1">
+        </div>
+        <div class="input-group">
+            <label>3. Grado de Apertura y Uso (Iu)</label>
+            <div class="desc">Accesibilidad real y uso ciudadano actual.</div>
+            <input type="number" id="Iu" min="1" max="7" step="0.1">
+        </div>
+        <div class="input-group">
+            <label>4. Conservación y Puesta en Valor (Ic)</label>
+            <div class="desc">Estado material y calidad de las intervenciones.</div>
+            <input type="number" id="Ic" min="1" max="7" step="0.1">
+        </div>
+        <div class="input-group">
+            <label>5. Relevancia Narrativa (Ir)</label>
+            <div class="desc">¿Cómo dialoga el edificio con la identidad del barrio?</div>
+            <input type="number" id="Ir" min="1" max="7" step="0.1">
+        </div>
+        <button onclick="calcular()">Calcular Calidad (Q)</button>
+        <div id="resultado">Resultado de Calidad (Q): -</div>
+    </div>
+    <script>
+        function calcular() {
+            let Ih = parseFloat(document.getElementById('Ih').value) || 0;
+            let Iv = parseFloat(document.getElementById('Iv').value) || 0;
+            let Iu = parseFloat(document.getElementById('Iu').value) || 0;
+            let Ic = parseFloat(document.getElementById('Ic').value) || 0;
+            let Ir = parseFloat(document.getElementById('Ir').value) || 0;
+            let q = (Ih + Iv + Iu + Ic + Ir) / 5;
+            document.getElementById('resultado').innerHTML = "Resultado de Calidad (Q): " + q.toFixed(2);
+        }
+    </script>
+</body>
+</html>

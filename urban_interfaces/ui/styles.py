@@ -170,6 +170,173 @@ QWidget#MatrixCell QLabel { font-size: 10px; color: #94a3b8; }
 QWidget#MatrixCell QComboBox { font-size: 10px; padding: 1px; }
 
 /* =======================================================
+   MATRIZ DE REGLAS - LEGIBILIDAD Y ACCESIBILIDAD
+   ======================================================= */
+QFrame#MatrixGuide {
+    background: #0b1728;
+    border: 1px solid #334b67;
+    border-radius: 10px;
+}
+QLabel#MatrixGuideTitle {
+    color: #dbeafe;
+    font-size: 13px;
+    font-weight: 700;
+}
+QLabel#MatrixGuideHelp {
+    color: #cbd5e1;
+    font-size: 11px;
+}
+QLabel#MatrixCoverageStatus {
+    color: #93c5fd;
+    font-size: 11px;
+    font-weight: 600;
+}
+QLabel#MatrixHeader[axis="column"] {
+    background: #22364e;
+    color: #f1f5f9;
+    border: 1px solid #526b86;
+    border-radius: 8px;
+    padding: 9px 8px;
+    font-size: 13px;
+    font-weight: 700;
+}
+QLabel#MatrixHeader[axis="row"] {
+    background: #203449;
+    color: #e2e8f0;
+    border: 1px solid #526b86;
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 13px;
+    font-weight: 700;
+}
+/* El encabezado activo identifica el origen o destino de la relación editada. */
+QLabel#MatrixHeader[active="true"] {
+    background: #31577b;
+    color: #ffffff;
+    border: 2px solid #60a5fa;
+}
+QWidget#MatrixCell {
+    background: #17263a;
+    border: 1px solid #52647d;
+    border-radius: 8px;
+}
+QWidget#MatrixCell[editing="true"] {
+    border: 2px solid #60a5fa;
+    background: #1e3a5f;
+}
+/* Sombreado tenue de los ejes que cruzan la celda activa. */
+QWidget#MatrixCell[rowActive="true"] {
+    background: #1a2b40;
+    border-color: #647c98;
+}
+QWidget#MatrixCell[columnActive="true"] {
+    background: #1a2b40;
+    border-color: #647c98;
+}
+QWidget#MatrixCell[rowActive="true"][columnActive="true"] {
+    background: #203b59;
+    border-color: #7aa2d6;
+}
+QWidget#MatrixCell[activeCell="true"] {
+    background: #1e3a5f;
+    border: 2px solid #60a5fa;
+}
+QLabel#MatrixControlLabel {
+    color: #dbe5f1;
+    font-size: 13px;
+    font-weight: 700;
+}
+QWidget#MatrixCell QComboBox {
+    background: #0d1726;
+    color: #f1f5f9;
+    border: 1px solid #60758f;
+    border-radius: 5px;
+    padding: 3px 6px;
+    font-size: 12px;
+    min-height: 24px;
+}
+QWidget#MatrixCell QComboBox:focus {
+    border: 2px solid #60a5fa;
+}
+QWidget#MatrixCell QWidget#ConditionRow QComboBox {
+    font-size: 12px;
+    padding: 1px 4px;
+    min-height: 20px;
+}
+QWidget#MatrixCell QComboBox#ConnectorCombo {
+    color: #fbbf24;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 1px 4px;
+    min-height: 20px;
+}
+QWidget#MatrixCell QLabel#SiLabel {
+    color: #cbd5e1;
+    font-size: 13px;
+    font-weight: 600;
+}
+/* Selector explícito: prevalece sobre la regla compacta genérica de QLabel. */
+QWidget#MatrixCell QLabel#MatrixControlLabel {
+    color: #e2e8f0;
+    font-size: 14px;
+    font-weight: 700;
+}
+QLabel#MatrixEmptyState {
+    color: #a8b8ca;
+    font-size: 11px;
+    font-style: italic;
+    padding: 7px;
+}
+QPushButton#MatrixAddButton {
+    background: #0f766e;
+    color: #f0fdfa;
+    border: 1px solid #0f9b8e;
+    border-radius: 5px;
+    padding: 4px 7px;
+    font-size: 11px;
+    min-height: 25px;
+}
+QPushButton#MatrixAddButton:hover { background: #0d9488; border-color: #5eead4; }
+QPushButton#MatrixRemoveButton {
+    background: #7f1d1d;
+    color: #fee2e2;
+    border: 1px solid #b45353;
+    border-radius: 5px;
+    padding: 4px 7px;
+    font-size: 11px;
+    min-height: 25px;
+}
+QPushButton#MatrixRemoveButton:hover { background: #991b1b; border-color: #f87171; }
+QToolButton#MatrixExpandButton {
+    background: #263b55;
+    color: #dbeafe;
+    border: 1px solid #6884a5;
+    border-radius: 5px;
+    font-size: 16px;
+    font-weight: 700;
+}
+QToolButton#MatrixExpandButton:hover {
+    background: #1d4ed8;
+    color: #ffffff;
+    border-color: #93c5fd;
+}
+QToolButton#MatrixExpandButton:focus,
+QPushButton#MatrixAddButton:focus,
+QPushButton#MatrixRemoveButton:focus {
+    border: 2px solid #bfdbfe;
+}
+QLabel#MatrixEditorTitle {
+    color: #f1f5f9;
+    font-size: 18px;
+    font-weight: 700;
+}
+QLabel#MatrixEditorHelp {
+    color: #cbd5e1;
+    font-size: 12px;
+}
+QWidget#MatrixCellEditorDialog { background: #0f172a; }
+
+/* =======================================================
    VISTAS DE LISTAS Y ÁRBOLES (QTreeView, QListView, QHeaderView)
    ======================================================= */
 QTreeView, QListView {

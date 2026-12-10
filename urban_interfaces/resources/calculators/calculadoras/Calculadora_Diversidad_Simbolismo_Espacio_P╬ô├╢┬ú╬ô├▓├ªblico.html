@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Diversidad - Simbolismo Urbano</title>
+    <style>
+        body { font-family: sans-serif; margin: 30px; background: #fdfdfd; }
+        .dim-box { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #ccc; }
+        .res-box { font-weight: bold; color: #d35400; margin-top: 15px; font-size: 1.2em; }
+        .ref-box { background: #f9f9f9; border: 1px solid #ddd; padding: 10px; margin-top: 10px; font-size: 0.85em; color: #555; }
+        input { padding: 5px; width: 60px; margin: 2px; }
+    </style>
+</head>
+<body>
+    <h1>Factor 26: Simbolismo del Espacio Público</h1>
+
+    <div class="dim-box">
+        <h3>1. Valor Histórico-Patrimonial (Peso: 0.40)</h3>
+        <p><small>Diversidad de hitos/monumentos en 6 sectores (1-10):</small></p>
+        <input type="number" id="hist1"><input type="number" id="hist2"><input type="number" id="hist3">
+        <input type="number" id="hist4"><input type="number" id="hist5"><input type="number" id="hist6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Sin valor aparente; 10 = Alta riqueza patrimonial reconocida.</div>
+    </div>
+
+    <div class="dim-box">
+        <h3>2. Diversidad de Identidades (Peso: 0.35)</h3>
+        <p><small>Capacidad de representar a distintos grupos en 6 sectores (1-10):</small></p>
+        <input type="number" id="iden1"><input type="number" id="iden2"><input type="number" id="iden3">
+        <input type="number" id="iden4"><input type="number" id="iden5"><input type="number" id="iden6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Identidad única/excluyente; 10 = Espacio simbólico plural y abierto.</div>
+    </div>
+
+    <div class="dim-box">
+        <h3>3. Potencialidad Narrativa (Peso: 0.25)</h3>
+        <p><small>Uso dinámico para ritos/arte/política en 6 sectores (1-10):</small></p>
+        <input type="number" id="narr1"><input type="number" id="narr2"><input type="number" id="narr3">
+        <input type="number" id="narr4"><input type="number" id="narr5"><input type="number" id="narr6">
+        <div class="ref-box"><strong>Referencia:</strong> 1 = Espacio rígido/inmutable; 10 = Escenario de narrativas cambiantes.</div>
+    </div>
+
+    <button onclick="calcularSimbolismo()" style="padding:15px 30px; cursor:pointer;">Calcular DI Simbolismo</button>
+    <div id="res-simb"></div>
+
+    <script>
+        function shannon(arr) {
+            let total = arr.reduce((a, b) => a + b, 0);
+            if (total === 0) return 0;
+            let h = 0;
+            arr.forEach(val => { if (val > 0) { let p = val / total; h -= p * Math.log(p); }});
+            return h;
+        }
+        function normalizar(h, n) {
+            let hMax = Math.log(n);
+            let rel = hMax > 0 ? (h / hMax) : 0;
+            return 1 + (Math.min(rel, 1) * 6);
+        }
+        function calcularSimbolismo() {
+            let hist = [document.getElementById('hist1').value, document.getElementById('hist2').value, document.getElementById('hist3').value, document.getElementById('hist4').value, document.getElementById('hist5').value, document.getElementById('hist6').value].map(Number);
+            let iden = [document.getElementById('iden1').value, document.getElementById('iden2').value, document.getElementById('iden3').value, document.getElementById('iden4').value, document.getElementById('iden5').value, document.getElementById('iden6').value].map(Number);
+            let narr = [document.getElementById('narr1').value, document.getElementById('narr2').value, document.getElementById('narr3').value, document.getElementById('narr4').value, document.getElementById('narr5').value, document.getElementById('narr6').value].map(Number);
+
+            let vHist = normalizar(shannon(hist), 6);
+            let vIden = normalizar(shannon(iden), 6);
+            let vNarr = normalizar(shannon(narr), 6);
+
+            let final = (0.40 * vHist) + (0.35 * vIden) + (0.25 * vNarr);
+
+            document.getElementById('res-simb').innerHTML = `
+                <p>Normalización (1-7): Histórico ${vHist.toFixed(2)} | Identidades ${vIden.toFixed(2)} | Narrativa ${vNarr.toFixed(2)}</p>
+                <div class="res-box">DI SIMBOLISMO: ${final.toFixed(2)} / 7.00</div>
+            `;
+        }
+    </script>
+</body>
+</html>

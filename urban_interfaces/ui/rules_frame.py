@@ -7,9 +7,11 @@ from PyQt5.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, 
     QMenuBar, QAction, QComboBox, QLabel, QPushButton, QFrame, 
     QGridLayout, QSizePolicy, QStyleFactory, QInputDialog, 
-    QMessageBox, QScrollArea, QFileDialog, QDoubleSpinBox
+    QMessageBox, QScrollArea, QFileDialog, QDoubleSpinBox,
+    QDialog, QDialogButtonBox, QToolButton, QAbstractButton,
+    QAbstractItemView, QAbstractSpinBox, QLineEdit, QScrollBar
 )
-from PyQt5.QtCore import pyqtSignal, Qt, QSettings
+from PyQt5.QtCore import pyqtSignal, Qt, QSettings, QEvent
 from PyQt5.QtGui import QIcon
 from .dialogs.custom_file_dialog import CustomFileSelector as QFileDialog
 
@@ -43,17 +45,26 @@ MATRIZ_MAP_INV = {v: k for k, v in MATRIZ_MAP.items()}
 class ConnectorRow(QWidget):
     """Fila que contiene solo el conector lógico (AND, OR, XOR)."""
     connectorChanged = pyqtSignal()
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, expanded=False):
         super().__init__(parent)
+        self.expanded = bool(expanded)
         self.setObjectName("ConnectorRow")
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(0, 2, 0, 2)
+        # En la matriz compacta el conector ocupa una franja baja para que
+        # entren dos condiciones completas en el área visible de cada celda.
+        if self.expanded:
+            layout.setContentsMargins(0, 2, 0, 2)
+        else:
+            layout.setContentsMargins(0, 0, 0, 0)
         layout.setAlignment(Qt.AlignCenter)
         
         self.combo = QComboBox()
         self.combo.addItems(["AND", "OR", "XOR"])
-        self.combo.setFixedWidth(65)
+        self.combo.setFixedWidth(82 if self.expanded else 70)
+        self.combo.setMinimumHeight(29 if self.expanded else 20)
         self.combo.setObjectName("ConnectorCombo")
+        self.combo.setToolTip("Conector lógico entre condiciones")
+        self.combo.setAccessibleName("Conector lógico")
         self.combo.currentTextChanged.connect(lambda: self.connectorChanged.emit())
         layout.addWidget(self.combo)
 
@@ -65,41 +76,63 @@ class ConnectorRow(QWidget):
 
 
 class ConditionRow(QWidget):
-    """Fila individual: [op1] [si] [factor] [op2]"""
+    """Fila individual de una regla: [efecto] si [propiedad] [tendencia]."""
     op1Changed = pyqtSignal()
-    def __init__(self, factor_list, parent=None):
+    changed = pyqtSignal()
+
+    def __init__(self, factor_list, parent=None, expanded=False):
         super().__init__(parent)
+        self.expanded = bool(expanded)
         self.setObjectName("ConditionRow")
-        
+
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(2)
+        if self.expanded:
+            layout.setContentsMargins(2, 2, 2, 2)
+        else:
+            layout.setContentsMargins(1, 0, 1, 0)
+        layout.setSpacing(8 if self.expanded else 3)
+
+        combo_height = 30 if self.expanded else 20
+        operator_width = 58 if self.expanded else 46
 
         self.combo_op1 = QComboBox()
         self.combo_op1.addItems([">", "<", "="])
-        self.combo_op1.setMinimumWidth(45)
+        self.combo_op1.setMinimumWidth(operator_width)
+        self.combo_op1.setMinimumHeight(combo_height)
+        self.combo_op1.setToolTip("Efecto que produce la propiedad de la fila")
+        self.combo_op1.setAccessibleName("Efecto de la condición")
         self.combo_op1.currentTextChanged.connect(lambda: self.op1Changed.emit())
-        
+        self.combo_op1.currentTextChanged.connect(lambda: self.changed.emit())
+
         self.lbl_si = QLabel("si")
         self.lbl_si.setObjectName("SiLabel")
         self.lbl_si.setAlignment(Qt.AlignCenter)
-        self.lbl_si.setMinimumWidth(20)
-        
+        self.lbl_si.setMinimumWidth(24 if self.expanded else 20)
+
         self.combo_factor = QComboBox()
         self.combo_factor.addItems(factor_list)
         self.combo_factor.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-        
+        self.combo_factor.setMinimumWidth(145 if self.expanded else 82)
+        self.combo_factor.setMinimumHeight(combo_height)
+        self.combo_factor.setToolTip("Propiedad del primer componente que se evalúa")
+        self.combo_factor.setAccessibleName("Propiedad evaluada")
+        self.combo_factor.currentTextChanged.connect(lambda: self.changed.emit())
+
         self.combo_op2 = QComboBox()
         self.combo_op2.addItems([">", "<", "="])
-        self.combo_op2.setMinimumWidth(45)
+        self.combo_op2.setMinimumWidth(operator_width)
+        self.combo_op2.setMinimumHeight(combo_height)
+        self.combo_op2.setToolTip("Tendencia que debe presentar la propiedad")
+        self.combo_op2.setAccessibleName("Tendencia de la condición")
+        self.combo_op2.currentTextChanged.connect(lambda: self.changed.emit())
 
         layout.addWidget(self.combo_op1)
         layout.addWidget(self.lbl_si)
-        layout.addWidget(self.combo_factor)
+        layout.addWidget(self.combo_factor, 1)
         layout.addWidget(self.combo_op2)
 
     def get_data(self):
-        """Retorna un diccionario con los valores de texto UI."""
+        """Retorna un diccionario con los valores de texto de la condición."""
         return {
             "op1": self.combo_op1.currentText(),
             "target": self.combo_factor.currentText(),
@@ -107,92 +140,217 @@ class ConditionRow(QWidget):
         }
 
     def set_data(self, data):
-        """Establece los valores en los combos."""
+        """Establece los valores de una condición, admitiendo formatos históricos."""
         op1 = data.get("op1")
         target = data.get("target")
         op2 = data.get("op2")
 
-        if isinstance(op1, int): op1 = OP_MAP_INV.get(op1, ">")
-        if isinstance(target, int): target = MATRIZ_MAP_INV.get(target, "Masa Critica")
-        if isinstance(op2, int): op2 = OP_MAP_INV.get(op2, ">")
+        op1 = OP_MAP_INV.get(op1, op1)
+        target = MATRIZ_MAP_INV.get(target, target)
+        op2 = OP_MAP_INV.get(op2, op2)
+
+        if op1 not in (">", "<", "="):
+            op1 = "="
+        if target not in self.combo_factor_items():
+            target = "Masa Critica"
+        if op2 not in (">", "<", "="):
+            op2 = "="
 
         self.combo_op1.setCurrentText(str(op1))
         self.combo_factor.setCurrentText(str(target))
         self.combo_op2.setCurrentText(str(op2))
 
+    def combo_factor_items(self):
+        return [self.combo_factor.itemText(i) for i in range(self.combo_factor.count())]
+
 
 class MatrixCellWidget(QWidget):
-    """Celda contenedora de filas con lógica de conectores."""
-    def __init__(self, factor_list, parent=None):
-        super().__init__(parent)
-        self.factor_list = factor_list
-        self.setObjectName("MatrixCell")
-        
-        main_layout = QVBoxLayout(self)
-        main_layout.setContentsMargins(2, 2, 2, 2)
-        main_layout.setSpacing(2)
+    """Celda editable: un clic selecciona y un doble clic abre el editor ampliado."""
+    rulesChanged = pyqtSignal()
 
-        # --- HEADER ---
+    def __init__(
+        self,
+        factor_list,
+        parent=None,
+        cell_title="Celda de la matriz",
+        expanded=False,
+        show_expand_button=True,
+    ):
+        super().__init__(parent)
+        self.factor_list = list(factor_list)
+        self.cell_title = str(cell_title or "Celda de la matriz")
+        self.expanded = bool(expanded)
+        self._loading = False
+        self.setObjectName("MatrixCell")
+        # La selección se realiza explícitamente con clic; no depende del hover.
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        # La vista compacta reserva espacio para dos condiciones y su conector
+        # lógico. Las celdas con más reglas conservan el desplazamiento interno.
+        self.setMinimumHeight(300 if self.expanded else 168)
+
+        main_layout = QVBoxLayout(self)
+        if self.expanded:
+            main_layout.setContentsMargins(7, 6, 7, 6)
+        else:
+            main_layout.setContentsMargins(4, 4, 4, 4)
+        main_layout.setSpacing(7 if self.expanded else 3)
+
+        # Parámetros de la relación. En la matriz se mantienen abreviados para
+        # no reducir el espacio de las celdas; el editor ampliado usa los nombres completos.
         header_layout = QHBoxLayout()
-        header_layout.setSpacing(4)
-        
-        lbl_int = QLabel("Int:")
-        lbl_int.setStyleSheet("font-size: 10px; color: #94a3b8;")
+        header_layout.setSpacing(7 if self.expanded else 4)
+
+        self.lbl_int = QLabel("Intensidad" if self.expanded else "Int.")
+        self.lbl_int.setObjectName("MatrixControlLabel")
+        self.lbl_int.setToolTip("Intensidad de la influencia")
         self.combo_int = QComboBox()
         self.combo_int.addItems(["20%", "40%", "60%", "80%", "100%"])
         self.combo_int.setCurrentText("100%")
-        
-        lbl_prob = QLabel("Prob:")
-        lbl_prob.setStyleSheet("font-size: 10px; color: #94a3b8;")
+        self.combo_int.setMinimumWidth(96 if self.expanded else 62)
+        self.combo_int.setMinimumHeight(30 if self.expanded else 23)
+        self.combo_int.setAccessibleName("Intensidad de la relación")
+        self.combo_int.currentTextChanged.connect(self._emit_rules_changed)
+
+        self.lbl_prob = QLabel("Probabilidad" if self.expanded else "Prob.")
+        self.lbl_prob.setObjectName("MatrixControlLabel")
+        self.lbl_prob.setToolTip("Probabilidad de que se active la influencia")
         self.combo_prob = QComboBox()
         self.combo_prob.addItems(["25%", "50%", "75%", "100%"])
         self.combo_prob.setCurrentText("100%")
+        self.combo_prob.setMinimumWidth(96 if self.expanded else 62)
+        self.combo_prob.setMinimumHeight(30 if self.expanded else 23)
+        self.combo_prob.setAccessibleName("Probabilidad de la relación")
+        self.combo_prob.currentTextChanged.connect(self._emit_rules_changed)
 
-        header_layout.addWidget(lbl_int)
+        header_layout.addWidget(self.lbl_int)
         header_layout.addWidget(self.combo_int)
-        header_layout.addWidget(lbl_prob)
+        header_layout.addWidget(self.lbl_prob)
         header_layout.addWidget(self.combo_prob)
-        
+
+        self.btn_expand = None
+        if show_expand_button and not self.expanded:
+            self.btn_expand = QToolButton(self)
+            self.btn_expand.setObjectName("MatrixExpandButton")
+            self.btn_expand.setText("↗")
+            self.btn_expand.setToolTip("Abrir el editor ampliado de esta celda")
+            self.btn_expand.setAccessibleName("Ampliar editor de celda")
+            self.btn_expand.setFixedSize(27, 27)
+            self.btn_expand.clicked.connect(self.open_expanded_editor)
+            header_layout.addWidget(self.btn_expand)
+
         main_layout.addLayout(header_layout)
 
-        # --- SCROLL AREA ---
+        # Área de condiciones. El estado vacío deja explícito que la celda no
+        # tiene reglas, en lugar de presentar un espacio aparentemente roto.
         self.scroll_area = QScrollArea()
         self.scroll_area.setWidgetResizable(True)
+        self.scroll_area.setFrameShape(QFrame.NoFrame)
+        self.scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.scroll_area.setObjectName("CellScrollArea")
-        
+        self.scroll_area.setMinimumHeight(220 if self.expanded else 84)
+
         self.scroll_content = QWidget()
         self.scroll_content.setObjectName("CellScrollContent")
         self.rows_layout = QVBoxLayout(self.scroll_content)
-        self.rows_layout.setContentsMargins(0, 0, 0, 0)
-        self.rows_layout.setSpacing(4)
-        self.rows_layout.addStretch() 
-        
+        if self.expanded:
+            self.rows_layout.setContentsMargins(2, 2, 2, 2)
+        else:
+            self.rows_layout.setContentsMargins(1, 1, 1, 1)
+        self.rows_layout.setSpacing(6 if self.expanded else 2)
+
+        self.empty_label = QLabel("Sin condiciones configuradas")
+        self.empty_label.setObjectName("MatrixEmptyState")
+        self.empty_label.setAlignment(Qt.AlignCenter)
+        self.empty_label.setWordWrap(True)
+        self.rows_layout.addWidget(self.empty_label)
+        self.rows_layout.addStretch(1)
         self.scroll_area.setWidget(self.scroll_content)
-        
-        # --- BOTONES ---
+
+        # Acciones con etiquetas comprensibles, también en la vista compacta.
         btns_layout = QHBoxLayout()
-        btns_layout.setSpacing(2)
-        
-        self.btn_add = QPushButton("Ag.")
-        self.btn_add.setObjectName("MiniAddButton")
-        self.btn_add.setToolTip("Agregar condición")
+        btns_layout.setSpacing(6)
+
+        self.btn_add = QPushButton("＋ Agregar condición" if self.expanded else "+ Agregar")
+        self.btn_add.setObjectName("MatrixAddButton")
+        self.btn_add.setToolTip("Agregar una condición a esta celda")
+        self.btn_add.setAccessibleName("Agregar condición")
         self.btn_add.clicked.connect(self.add_condition_row)
 
-        self.btn_del = QPushButton("El.")
-        self.btn_del.setObjectName("MiniDelButton")
-        self.btn_del.setToolTip("Eliminar última condición")
+        self.btn_del = QPushButton("− Quitar última" if self.expanded else "− Quitar")
+        self.btn_del.setObjectName("MatrixRemoveButton")
+        self.btn_del.setToolTip("Eliminar la última condición y su conector asociado")
+        self.btn_del.setAccessibleName("Quitar última condición")
         self.btn_del.clicked.connect(self.remove_last_row)
 
         btns_layout.addWidget(self.btn_add)
         btns_layout.addWidget(self.btn_del)
-
-        main_layout.addWidget(self.scroll_area)
+        main_layout.addWidget(self.scroll_area, 1)
         main_layout.addLayout(btns_layout)
 
-        # NOTA: Ya no llamamos a add_condition_row() aquí. Inicia vacío.
+        # Los controles hijos reciben sus propios eventos de mouse. Se instala
+        # un filtro para que cualquier clic dentro de la celda la seleccione,
+        # sin interceptar la interacción normal con combos y botones.
+        self._install_matrix_interaction_filters()
+
+    def _install_matrix_interaction_filters(self, root=None):
+        """Instala el filtro en la celda y en sus descendientes actuales."""
+        root = self if root is None else root
+        if root is not self:
+            root.installEventFilter(self)
+        for child in root.findChildren(QWidget):
+            child.installEventFilter(self)
+
+    @staticmethod
+    def _is_interactive_target(watched):
+        """Los controles mantienen su uso normal y no abren el editor por doble clic."""
+        return isinstance(
+            watched,
+            (QComboBox, QAbstractButton, QAbstractItemView,
+             QAbstractSpinBox, QLineEdit, QScrollBar),
+        )
+
+    def _notify_matrix_selection(self):
+        """Informa al editor principal que esta celda fue seleccionada."""
+        host_window = self.window()
+        if hasattr(host_window, "_set_active_matrix_cell"):
+            host_window._set_active_matrix_cell(self)
+
+    def eventFilter(self, watched, event):
+        """Selecciona ante clics en descendientes y abre al doble clic en áreas neutras."""
+        if event.type() in (QEvent.MouseButtonPress, QEvent.MouseButtonDblClick):
+            if event.button() == Qt.LeftButton:
+                self._notify_matrix_selection()
+                if (
+                    event.type() == QEvent.MouseButtonDblClick
+                    and not self.expanded
+                    and not self._is_interactive_target(watched)
+                ):
+                    self.open_expanded_editor()
+                    return True
+        return super().eventFilter(watched, event)
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.LeftButton:
+            self._notify_matrix_selection()
+        super().mousePressEvent(event)
+
+    def mouseDoubleClickEvent(self, event):
+        if event.button() == Qt.LeftButton and not self.expanded:
+            self._notify_matrix_selection()
+            self.open_expanded_editor()
+            event.accept()
+            return
+        super().mouseDoubleClickEvent(event)
+
+    def _emit_rules_changed(self, *args):
+        if not self._loading:
+            self.rulesChanged.emit()
+
+    def _refresh_empty_state(self):
+        self.empty_label.setVisible(not self.has_conditions())
 
     def has_conditions(self):
-        """Devuelve True si hay al menos una fila de condición."""
+        """Devuelve True si hay al menos una condición real en la celda."""
         for i in range(self.rows_layout.count()):
             w = self.rows_layout.itemAt(i).widget()
             if isinstance(w, ConditionRow):
@@ -200,127 +358,243 @@ class MatrixCellWidget(QWidget):
         return False
 
     def add_condition_row(self):
-        """
-        Agrega una condición. Si ya hay condiciones, inserta un conector antes.
-        Retorna (condition_widget, connector_widget_o_None).
-        """
+        """Agrega una condición y, si corresponde, su conector lógico previo."""
         connector = None
-        
-        # Si ya hay condiciones, insertamos primero un conector
         if self.has_conditions():
-            connector = ConnectorRow()
+            connector = ConnectorRow(expanded=self.expanded)
             connector.connectorChanged.connect(self.enforce_or_logic)
-            # Insertamos antes del stretch (count-1)
+            connector.connectorChanged.connect(self._emit_rules_changed)
             self.rows_layout.insertWidget(self.rows_layout.count() - 1, connector)
-        
-        # Agregamos la nueva condición
-        condition = ConditionRow(self.factor_list)
+
+        condition = ConditionRow(self.factor_list, expanded=self.expanded)
         condition.op1Changed.connect(self.enforce_or_logic)
+        condition.changed.connect(self._emit_rules_changed)
         self.rows_layout.insertWidget(self.rows_layout.count() - 1, condition)
-        
+
+        # Las filas se crean dinámicamente; también deben participar de la
+        # selección por clic sin bloquear sus combos.
+        if connector is not None:
+            self._install_matrix_interaction_filters(connector)
+        self._install_matrix_interaction_filters(condition)
+
+        self._refresh_empty_state()
         self.enforce_or_logic()
-        
+        self._emit_rules_changed()
         return condition, connector
 
     def enforce_or_logic(self):
-        """
-        Fuerza a que las condiciones unidas por 'AND' compartan 
-        el mismo operador inicial (<, >, =) y lo bloquea.
-        """
+        """Mantiene el operador inicial común cuando dos condiciones usan AND."""
         widgets = []
         for i in range(self.rows_layout.count()):
             w = self.rows_layout.itemAt(i).widget()
             if isinstance(w, (ConditionRow, ConnectorRow)):
                 widgets.append(w)
-                
+
         current_enforced_op1 = None
-        
         for i, w in enumerate(widgets):
             if isinstance(w, ConditionRow):
                 if current_enforced_op1 is not None:
-                    # Copiar el signo anterior, bloquear la caja y evitar bucles
                     w.combo_op1.blockSignals(True)
                     w.combo_op1.setCurrentText(current_enforced_op1)
                     w.combo_op1.setEnabled(False)
                     w.combo_op1.blockSignals(False)
                 else:
-                    # Si no hay un OR antes, queda libre para el usuario
                     w.combo_op1.setEnabled(True)
-                    
-                # Evaluar si el siguiente conector es un AND para propagar el signo
-                if i + 1 < len(widgets) and isinstance(widgets[i+1], ConnectorRow):
-                    if widgets[i+1].get_connector() == "AND":
+
+                if i + 1 < len(widgets) and isinstance(widgets[i + 1], ConnectorRow):
+                    if widgets[i + 1].get_connector() == "AND":
                         current_enforced_op1 = w.combo_op1.currentText()
                     else:
                         current_enforced_op1 = None
-                        
+
     def remove_last_row(self):
-        """Elimina la última condición y su conector asociado (si existe)."""
-        # Buscar el último widget real (ignorando el spacer del final)
-        count = self.rows_layout.count()
-        if count <= 1: return # Solo queda el spacer
-        
-        # 1. Remover Condición
-        item_cond = self.rows_layout.itemAt(count - 2) # -1 es spacer, -2 es widget
-        w_cond = item_cond.widget()
-        if isinstance(w_cond, ConditionRow):
-            w_cond.deleteLater()
-            self.rows_layout.removeItem(item_cond)
-        
-        # 2. Verificar si quedó un conector "colgando" al final
-        count = self.rows_layout.count()
-        if count > 1:
-            item_conn = self.rows_layout.itemAt(count - 2)
-            w_conn = item_conn.widget()
-            if isinstance(w_conn, ConnectorRow):
-                w_conn.deleteLater()
-                self.rows_layout.removeItem(item_conn)
+        """Elimina la última condición y su conector asociado, si existe."""
+        last_condition_index = None
+        for i in range(self.rows_layout.count() - 1, -1, -1):
+            if isinstance(self.rows_layout.itemAt(i).widget(), ConditionRow):
+                last_condition_index = i
+                break
+
+        if last_condition_index is None:
+            return
+
+        item = self.rows_layout.takeAt(last_condition_index)
+        if item.widget():
+            item.widget().deleteLater()
+
+        # El conector que precedía a la última condición deja de ser necesario.
+        if last_condition_index - 1 >= 0:
+            previous = self.rows_layout.itemAt(last_condition_index - 1)
+            if previous and isinstance(previous.widget(), ConnectorRow):
+                removed = self.rows_layout.takeAt(last_condition_index - 1)
+                if removed.widget():
+                    removed.widget().deleteLater()
+
         self.enforce_or_logic()
+        self._refresh_empty_state()
+        self._emit_rules_changed()
 
     def clear_all_rows(self):
-        # Eliminar todo excepto el spacer final
-        while self.rows_layout.count() > 1:
-            item = self.rows_layout.takeAt(0)
+        """Elimina reglas y conectores, conservando el mensaje vacío y el stretch."""
+        while self.rows_layout.count() > 2:
+            item = self.rows_layout.takeAt(1)
             if item.widget():
                 item.widget().deleteLater()
+        self.empty_label.show()
 
     def get_cell_rules(self):
-        """
-        Devuelve lista MIXTA de reglas y conectores.
-        Ej: [{'op1':...}, "AND", {'op1':...}]
-        """
+        """Devuelve la lista mixta de reglas y conectores en formato de interfaz."""
         data = []
         for i in range(self.rows_layout.count()):
             item = self.rows_layout.itemAt(i)
-            if not item.widget(): continue
-            
-            w = item.widget()
-            if isinstance(w, ConditionRow):
-                data.append(w.get_data())
-            elif isinstance(w, ConnectorRow):
-                data.append(w.get_connector())
+            widget = item.widget() if item else None
+            if isinstance(widget, ConditionRow):
+                data.append(widget.get_data())
+            elif isinstance(widget, ConnectorRow):
+                data.append(widget.get_connector())
         return data
-    
+
     def get_meta_values(self):
-        try: int_val = float(self.combo_int.currentText().replace('%', '')) / 100.0
-        except: int_val = 1.0
-        try: prob_val = float(self.combo_prob.currentText().replace('%', '')) / 100.0
-        except: prob_val = 1.0
+        try:
+            int_val = float(self.combo_int.currentText().replace('%', '')) / 100.0
+        except (TypeError, ValueError):
+            int_val = 1.0
+        try:
+            prob_val = float(self.combo_prob.currentText().replace('%', '')) / 100.0
+        except (TypeError, ValueError):
+            prob_val = 1.0
         return int_val, prob_val
 
     def set_meta_values(self, int_val, prob_val):
-        i_str = f"{int(int_val*100)}%"
-        p_str = f"{int(prob_val*100)}%"
+        i_str = f"{int(float(int_val) * 100)}%"
+        p_str = f"{int(float(prob_val) * 100)}%"
         self.combo_int.setCurrentText(i_str)
         self.combo_prob.setCurrentText(p_str)
+
+    def set_cell_rules(self, items, int_val=1.0, prob_val=1.0, *, emit=True):
+        """Carga reglas históricas o v2 sin cambiar su estructura persistida."""
+        self._loading = True
+        try:
+            self.clear_all_rows()
+            self.set_meta_values(int_val, prob_val)
+            pending_connector = None
+
+            for item in items or []:
+                condition_data = None
+                if isinstance(item, dict):
+                    condition_data = item
+                elif isinstance(item, (list, tuple)) and len(item) == 3:
+                    condition_data = {
+                        "op1": item[0],
+                        "target": item[1],
+                        "op2": item[2],
+                    }
+                elif isinstance(item, str) and item.upper() in ("AND", "OR", "XOR"):
+                    pending_connector = item.upper()
+                    continue
+
+                if condition_data is None:
+                    continue
+
+                condition, connector = self.add_condition_row()
+                if connector is not None and pending_connector:
+                    connector.set_connector(pending_connector)
+                pending_connector = None
+                condition.set_data(condition_data)
+
+            self.enforce_or_logic()
+        finally:
+            self._loading = False
+
+        self._refresh_empty_state()
+        if emit:
+            self.rulesChanged.emit()
 
     def setEnabled(self, enabled):
         super().setEnabled(enabled)
         self.setProperty("disabled", not enabled)
-        self.btn_add.setVisible(enabled) 
+        self.btn_add.setVisible(enabled)
         self.btn_del.setVisible(enabled)
+        if self.btn_expand is not None:
+            self.btn_expand.setVisible(enabled)
         self.style().unpolish(self)
         self.style().polish(self)
+
+    def open_expanded_editor(self):
+        """Abre una copia ampliada y conserva seleccionada la relación al cerrar."""
+        if not self.isEnabled() or self.expanded:
+            return
+
+        self._notify_matrix_selection()
+
+        self.setProperty("editing", True)
+        self.style().unpolish(self)
+        self.style().polish(self)
+        try:
+            dialog = MatrixCellEditorDialog(
+                factor_list=self.factor_list,
+                cell_title=self.cell_title,
+                cell_rules=self.get_cell_rules(),
+                meta_values=self.get_meta_values(),
+                parent=self.window(),
+            )
+            if dialog.exec_() == QDialog.Accepted:
+                self.set_cell_rules(
+                    dialog.editor.get_cell_rules(),
+                    *dialog.editor.get_meta_values(),
+                    emit=True,
+                )
+        finally:
+            self.setProperty("editing", False)
+            self.style().unpolish(self)
+            self.style().polish(self)
+            # La selección queda persistente al aplicar o cancelar el diálogo.
+
+
+class MatrixCellEditorDialog(QDialog):
+    """Editor de detalle de una celda; trabaja sobre una copia hasta aplicar."""
+
+    def __init__(self, factor_list, cell_title, cell_rules, meta_values, parent=None):
+        super().__init__(parent)
+        self.setObjectName("MatrixCellEditorDialog")
+        self.setWindowTitle(f"Editar celda · {cell_title}")
+        self.setMinimumSize(780, 540)
+        self.resize(900, 620)
+        self.setSizeGripEnabled(True)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(22, 20, 22, 18)
+        layout.setSpacing(12)
+
+        title = QLabel(str(cell_title))
+        title.setObjectName("MatrixEditorTitle")
+        layout.addWidget(title)
+
+        help_label = QLabel(
+            "Configurá las condiciones de esta celda. La fila representa la propiedad "
+            "que ejerce la influencia y la columna la propiedad que recibe el efecto. "
+            "Los cambios se aplican a la matriz únicamente al confirmar."
+        )
+        help_label.setObjectName("MatrixEditorHelp")
+        help_label.setWordWrap(True)
+        layout.addWidget(help_label)
+
+        self.editor = MatrixCellWidget(
+            factor_list,
+            cell_title=cell_title,
+            expanded=True,
+            show_expand_button=False,
+        )
+        self.editor.set_cell_rules(cell_rules, *meta_values, emit=False)
+        layout.addWidget(self.editor, 1)
+
+        buttons = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
+        buttons.button(QDialogButtonBox.Save).setText("Aplicar cambios")
+        buttons.button(QDialogButtonBox.Save).setObjectName("Primary")
+        buttons.button(QDialogButtonBox.Cancel).setText("Cancelar")
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
 
 
 class AutoreforzanteCellWidget(QWidget):
@@ -393,6 +667,8 @@ class RulesFrameWindow(QMainWindow):
         super().__init__(parent)
         
         self.setWindowTitle("Editor de Reglas y Combinaciones")
+        # Evita que la matriz y sus controles se compriman al restaurar la ventana.
+        self.setMinimumSize(1280, 720)
         self.setWindowState(Qt.WindowMaximized)
         
         self.current_file_path = None
@@ -412,6 +688,11 @@ class RulesFrameWindow(QMainWindow):
         self.matriz_factors = ["Masa Critica", "Orden", "Calidad", "entropia", "Diversidad"]
         self.all_combinations_data = {} 
         self.matriz_widgets = {} 
+        self.matrix_row_headers = {}
+        self.matrix_column_headers = {}
+        # La selección permanece hasta que se elige otra celda o cambia la matriz.
+        self._selected_matrix_cell = None
+        self._selected_matrix_coordinate = None
         self.factores_visibles = False
         self.factores_widgets = []
         
@@ -427,6 +708,7 @@ class RulesFrameWindow(QMainWindow):
         self._try_autoload_state()
         self._load_current_grid_from_memory()
         self.last_saved_state = self._get_current_state_string()
+        self._refresh_rule_coverage_status()
 
         offer_tour_once(
             self,
@@ -552,12 +834,13 @@ class RulesFrameWindow(QMainWindow):
                 "title": "Interpretar la matriz de relaciones",
                 "description": (
                     "Las filas y columnas corresponden a Masa Crítica, Orden, Calidad, "
-                    "Entropía y Diversidad. Una celda define las condiciones de esa relación; "
-                    "los campos Int. y Prob. ajustan su intensidad y probabilidad."
+                    "Entropía y Diversidad. Cada celda representa una relación: podés abrir "
+                    "su editor ampliado con ↗, dejarla vacía si no corresponde una condición "
+                    "o completar reglas cuando la relación lo requiera."
                 ),
                 "target": self.matriz_container,
                 "before": lambda: self.global_scroll.ensureWidgetVisible(self.matriz_container, 16, 16),
-                "instruction": "Los coeficientes y las propiedades autorreforzantes usan otras celdas.",
+                "instruction": "Los coeficientes y las propiedades autorreforzantes usan otras celdas especiales.",
             },
             {
                 "title": "Agregar una condición de prueba",
@@ -581,7 +864,12 @@ class RulesFrameWindow(QMainWindow):
                 "description": (
                     "Si una celda tiene varias condiciones, aparecen conectores AND, OR y XOR. "
                     "Int. y Prob. controlan la intensidad y probabilidad de la relación. "
-                    "La condición temporal anterior ya fue retirada automáticamente."
+                    "En Pedro Vittori, la matriz interna de Flujo vehicular contiene una influencia "
+                    "negativa Entropía → Masa Crítica (si Entropía asciende), de intensidad 20 % "
+                    "y probabilidad 100 %. Inspeccionala sin modificarla si usás el ejemplo. "
+                    "En las relaciones internas suele esperarse al menos una condición; "
+                    "en las externas puede no haber impacto. La condición temporal anterior "
+                    "ya fue retirada automáticamente."
                 ),
                 "target": self.matriz_container,
                 "instruction": "Podés inspeccionar los controles sin modificar las reglas actuales.",
@@ -675,32 +963,66 @@ class RulesFrameWindow(QMainWindow):
         combo_layout.addWidget(self.btn_next)
         content_layout.addLayout(combo_layout)
 
-        # 3. Matriz
+        # 3. Orientación y matriz de condiciones.
+        matrix_guide = QFrame()
+        matrix_guide.setObjectName("MatrixGuide")
+        guide_layout = QHBoxLayout(matrix_guide)
+        guide_layout.setContentsMargins(14, 8, 14, 8)
+        guide_layout.setSpacing(14)
+
+        self.lbl_matrix_explanation = QLabel(
+            "La fila indica qué propiedad influye; la columna, cuál recibe el efecto."
+        )
+        self.lbl_matrix_explanation.setObjectName("MatrixGuideTitle")
+        self.lbl_matrix_explanation.setWordWrap(True)
+        self.lbl_matrix_explanation.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        guide_layout.addWidget(self.lbl_matrix_explanation, 1)
+
+        content_layout.addWidget(matrix_guide)
+
         self.matriz_container = QFrame()
-        self.matriz_container.setObjectName("MatrixGridContainer") 
+        self.matriz_container.setObjectName("MatrixGridContainer")
         self.matriz_container.setFrameShape(QFrame.StyledPanel)
         self.matriz_container.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-        self.matriz_container.setMinimumHeight(600) 
-        
-        self.matriz_layout = QGridLayout(self.matriz_container) 
-        self.matriz_layout.setSpacing(5) 
-        self.matriz_layout.setContentsMargins(10, 10, 10, 10) 
+        self.matriz_container.setMinimumHeight(650)
 
-        for i, factor in enumerate(self.matriz_factors):
+        self.matriz_layout = QGridLayout(self.matriz_container)
+        self.matriz_layout.setSpacing(8)
+        self.matriz_layout.setContentsMargins(14, 14, 14, 14)
+
+        matrix_display_names = ["Masa Crítica", "Orden", "Calidad", "Entropía", "Diversidad"]
+        self.matrix_row_headers.clear()
+        self.matrix_column_headers.clear()
+        for i, factor in enumerate(matrix_display_names):
             col_header = QLabel(factor)
             col_header.setObjectName("MatrixHeader")
+            col_header.setProperty("axis", "column")
+            col_header.setProperty("active", False)
             col_header.setAlignment(Qt.AlignCenter)
             col_header.setWordWrap(True)
+            col_header.setFixedHeight(52)
+            col_header.setToolTip("Propiedad del segundo componente que recibe el efecto")
             self.matriz_layout.addWidget(col_header, 0, i + 1)
-            
+            self.matrix_column_headers[i] = col_header
+
             row_header = QLabel(factor)
             row_header.setObjectName("MatrixHeader")
-            row_header.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-            row_header.setStyleSheet("padding-right: 10px;") 
+            row_header.setProperty("axis", "row")
+            row_header.setProperty("active", False)
+            row_header.setAlignment(Qt.AlignCenter)
+            row_header.setMinimumWidth(118)
+            row_header.setMaximumWidth(126)
+            # El encabezado ocupa toda la altura disponible de su fila para delimitar
+            # visualmente el inicio y el final de cada propiedad.
+            row_header.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Expanding)
+            row_header.setWordWrap(True)
+            row_header.setToolTip("Propiedad del primer componente que ejerce la influencia")
             self.matriz_layout.addWidget(row_header, i + 1, 0)
-        
+            self.matrix_row_headers[i] = row_header
+
         spacer_widget = QFrame()
-        spacer_widget.setObjectName("MatrixCornerSpacer") 
+        spacer_widget.setObjectName("MatrixCornerSpacer")
+        spacer_widget.setFixedHeight(52)
         self.matriz_layout.addWidget(spacer_widget, 0, 0)
 
         for k in range(5):
@@ -708,14 +1030,14 @@ class RulesFrameWindow(QMainWindow):
             self.matriz_layout.setRowStretch(k + 1, 1)
         self.matriz_layout.setColumnStretch(0, 0)
         self.matriz_layout.setRowStretch(0, 0)
-        
+
         f1 = self.combo_f1.currentText()
         f2 = self.combo_f2.currentText()
         self._populate_matrix(f1 == f2)
-        
         content_layout.addWidget(self.matriz_container)
 
     def _populate_matrix(self, same_factor):
+        self._clear_active_matrix_cell()
         for i in range(5):
             for j in range(5):
                 if (i, j) in self.matriz_widgets:
@@ -736,11 +1058,75 @@ class RulesFrameWindow(QMainWindow):
                     elif i == 4 and j == 4: cell_widget = AutoreforzanteCellWidget()
                 
                 if cell_widget is None:
-                    cell_widget = MatrixCellWidget(self.matriz_factors)
-                
+                    display_names = ["Masa Crítica", "Orden", "Calidad", "Entropía", "Diversidad"]
+                    cell_widget = MatrixCellWidget(
+                        self.matriz_factors,
+                        cell_title=f"{display_names[i]} → {display_names[j]}",
+                    )
+                    cell_widget.rulesChanged.connect(self._refresh_rule_coverage_status)
+
+                # Propiedades dinámicas para destacar los ejes de la relación activa.
+                cell_widget.setProperty("rowActive", False)
+                cell_widget.setProperty("columnActive", False)
+                cell_widget.setProperty("activeCell", False)
                 self.matriz_widgets[(i, j)] = cell_widget
                 self.matriz_layout.addWidget(cell_widget, i + 1, j + 1)
 
+    @staticmethod
+    def _repolish_widget(widget):
+        """Fuerza la reevaluación de los selectores QSS basados en propiedades."""
+        if widget is None:
+            return
+        style = widget.style()
+        style.unpolish(widget)
+        style.polish(widget)
+        widget.update()
+
+    def _matrix_coordinate_for_widget(self, cell_widget):
+        """Obtiene la coordenada (fila, columna) asociada a una celda."""
+        return next(
+            (key for key, widget in self.matriz_widgets.items() if widget is cell_widget),
+            None,
+        )
+
+    def _set_active_matrix_cell(self, cell_widget):
+        """Fija la selección y destaca los encabezados, la fila y la columna."""
+        coordinate = self._matrix_coordinate_for_widget(cell_widget)
+        if coordinate is None:
+            return
+
+        self._selected_matrix_cell = cell_widget
+        self._selected_matrix_coordinate = coordinate
+        self._refresh_matrix_highlight()
+
+    def _refresh_matrix_highlight(self):
+        """Sincroniza el sombreado persistente de la fila, columna e intersección."""
+        selected_coordinate = self._selected_matrix_coordinate
+        selected_row = selected_coordinate[0] if selected_coordinate is not None else None
+        selected_column = selected_coordinate[1] if selected_coordinate is not None else None
+
+        for index, header in self.matrix_row_headers.items():
+            header.setProperty("active", index == selected_row)
+            self._repolish_widget(header)
+
+        for index, header in self.matrix_column_headers.items():
+            header.setProperty("active", index == selected_column)
+            self._repolish_widget(header)
+
+        for (i, j), widget in self.matriz_widgets.items():
+            widget.setProperty("rowActive", i == selected_row)
+            widget.setProperty("columnActive", j == selected_column)
+            widget.setProperty("activeCell", (i, j) == selected_coordinate)
+            self._repolish_widget(widget)
+
+    def _clear_active_matrix_cell(self, cell_widget=None):
+        """Limpia la selección al cambiar de combinación o reconstruir la matriz."""
+        if cell_widget is not None and self._selected_matrix_cell is not cell_widget:
+            return
+
+        self._selected_matrix_cell = None
+        self._selected_matrix_coordinate = None
+        self._refresh_matrix_highlight()
 
     def _crear_menu(self):
         menu_bar = self.menuBar()
@@ -949,6 +1335,10 @@ class RulesFrameWindow(QMainWindow):
             except Exception:
                 pass
 
+        # Cada relación requerida pertenece a una combinación distinta: no
+        # trasladar el resaltado de una relación a la siguiente.
+        self._clear_active_matrix_cell()
+
         index = int(index) % len(self._required_pairs)
         self._required_pair_index = index
         f1, f2 = self._required_pairs[index]
@@ -979,6 +1369,51 @@ class RulesFrameWindow(QMainWindow):
         self.lbl_scope_status.setText(
             f"Relación {index + 1}/{len(self._required_pairs)} · {tipo}"
         )
+        self._refresh_rule_coverage_status()
+
+    def _refresh_rule_coverage_status(self, *args):
+        """Actualiza la cobertura de relaciones sin alterar reglas ni persistencia."""
+        label = getattr(self, "lbl_coverage_status", None)
+        if label is None:
+            return
+
+        if not self.project_scope_mode or not self.required_rule_keys:
+            label.setText(
+                "Recordatorio: las relaciones internas requieren al menos una condición; "
+                "las externas pueden quedar vacías (sin impacto)."
+            )
+            return
+
+        data = self._collect_project_scoped_data()
+        internal_keys = {
+            key for key in self.required_rule_keys
+            if self.rule_requirement_service.is_internal_key(key)
+        }
+        missing_internal = self.rule_requirement_service.missing_internal_rule_keys(
+            self.required_rule_keys,
+            data,
+        )
+        completed = len(internal_keys) - len(missing_internal)
+
+        f1 = self.combo_f1.currentText()
+        f2 = self.combo_f2.currentText()
+        current_key = self._get_combination_key(f1, f2)
+        current_has_rules = any(
+            isinstance(widget, MatrixCellWidget) and widget.has_conditions()
+            for widget in self.matriz_widgets.values()
+        )
+
+        if f1 == f2:
+            current_state = "completa" if current_key not in missing_internal else "pendiente"
+        else:
+            current_state = "configurada" if current_has_rules else "sin impacto (válida)"
+
+        external_total = len(self.required_rule_keys) - len(internal_keys)
+        label.setText(
+            f"Relaciones internas obligatorias: {completed}/{len(internal_keys)} completas "
+            f"· Relación actual: {current_state} · Relaciones externas: {external_total} "
+            "(pueden quedar vacías si no hay impacto)."
+        )
 
     def _missing_required_internal_keys(self, data=None):
         if data is None:
@@ -993,6 +1428,9 @@ class RulesFrameWindow(QMainWindow):
         if self.project_scope_mode:
             return
 
+        # La selección pertenece a una combinación concreta de componentes.
+        # Al navegar a otra combinación se limpia para evitar referencias obsoletas.
+        self._clear_active_matrix_cell()
         self._save_current_grid_to_memory()
         self.current_f1_text = self.combo_f1.currentText()
         self.current_f2_text = self.combo_f2.currentText()
@@ -1002,6 +1440,7 @@ class RulesFrameWindow(QMainWindow):
         if new_is_same != current_is_coefficient:
             self._populate_matrix(new_is_same)
         self._load_current_grid_from_memory()
+        self._refresh_rule_coverage_status()
         
     def _navegar_prev(self):
         if self.project_scope_mode:
@@ -1104,48 +1543,20 @@ class RulesFrameWindow(QMainWindow):
                     elif isinstance(widget, AutoreforzanteCellWidget):
                         pass
                     elif isinstance(widget, MatrixCellWidget):
-                        widget.clear_all_rows()
-                        
                         items_list = []
                         int_val = 1.0
                         prob_val = 1.0
-                        
-                        # Detección de versiones
+
+                        # Se conservan los formatos históricos (lista simple, rules y rules_v2).
                         if isinstance(data_val, list):
-                            items_list = data_val # Legacy simple
+                            items_list = data_val
                         elif isinstance(data_val, dict):
-                            if data_val.get("type") == "rules":
-                                items_list = data_val.get("data", []) # V1 (solo reglas)
-                            elif data_val.get("type") == "rules_v2":
-                                items_list = data_val.get("data", []) # V2 (mixto)
+                            if data_val.get("type") in ("rules", "rules_v2"):
+                                items_list = data_val.get("data", [])
                             int_val = data_val.get("int", 1.0)
                             prob_val = data_val.get("prob", 1.0)
-                        
-                        widget.set_meta_values(int_val, prob_val)
-                        
-                        # Reconstrucción del flujo UI
-                        # items_list puede ser: [[...], "AND", [...]]
-                        pending_connector = None
-                        
-                        for item in items_list:
-                            if isinstance(item, list) and len(item) == 3:
-                                # Es una Regla -> Agregamos fila
-                                cond_widget, conn_widget = widget.add_condition_row()
-                                
-                                # Si había un conector pendiente, lo seteamos en el conector creado
-                                if conn_widget and pending_connector:
-                                    conn_widget.set_connector(pending_connector)
-                                    pending_connector = None
-                                
-                                # Seteamos datos de la regla
-                                op1 = OP_MAP_INV.get(item[0], "=")
-                                target = MATRIZ_MAP_INV.get(item[1], "Masa Critica")
-                                op2 = OP_MAP_INV.get(item[2], "=")
-                                cond_widget.set_data({"op1": op1, "target": target, "op2": op2})
-                                
-                            elif isinstance(item, str):
-                                # Es un conector -> Guardamos para aplicar en la siguiente inserción
-                                pending_connector = item
+
+                        widget.set_cell_rules(items_list, int_val, prob_val, emit=False)
 
 
     def _get_combination_key(self, f1, f2):
