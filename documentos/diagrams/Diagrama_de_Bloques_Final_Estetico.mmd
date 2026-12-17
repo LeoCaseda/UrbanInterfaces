@@ -4,8 +4,8 @@ config:
   theme: base
   flowchart:
     curve: linear
-    nodeSpacing: 60
-    rankSpacing: 85
+    nodeSpacing: 55
+    rankSpacing: 80
 ---
 flowchart TB
 
@@ -15,6 +15,7 @@ flowchart TB
   subgraph PRESENTACION["PRESENTACIÓN Y FLUJO DE USUARIO"]
     direction TB
 
+    LIC["Validación de licencia Antes de crear las ventanas"]
     INICIO["Pantalla inicial Login_Frame Orquesta y habilita módulos"]
 
     subgraph MODULOS["Módulos principales"]
@@ -23,6 +24,8 @@ flowchart TB
       REGLAS["Editor de reglas RulesFrameWindow"]
       SIMUI["Ventana de simulación Main_Frame"]
     end
+
+    AYUDA["Recorridos guiados y proyectos didácticos"]
   end
 
   %% ============================================================
@@ -36,14 +39,23 @@ flowchart TB
       PLANO["Plano base"]
       DV["DrawingView Edición gráfica"]
       FIG["Figuras / geometría EditablePathItem"]
+      BORDES["Valores de borde por tramo pincel · aplicar a figura"]
       FACTORES["Factores urbanos FactorRegistry + FactorModel"]
-      CATALOGO["Catálogo de componentes"]
+      CATALOGO["Catálogo fijo de 32 componentes"]
+    end
+
+    subgraph HERRAMIENTAS["Herramientas de apoyo a la edición"]
+      direction LR
+      CAPAS["Capas por componente visibilidad · eliminar capa"]
+      COPIA["Copiar / pegar factor mismo lugar · en un punto"]
+      VISTA3D["Vista 3D apilada solo lectura"]
+      CALC["Calculadoras del Modelo de Interfases"]
     end
 
     subgraph HISTORIAL["Historial reversible"]
       direction LR
       HIST["Undo / Redo QUndoStack"]
-      CMDS["Comandos reversibles crear/eliminar factor · mover figura · geometría · propiedades · borde · suavizado"]
+      CMDS["Comandos por snapshot crear / eliminar factor · mover · geometría · datos · borde · suavizado"]
     end
   end
 
@@ -52,78 +64,97 @@ flowchart TB
   %% ============================================================
   subgraph INTERFASES["DETECCIÓN Y REPRESENTACIÓN DE INTERFASES"]
     direction LR
-    IS["IntersectionService Cálculo geométrico"]
+    IS["IntersectionService Interfases exclusivas de orden 2..9"]
     SH["Shapely Operaciones espaciales"]
+    BH["Bordes heredados valor efectivo de los dos aportes dominantes"]
     IR["IntersectionRegistry Registro lógico"]
-    IM["IntersectionModel Estado de la interfase"]
+    IM["IntersectionModel Estado derivado de los padres"]
   end
 
   %% ============================================================
-  %% CONTROL Y REGLAS
+  %% REGLAS Y COBERTURA
   %% ============================================================
-  subgraph CONTROL["CONTROL DEL FLUJO Y COBERTURA DE REGLAS"]
+  subgraph CONTROL["REGLAS DE INTERACCIÓN Y COBERTURA"]
     direction TB
 
-    RR["RuleRequirementService Determina relaciones necesarias para el alcance activo"]
+    subgraph EDITORR["Edición de reglas"]
+      direction LR
+      MATRIZ["Matriz 5 x 5 por par de componentes fila influye · columna recibe"]
+      COND["Condiciones con conectores AND / OR / XOR"]
+      PARAM["Intensidad y probabilidad por celda"]
+    end
+
+    RR["RuleRequirementService Relaciones requeridas por factores e interfases"]
 
     subgraph RCALC["Cobertura"]
       direction LR
-      REQ["Relaciones requeridas A|A y A|B / B|A"]
-      COB["Verificación de cobertura"]
+      REQ["Requeridas A|A y A|B / B|A"]
+      COB["Internas: al menos una regla efectiva Externas: pueden quedar sin impacto"]
     end
 
-    ESTADO["ProjectSession Proyecto activo + escenario activo + resultados de la sesión"]
+    ESTADO["ProjectSession Proyecto activo + alcance + reglas faltantes"]
   end
 
   %% ============================================================
-  %% CONFIGURACIÓN DEL ESCENARIO DE SIMULACIÓN
+  %% CONDICIONES INICIALES
   %% ============================================================
-  subgraph CONFIGSIM["CONFIGURACIÓN DEL ESCENARIO DE SIMULACIÓN"]
-    direction TB
-
-    CONF["Configurar escenario (opcional antes de simular)"]
-
-    subgraph OPCIONES["Formas de configuración"]
-      direction LR
-      COND["Modificar condiciones iniciales propiedades + coeficientes"]
-      FSIM["Filtros para simulación factor/componente · NIA inicial · superposición"]
-    end
-
-    ACTIVE["Subconjunto fijo Los factores activos se determinan una sola vez y no cambian durante los ticks"]
-    SSCEN["SimulationScenario Condiciones iniciales + factores activos"]
+  subgraph CONFIGSIM["CONDICIONES INICIALES DEL ESCENARIO"]
+    direction LR
+    CONF["Panel de modificación propiedades + coeficientes del factor"]
+    TICK0["Edición permitida solo en Tick 0 aplicar · cancelar"]
+    SNAP["Snapshot del escenario inicial base de Reiniciar"]
+    GUARDAR_CI["Guardar proyecto con condiciones iniciales"]
   end
 
   %% ============================================================
-  %% SIMULACIÓN
+  %% MOTOR
   %% ============================================================
-  subgraph MOTOR["MOTOR DE SIMULACIÓN"]
+  subgraph MOTOR["MOTOR DE SIMULACIÓN v1.1"]
     direction TB
 
-    SE["SimulationEngine"]
+    SE["SimulationEngine semilla explícita"]
 
-    subgraph CALCULO["Lógica de simulación"]
+    subgraph CALCULO["Tick t a t+1"]
       direction LR
-      RINT["Reglas internas de cada componente"]
-      REXT["Reglas direccionales entre factores activos"]
-      STEP["Actualización iterativa propiedades + tendencias"]
+      FASE1["Fase 1 Reglas internas A|A desde snapshot común"]
+      COMMIT["Commit simultáneo propiedades + tendencias"]
+      FASE2["Fase 2 Interfases derivadas base ponderada por rol + impactos direccionales"]
     end
+
+    DIAG["Diagnóstico clamps · configuración · eventos"]
   end
 
   %% ============================================================
-  %% RESULTADOS
+  %% REGISTRO
   %% ============================================================
-  subgraph RESULTADOS["REGISTRO Y ANÁLISIS DE RESULTADOS"]
-    direction TB
+  subgraph REGISTRO["REGISTRO DE EJECUCIONES"]
+    direction LR
+    REC["SimulationHistoryRecorder Tick 0 y cada tick posterior"]
+    RUN["SimulationRunResult historial + métricas + metadatos"]
+    RUNFILE["Registro .uirun.json snapshot de escenario y reglas, huellas SHA-256"]
+  end
 
-    RUN["SimulationRunResult Resultado de una ejecución (en memoria de sesión)"]
-    HRES["Historial temporal Estados registrados por tick"]
+  %% ============================================================
+  %% ANÁLISIS
+  %% ============================================================
+  subgraph ANALISIS["ANÁLISIS DE RESULTADOS"]
+    direction LR
+    ANAL["Selección de factor o interfase NIA y gráfico de barras"]
+    COLOR["Color NIA escalonado o gradiente"]
+    FVIS["Filtros visuales componente · combinación · NIA · superposición"]
+    VINC["Vínculo borde promedio · permeabilidad derivada · inspección de tramo"]
+  end
 
-    subgraph ANALISIS["Análisis"]
-      direction LR
-      ANAL["Análisis individual selección · indicadores · gráficos"]
-      FVIS["Filtros de visualización factor/componente · NIA · superposición solo modifican lo mostrado"]
-      COMP["Comparación de escenarios del mismo proyecto"]
-    end
+  %% ============================================================
+  %% COMPARACIÓN
+  %% ============================================================
+  subgraph COMPARACION["COMPARACIÓN DE ESCENARIOS"]
+    direction LR
+    CSVC["ScenarioComparisonService mismas reglas o mismo escenario"]
+    HCOM["Horizonte común comparables · exclusivos · incompletos"]
+    CDLG["Diálogo de comparación series A, B y diferencia"]
+    INF["Informe para especialista PDF + CSV + JSON"]
+    SEM["Reutilizar semilla"]
   end
 
   %% ============================================================
@@ -132,17 +163,20 @@ flowchart TB
   subgraph PERSISTENCIA["PERSISTENCIA Y REUTILIZACIÓN"]
     direction LR
     PR["ProjectRepository Guardar / abrir proyecto"]
-    JP["JSON de proyecto plano + figuras + factores + reglas (no historial de simulación)"]
-    JR["Biblioteca JSON de reglas importar / exportar"]
+    JP["JSON de proyecto v2.1 figuras + factores + reglas + required_rules"]
+    AS["Carpeta proyecto_assets"]
+    JR["Biblioteca JSON de reglas abrir / guardar como"]
   end
 
   %% ============================================================
   %% ACCESO A LOS MÓDULOS
   %% ============================================================
+  LIC -->|"licencia válida"| INICIO
   INICIO -->|"Siempre disponible"| PROYECTO
-  INICIO -->|"Proyecto válido"| REGLAS
-  INICIO -->|"Proyecto válido"| SIMUI
+  INICIO -->|"Alcance de reglas conocido"| REGLAS
+  INICIO -->|"Cobertura completa"| SIMUI
   INICIO -.->|"consulta estado"| ESTADO
+  INICIO -.-> AYUDA
 
   %% ============================================================
   %% EDITOR DE PROYECTO
@@ -151,25 +185,32 @@ flowchart TB
   PROYECTO --> DV
   PROYECTO -->|"Deshacer / rehacer"| HIST
   PROYECTO --> PR
+  PROYECTO --> CALC
+  PROYECTO --> VISTA3D
 
   PLANO --> DV
   DV --> FIG
   DV --> FACTORES
+  FIG --> BORDES
   CATALOGO --> FACTORES
+  FACTORES --> CAPAS
+  DV --> COPIA
+  VISTA3D -.->|"lee"| DV
 
   HIST --> CMDS
-  CMDS -->|"aplica / revierte"| DV
-  CMDS -->|"restaura geometría"| FIG
-  CMDS -->|"restaura datos"| FACTORES
+  CMDS -->|"restaura estado lógico"| DV
 
   %% ============================================================
   %% INTERFASES
   %% ============================================================
   FIG --> IS
   FACTORES --> IS
+  BORDES --> BH
   IS --> SH
+  IS --> BH
   IS --> IR
   IR --> IM
+  BH --> IM
 
   %% ============================================================
   %% REGLAS
@@ -178,105 +219,115 @@ flowchart TB
   IR --> RR
   RR --> REQ
   RR --> COB
-  REQ --> REGLAS
+  REQ -->|"solo relaciones requeridas"| REGLAS
+  REGLAS --> MATRIZ
+  MATRIZ --> COND
+  MATRIZ --> PARAM
   REGLAS --> COB
   REGLAS <--> JR
-  REGLAS --> PR
-
-  COB -->|"resultado del alcance activo"| ESTADO
+  COB -->|"faltantes y habilitación"| ESTADO
 
   %% ============================================================
-  %% PERSISTENCIA / CAMBIO DE PROYECTO DESDE SIMULACIÓN
+  %% PERSISTENCIA
   %% ============================================================
   PR <--> JP
-  JP --> SIMUI
-  SIMUI -.->|"Cambiar proyecto sin volver al editor"| PR
+  PR --> AS
+  REGLAS -.->|"snapshot de reglas"| PR
+  JP -->|"proyecto autocontenido"| SIMUI
+  SIMUI -.->|"abrir otro proyecto"| PR
 
   %% ============================================================
-  %% CONFIGURACIÓN DEL ESCENARIO DE SIMULACIÓN
+  %% CONDICIONES INICIALES
   %% ============================================================
-  SIMUI -->|"Configurar escenario"| CONF
-  CONF --> COND
-  CONF --> FSIM
-  FSIM --> ACTIVE
-  COND --> SSCEN
-  ACTIVE --> SSCEN
-  SIMUI -->|"Usar proyecto completo"| SSCEN
-
-  SSCEN -->|"alcance para cobertura"| RR
-  SSCEN -.->|"escenario activo"| ESTADO
+  SIMUI --> CONF
+  CONF --> TICK0
+  TICK0 --> SNAP
+  SNAP --> GUARDAR_CI
+  GUARDAR_CI --> PR
 
   %% ============================================================
   %% SIMULACIÓN
   %% ============================================================
-  SIMUI -->|"Iniciar / detener / reiniciar"| SE
-  SSCEN -->|"subconjunto fijo"| SE
-  SE --> RINT
-  SE --> REXT
-  RINT --> STEP
-  REXT --> STEP
-
-  %% El motor trabaja sobre los registros existentes, limitados al escenario activo.
-  SE --> FACTORES
-  SE --> IR
-  STEP --> FACTORES
-  STEP --> IM
+  SIMUI -->|"Iniciar / Continuar · Detener · Reiniciar"| SE
+  SNAP -->|"estado inicial"| SE
+  SE --> FASE1
+  FASE1 --> COMMIT
+  COMMIT --> FASE2
+  SE --> DIAG
+  COMMIT --> FACTORES
+  FASE2 --> IM
 
   %% ============================================================
-  %% REGISTRO Y ANÁLISIS
+  %% REGISTRO, ANÁLISIS Y COMPARACIÓN
   %% ============================================================
-  STEP -->|"registra cada tick"| RUN
-  RUN --> HRES
-  RUN -.->|"resultado disponible"| ESTADO
+  FASE2 -->|"cierre del tick"| REC
+  REC --> RUN
+  RUN -->|"guardar resultados"| RUNFILE
 
   SIMUI --> ANAL
-  HRES --> ANAL
+  ANAL --> COLOR
   ANAL --> FVIS
-  FVIS -->|"solo cambia la visualización"| ANAL
-  RUN --> COMP
-  ANAL --> COMP
+  ANAL --> VINC
+  FVIS -->|"solo cambia lo mostrado"| ANAL
+
+  RUNFILE -->|"ejecuciones A y B"| CSVC
+  CSVC --> HCOM
+  HCOM --> CDLG
+  CDLG --> INF
+  CDLG --> SEM
+  RUNFILE --> SEM
+  SEM -.-> SE
 
   %% ============================================================
-  %% ESTADO - RELACIONES SECUNDARIAS AGRUPADAS
+  %% ESTADO
   %% ============================================================
-  PROYECTO -.->|"actualiza proyecto"| ESTADO
+  PROYECTO -.->|"actualiza proyecto y alcance"| ESTADO
   REGLAS -.->|"actualiza reglas"| ESTADO
-  CMDS -.->|"actualiza tras undo / redo"| ESTADO
   ESTADO -.->|"habilita / deshabilita accesos"| INICIO
-  ESTADO -.->|"habilita / bloquea ejecución"| SIMUI
 
   %% ============================================================
   %% ORDEN VISUAL INVISIBLE
   %% ============================================================
   PROYECTO ~~~ REGLAS
   REGLAS ~~~ SIMUI
-
   PLANO ~~~ DV
   DV ~~~ FIG
-  FIG ~~~ FACTORES
+  FIG ~~~ BORDES
+  BORDES ~~~ FACTORES
   FACTORES ~~~ CATALOGO
-
+  CAPAS ~~~ COPIA
+  COPIA ~~~ VISTA3D
+  VISTA3D ~~~ CALC
   IS ~~~ SH
-  SH ~~~ IR
+  SH ~~~ BH
+  BH ~~~ IR
   IR ~~~ IM
-
   REQ ~~~ COB
-
-  COND ~~~ FSIM
-
-  RINT ~~~ REXT
-  REXT ~~~ STEP
-
-  ANAL ~~~ FVIS
-  FVIS ~~~ COMP
-
+  MATRIZ ~~~ COND
+  COND ~~~ PARAM
+  CONF ~~~ TICK0
+  TICK0 ~~~ SNAP
+  SNAP ~~~ GUARDAR_CI
+  FASE1 ~~~ COMMIT
+  COMMIT ~~~ FASE2
+  REC ~~~ RUN
+  RUN ~~~ RUNFILE
+  ANAL ~~~ COLOR
+  COLOR ~~~ FVIS
+  FVIS ~~~ VINC
+  CSVC ~~~ HCOM
+  HCOM ~~~ CDLG
+  CDLG ~~~ INF
+  INF ~~~ SEM
   PR ~~~ JP
-  JP ~~~ JR
+  JP ~~~ AS
+  AS ~~~ JR
 
   %% ============================================================
   %% ESTILOS
   %% ============================================================
   classDef nav fill:#dbeafe,stroke:#2563eb,stroke-width:2.3px,color:#0f172a,font-weight:bold;
+  classDef help fill:#f1f5f9,stroke:#64748b,stroke-width:1.4px,color:#0f172a;
   classDef scenario fill:#ecfeff,stroke:#0891b2,stroke-width:1.8px,color:#083344;
   classDef undo fill:#fdf4ff,stroke:#c026d3,stroke-width:2px,color:#4a044e,font-weight:bold;
   classDef interface fill:#ecfdf5,stroke:#059669,stroke-width:1.8px,color:#052e16;
@@ -284,32 +335,37 @@ flowchart TB
   classDef configsim fill:#fef3c7,stroke:#d97706,stroke-width:1.8px,color:#451a03;
   classDef simulation fill:#ffedd5,stroke:#ea580c,stroke-width:1.8px,color:#431407;
   classDef result fill:#fef9c3,stroke:#ca8a04,stroke-width:1.8px,color:#422006;
+  classDef compare fill:#e0f2fe,stroke:#0284c7,stroke-width:1.8px,color:#082f49;
   classDef persistence fill:#f8fafc,stroke:#64748b,stroke-width:1.6px,color:#0f172a;
   classDef external fill:#f1f5f9,stroke:#94a3b8,stroke-width:1.4px,color:#334155;
 
-  class INICIO,PROYECTO,REGLAS,SIMUI nav;
-  class PLANO,DV,FIG,FACTORES,CATALOGO scenario;
+  class LIC,INICIO,PROYECTO,REGLAS,SIMUI nav;
+  class AYUDA,CALC help;
+  class PLANO,DV,FIG,BORDES,FACTORES,CATALOGO,CAPAS,COPIA,VISTA3D scenario;
   class HIST,CMDS undo;
-  class IS,IR,IM interface;
+  class IS,BH,IR,IM interface;
   class SH external;
-  class ESTADO,RR,REQ,COB control;
-  class CONF,COND,FSIM,ACTIVE,SSCEN configsim;
-  class SE,RINT,REXT,STEP simulation;
-  class RUN,HRES,ANAL,FVIS,COMP result;
-  class PR,JP,JR persistence;
+  class MATRIZ,COND,PARAM,ESTADO,RR,REQ,COB control;
+  class CONF,TICK0,SNAP,GUARDAR_CI configsim;
+  class SE,FASE1,COMMIT,FASE2,DIAG simulation;
+  class REC,RUN,RUNFILE,ANAL,COLOR,FVIS,VINC result;
+  class CSVC,HCOM,CDLG,INF,SEM compare;
+  class PR,JP,AS,JR persistence;
 
   style PRESENTACION fill:#eff6ff,stroke:#93c5fd,stroke-width:2px
   style MODULOS fill:#eff6ff,stroke:#93c5fd,stroke-width:1px
   style ESCENARIO fill:#f8fdff,stroke:#67e8f9,stroke-width:2px
   style CONSTRUCCION fill:#f8fdff,stroke:#67e8f9,stroke-width:1px
+  style HERRAMIENTAS fill:#f8fdff,stroke:#67e8f9,stroke-width:1px
   style HISTORIAL fill:#fff7ff,stroke:#f0abfc,stroke-width:1px
   style INTERFASES fill:#ecfdf5,stroke:#6ee7b7,stroke-width:2px
   style CONTROL fill:#faf5ff,stroke:#d8b4fe,stroke-width:2px
+  style EDITORR fill:#faf5ff,stroke:#d8b4fe,stroke-width:1px
   style RCALC fill:#faf5ff,stroke:#d8b4fe,stroke-width:1px
   style CONFIGSIM fill:#fffbeb,stroke:#fbbf24,stroke-width:2px
-  style OPCIONES fill:#fffbeb,stroke:#fde68a,stroke-width:1px
   style MOTOR fill:#fff7ed,stroke:#fdba74,stroke-width:2px
   style CALCULO fill:#fff7ed,stroke:#fdba74,stroke-width:1px
-  style RESULTADOS fill:#fefce8,stroke:#fde047,stroke-width:2px
-  style ANALISIS fill:#fefce8,stroke:#fde68a,stroke-width:1px
+  style REGISTRO fill:#fefce8,stroke:#fde047,stroke-width:2px
+  style ANALISIS fill:#fefce8,stroke:#fde68a,stroke-width:2px
+  style COMPARACION fill:#f0f9ff,stroke:#7dd3fc,stroke-width:2px
   style PERSISTENCIA fill:#f8fafc,stroke:#cbd5e1,stroke-width:2px

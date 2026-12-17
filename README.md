@@ -1,93 +1,66 @@
-# Proyecto PFC - estructura alineada con H2
+# UrbanInterfaces — Simulación de interfases urbanas
 
-Este paquete reorganiza el código actual según las responsabilidades definidas en H2.
+Aplicación de escritorio para representar los factores de un sector urbano sobre un plano, calcular automáticamente las zonas donde se superponen (interfases) y simular, paso a paso y mediante reglas configurables, cómo evolucionan sus propiedades. Lleva a un programa el Modelo de Interfases del Dr. Marcelo Zárate y está pensada para explorar y discutir escenarios, no para predecir lo que ocurrirá en una ciudad real.
 
-## Ejecución
+**Versión de entrega final — 17/12/2026.** Este repositorio conserva el código tal como se entregó al tribunal evaluador y no recibe cambios posteriores.
+
+## Contexto académico
+
+Proyecto Final de Carrera de Ingeniería Informática — Facultad de Ingeniería y Ciencias Hídricas (FICH), Universidad Nacional del Litoral.
+*Desarrollo de un software de simulación de interfases urbanas para el análisis de interacciones entre factores.*
+
+- Autor: Leonardo Raúl Caseda
+- Director: Ing. Juan Mauro Loreficcio
+- Asesor temático: Pablo José Novara
+- Especialista del dominio: Dr. Marcelo Zárate
+
+## Requisitos
+
+- Windows 10/11 o Linux de 64 bits.
+- Python 3.10 a 3.12. El desarrollo se hizo con Python 3.10.11; los ejecutables se compilaron con 3.11.9 (Windows) y 3.12.3 (Linux).
+
+## Ejecución desde el código fuente
 
 ```bash
 python -m venv .venv
-# Windows:
-.venv\Scripts\activate
+.venv\Scripts\activate        # Windows
+source .venv/bin/activate      # Linux
 pip install -r requirements.txt
-python main.py
+python main.py                 # o bien: python -m urban_interfaces
 ```
 
-También puede ejecutarse como paquete:
+Al iniciar, la aplicación verifica la licencia de evaluación `license.json`, vigente hasta el 30/04/2027. El caso testigo del corredor Pedro Vittori, con sus variantes del 20 % y del 10 %, se abre desde la sección Tutoriales de la aplicación.
 
-```bash
-python -m urban_interfaces
+## Estructura
+
+```
+urban_interfaces/
+  ui/            ventanas y diálogos
+  application/   sesión del proyecto y servicios (interfases, reglas, comparador, licencia)
+  core/          modelos, registros, núcleo gráfico y comandos de deshacer y rehacer
+  simulation/    motor de simulación y registro de ejecuciones
+  persistence/   lectura y escritura de proyectos y de ejecuciones
+  utils/         rutas, catálogo de componentes y validaciones
+  resources/     reglas, calculadoras, tutorial, imágenes y licencia incorporada
+tests/           baterías de verificación y validación, con sus resultados
+tools/           firma de licencias y script de compilación
+documentos/      protocolos de usabilidad y fuentes de los diagramas
+docs/            manual de usuario
 ```
 
-## Organización
+## Pruebas
 
-- `urban_interfaces/ui/`: ventanas y diálogos de presentación.
-- `urban_interfaces/application/`: coordinación de aplicación y servicios.
-- `urban_interfaces/core/`: modelos, registros, núcleo gráfico y comandos Undo/Redo.
-- `urban_interfaces/simulation/`: motor y estructuras de simulación.
-- `urban_interfaces/persistence/`: repositorio de proyectos (estructura H2; implementación completa pendiente de 3.5).
-- `urban_interfaces/resources/`: catálogo estable, reglas de ejemplo y recursos visuales de la app.
-- `urban_interfaces/utils/`: validaciones, catálogo y resolución centralizada de rutas.
-- `projects/`: proyectos generados por el usuario.
-- `imagenes/`: compatibilidad temporal con el guardado actual de imágenes; en 3.5 se migrará a assets propios por proyecto.
-- `tests/`: evidencias/pruebas por módulo.
-- `docs/`: documentación técnica y de testing.
+Las baterías automatizadas (`tests/validacion_motor`, `tests/sim_01_regresion` y `tests/tests_comparador_escenarios`, entre otras) se ejecutan con `pytest`. Las demás carpetas de `tests/` contienen los scripts de verificación (`validar_*.py`, `ejecutar_*.py`) y sus resultados en `resultados/`. Cada resultado registra la huella SHA-256 de sus entradas y del módulo evaluado. El detalle de cada batería está en el Informe Integral de Verificación y Validación, anexo D del informe final.
 
-## Imports
+## Compilación
 
-Los imports entre módulos del paquete se convirtieron a imports relativos (`.`, `..`, `...`). El único import absoluto de aplicación está en `main.py`, que actúa como lanzador externo del paquete. Las rutas de archivos se centralizan en `urban_interfaces/utils/paths.py`.
+`tools/compilar_windows_onefile.bat` genera el ejecutable único para Windows con Python 3.11 y Nuitka 4.4.2. Las licencias de los ejecutables se firman con `tools/sign_license.py`; la clave privada no forma parte del repositorio.
 
-## validacion.py
+## Documentación
 
-Se conserva como `urban_interfaces/utils/validacion.py`. Es necesaria: `FactorDialog` utiliza `Validacion` para validar nombre y valores del factor antes de guardar.
+- Manual de usuario: [`docs/Manual_Usuario_UrbanInterfaces.pdf`](docs/Manual_Usuario_UrbanInterfaces.pdf)
+- El informe final del proyecto se entregó por separado.
 
-## Módulos H2 preparados pero aún no integrados
+## Licencias de terceros
 
-`ProjectSession`, `RuleRequirementService`, `SimulationScenario`, `SimulationRunResult` y `ProjectRepository` tienen su ubicación definitiva y una estructura mínima. No se presentan como funcionalidades terminadas; su integración/implementación completa corresponde a las actividades siguientes.
-
-## Nota arquitectónica transitoria
-
-`DrawingView` todavía abre `FactorDialog` directamente. Funcionalmente se conserva para no romper el editor ya probado. En la integración 3.6 conviene invertir esa dependencia mediante señales/controlador para que el núcleo gráfico no dependa directamente de la capa UI.
-
-## Organizacion actual utilizada
-
-Proyecto_PFC_H2_Organizado/
-│
-├── main.py
-├── run_windows.bat
-├── requirements.txt
-├── README.md
-│
-├── urban_interfaces/
-│   ├── ui/
-│   │   ├── login_frame.py
-│   │   ├── drawing_frame.py
-│   │   ├── rules_frame.py
-│   │   ├── main_frame.py
-│   │   ├── styles.py
-│   │   └── dialogs/
-│   │       ├── factor_dialog.py
-│   │       └── custom_file_dialog.py
-│   │
-│   ├── application/
-│   │   ├── project_session.py
-│   │   └── services/
-│   │       ├── intersection_service.py
-│   │       └── rule_requirement_service.py
-│   │
-│   ├── core/
-│   │   ├── models/
-│   │   ├── registries/
-│   │   ├── graphics/
-│   │   └── commands/
-│   │
-│   ├── simulation/
-│   ├── persistence/
-│   ├── resources/
-│   └── utils/
-│       ├── component_catalog.py
-│       ├── validacion.py
-│       └── paths.py
-│
-├── projects/
-├── imagenes/
-└── docs/
+Las dependencias se usan bajo sus propias licencias; PyQt5, bajo GPL v3.

@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
-  "license_id": "EVAL-ZARATE-2026-12-17",
+  "license_id": "eval-academica-2026-002",
   "product_id": "urban_interfaces",
   "producto": "Simulación de Interfases Urbanas",
   "tipo": "evaluation",
   "destinatario": "Equipo de evaluación",
-  "emitida": "2026-10-01T00:00:00-03:00",
-  "vence": "2026-12-17T23:59:59-03:00",
-  "firma": "+8BInf2ymBXTpbr52d4SGvrHugMvush4Lh4ePk8mxVqePE7LjFYGAjhb6CeVHgGFFRqu9WyzdY9i6mC6GRNKAQ=="
+  "emitida": "2026-12-17T00:00:00-03:00",
+  "vence": "2027-04-30T23:59:59-03:00",
+  "firma": "fS9a+uGjhrhFPA6W4I4X3JDufjKJsZQzNpxp3KULJ2kWB03GjqqLaAp6KakclcMU3+3S3ywhYhpWIN2W05RkDA=="
 }

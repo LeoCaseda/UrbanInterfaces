@@ -277,10 +277,21 @@ def main() -> int:
                 eq(base.get("canvas_width"), target.get("canvas_width"))
                 and eq(base.get("canvas_height"), target.get("canvas_height"))
             )
-            checks[f"reglas_y_relaciones_conservadas_{stage}"] = (
-                eq(base.get("rules", {}), target.get("rules", {}))
-                and eq(base.get("required_rules", []), target.get("required_rules", []))
-            )
+            # Las reglas se configuran en la sesion antes de guardar (la regla interna
+            # es obligatoria), por lo que no se exige igualdad con el original:
+            # el alcance requerido debe coincidir con el original y las reglas
+            # reabiertas deben ser identicas a las guardadas.
+            if state_name == "guardado":
+                checks[f"reglas_y_relaciones_conservadas_{stage}"] = (
+                    eq(base.get("required_rules", []), target.get("required_rules", []))
+                    and all(k in target.get("rules", {}).get("reglas", {})
+                            for k in target.get("required_rules", []))
+                )
+            else:
+                checks[f"reglas_y_relaciones_conservadas_{stage}"] = (
+                    eq(docs["guardado"].get("rules", {}), target.get("rules", {}))
+                    and eq(docs["guardado"].get("required_rules", []), target.get("required_rules", []))
+                )
             checks[f"metadatos_adicionales_conservados_{stage}"] = eq(
                 auxiliary_meta(base), auxiliary_meta(target)
             )

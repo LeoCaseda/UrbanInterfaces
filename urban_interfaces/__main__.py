@@ -76,6 +76,148 @@ def _show_license_error(result) -> None:
     msg.exec_()
 
 
+
+def _configure_linux_opengl(app: QApplication) -> None:
+    """
+    Sincroniza la plataforma de PyOpenGL con el contexto nativo
+    utilizado por Qt en Linux.
+
+    No modifica Windows ni las configuraciones explicitas
+    establecidas por el usuario.
+    """
+    if not sys.platform.startswith("linux"):
+        return
+
+    import os
+    import ctypes
+
+    from PyQt5.QtGui import QOpenGLContext, QOffscreenSurface
+
+    prefix = "[UrbanInterfaces][OpenGL]"
+
+    qt_platform = app.platformName()
+    print(f"{prefix} Plataforma Qt: {qt_platform}", flush=True)
+
+    # Respetar configuraciones explicitas del usuario.
+    if os.environ.get("PYOPENGL_PLATFORM"):
+        print(
+            f"{prefix} Configuracion explicita: "
+            f"{os.environ['PYOPENGL_PLATFORM']}",
+            flush=True,
+        )
+        return
+
+    # PyOpenGL debe configurarse antes de su importacion.
+    if "OpenGL.platform" in sys.modules:
+        print(
+            f"{prefix} Advertencia: PyOpenGL ya fue inicializado.",
+            flush=True,
+        )
+        return
+
+    def has_current_context(libraries, symbol):
+        for library in libraries:
+            try:
+                lib = ctypes.CDLL(library)
+                getter = getattr(lib, symbol)
+                getter.argtypes = []
+                getter.restype = ctypes.c_void_p
+
+                if getter():
+                    return True
+
+            except (OSError, AttributeError):
+                continue
+
+        return False
+
+    surface = None
+    context = None
+    acquired = False
+
+    try:
+        # Reutilizar el contexto compartido creado por Qt.
+        context = QOpenGLContext.globalShareContext()
+
+        if context is None or not context.isValid():
+            print(
+                f"{prefix} Contexto compartido no disponible. "
+                "Se conserva la deteccion automatica.",
+                flush=True,
+            )
+            return
+
+        surface = QOffscreenSurface()
+
+        if context.screen() is not None:
+            surface.setScreen(context.screen())
+
+        surface.setFormat(context.format())
+        surface.create()
+
+        if not surface.isValid():
+            print(
+                f"{prefix} No se pudo crear la superficie auxiliar.",
+                flush=True,
+            )
+            return
+
+        acquired = context.makeCurrent(surface)
+
+        if not acquired:
+            print(
+                f"{prefix} No se pudo activar el contexto auxiliar.",
+                flush=True,
+            )
+            return
+
+        glx_active = has_current_context(
+            ("libGLX.so.0", "libGL.so.1"),
+            "glXGetCurrentContext",
+        )
+
+        egl_active = has_current_context(
+            ("libEGL.so.1",),
+            "eglGetCurrentContext",
+        )
+
+        print(f"{prefix} Contexto GLX activo: {glx_active}", flush=True)
+        print(f"{prefix} Contexto EGL activo: {egl_active}", flush=True)
+
+        if glx_active and not egl_active:
+            os.environ["PYOPENGL_PLATFORM"] = "glx"
+
+        elif egl_active and not glx_active:
+            os.environ["PYOPENGL_PLATFORM"] = "egl"
+
+        else:
+            print(
+                f"{prefix} Contexto no identificado de forma univoca. "
+                "Se conserva la deteccion automatica.",
+                flush=True,
+            )
+            return
+
+        print(
+            f"{prefix} Plataforma PyOpenGL seleccionada: "
+            f"{os.environ['PYOPENGL_PLATFORM']}",
+            flush=True,
+        )
+
+    except Exception as exc:
+        print(
+            f"{prefix} Advertencia durante la deteccion: {exc}",
+            flush=True,
+        )
+
+    finally:
+        if acquired and context is not None:
+            context.doneCurrent()
+
+        if surface is not None:
+            surface.destroy()
+
+
 def main() -> int:
     # Los visores 3D de DrawingFrame pueden recrearse dentro del mismo proceso.
     # PyQtGraph reutiliza recursos OpenGL que deben compartirse entre contextos.
@@ -96,6 +238,8 @@ def main() -> int:
 
     # Import diferido: la interfaz funcional se instancia únicamente después de
     # que la licencia haya sido autenticada y validada temporalmente.
+    _configure_linux_opengl(app)
+
     from .ui.login_frame import Login_Frame
 
     window = Login_Frame(habilitada=False, license_info=result.info)

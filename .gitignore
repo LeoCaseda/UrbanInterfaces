@@ -7,3 +7,12 @@ venv/
 projects/*.json
 imagenes/*
 !imagenes/.gitkeep
+
+# Compilación y archivos locales
+build_windows_final/
+*.build/
+*.dist/
+*.onefile-build/
+*.bak
+*.pem
+tools/licencias_anteriores/

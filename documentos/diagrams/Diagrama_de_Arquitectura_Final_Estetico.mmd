@@ -4,10 +4,15 @@ config:
   theme: base
   flowchart:
     curve: linear
-    nodeSpacing: 60
-    rankSpacing: 80
+    nodeSpacing: 55
+    rankSpacing: 75
 ---
 flowchart TB
+
+  %% ============================================================
+  %% ARRANQUE
+  %% ============================================================
+  MAIN["__main__ Arranque de la aplicación"]
 
   %% ============================================================
   %% PRESENTACIÓN
@@ -21,13 +26,16 @@ flowchart TB
       direction LR
       DRAWF["Drawing_Frame Editor de proyecto"]
       RULES["RulesFrameWindow Editor de reglas"]
-      MAINF["Main_Frame Simulación y resultados"]
+      MAINF["Main_Frame Simulación, análisis y comparación"]
     end
 
-    subgraph UIDLG["Diálogos auxiliares"]
+    subgraph UIDLG["Diálogos y vistas auxiliares"]
       direction LR
       FACTORDLG["FactorDialog Datos del factor"]
-      FILEDLG["CustomFileSelector Selección de archivos"]
+      STACK3D["StackedViewWidget Vista 3D de solo lectura"]
+      COMPDLG["ScenarioComparisonDialog Comparación de ejecuciones"]
+      FILEDLG["CustomFileSelector Selección de archivos (usado por los tres módulos)"]
+      TOUR["GuidedTourController Recorridos guiados (inicio y cada módulo)"]
     end
   end
 
@@ -37,14 +45,16 @@ flowchart TB
   subgraph SERVICES["SERVICIOS DE APLICACIÓN"]
     direction TB
 
-    SESSION["ProjectSession Proyecto activo + escenario activo + resultados de la sesión"]
+    SESSION["ProjectSession Proyecto activo + alcance y cobertura de reglas"]
 
     subgraph SVCS["Servicios especializados"]
       direction LR
-      UNDO["Undo / Redo QUndoStack + comandos"]
-      PREPO["ProjectRepository Guardar / abrir proyecto"]
+      LICENSE["LicenseService Firma Ed25519 + vigencia"]
+      UNDO["Undo / Redo QUndoStack + comandos por snapshot"]
       RREQ["RuleRequirementService Reglas requeridas y cobertura"]
-      ISERVICE["IntersectionService Cálculo de interfases"]
+      ISERVICE["IntersectionService Interfases exclusivas + bordes heredados"]
+      CMPSVC["ScenarioComparisonService Comparación controlada A/B"]
+      REPORT["ScenarioComparisonReportService Informe PDF / CSV / JSON"]
     end
   end
 
@@ -56,8 +66,8 @@ flowchart TB
 
     subgraph GRAPHICS["Edición gráfica"]
       direction TB
-      DRAWV["DrawingView Canvas y coordinación gráfica"]
-      EDITITEM["EditablePathItem Geometría editable"]
+      DRAWV["DrawingView Canvas, capas, filtros visuales y coordinación"]
+      EDITITEM["EditablePathItem Geometría editable + valores de borde"]
 
       subgraph PARTS["Elementos de edición"]
         direction LR
@@ -76,57 +86,78 @@ flowchart TB
         FACTOR["FactorModel"]
         INTERSECTION["IntersectionModel IntersectionKey"]
       end
+
+      METRICS["metricas_borde / metricas_vinculo Borde promedio y permeabilidad derivada"]
     end
   end
 
   %% ============================================================
-  %% EJECUCIÓN / RESULTADOS
+  %% SIMULACIÓN Y RESULTADOS
   %% ============================================================
-  subgraph EXECUTION["CONFIGURACIÓN Y RESULTADOS DE SIMULACIÓN"]
+  subgraph EXECUTION["SIMULACIÓN Y REGISTRO DE RESULTADOS"]
     direction LR
-    SCENARIO["SimulationScenario Condiciones iniciales + subconjunto fijo"]
-    RUNRESULT["SimulationRunResult Historial de una ejecución por tick (en memoria de sesión)"]
+    SIM["SimulationEngine Modelo v1.1 + semilla + diagnóstico"]
+    RECORDER["SimulationHistoryRecorder Captura Tick 0..N"]
+    RUNRESULT["SimulationRunResult history + metrics + metadata"]
   end
 
   %% ============================================================
-  %% MOTOR Y RECURSOS
+  %% PERSISTENCIA Y RECURSOS
   %% ============================================================
-  subgraph BOTTOM["MOTOR, PERSISTENCIA Y RECURSOS"]
+  subgraph BOTTOM["PERSISTENCIA, RECURSOS Y BIBLIOTECAS"]
     direction LR
 
-    subgraph ENGINE["Motor de simulación"]
+    subgraph REPOS["Repositorios"]
       direction TB
-      SIM["SimulationEngine Reglas + evolución iterativa"]
-      MPL["Matplotlib Gráficos + comparación"]
+      PREPO["ProjectRepository Guardar / abrir proyecto"]
+      RREPO["SimulationRunRepository Guardar / abrir ejecuciones"]
     end
 
-    subgraph DATA["Persistencia y recursos"]
+    subgraph DATA["Archivos"]
       direction TB
-      PROJJSON["JSON de proyecto Plano + figuras + factores + reglas (sin historial de simulación)"]
-
-      subgraph FILES["Recursos auxiliares"]
-        direction LR
-        RULELIB["Biblioteca JSON de reglas"]
-        BG["Imagen / plano base"]
-        DM["Catálogo de componentes"]
-      end
-
-      FACTDATA["factores_data.json"]
+      PROJJSON["JSON de proyecto v2.1 figuras + factores + reglas + required_rules"]
+      ASSETS["Carpeta proyecto_assets plano base copiado"]
+      RUNJSON["Registro .uirun.json historial + semilla + huellas SHA-256"]
+      RULELIB["Biblioteca JSON de reglas"]
+      REPORTFILES["Informe comparativo PDF + CSV + JSON"]
+      LICFILE["license.json + estado local cifrado"]
     end
 
-    subgraph EXT["Geometría externa"]
+    subgraph RES["Recursos internos"]
       direction TB
-      SHAPELY["Shapely Operaciones espaciales"]
+      DM["Catálogo fijo de 32 componentes"]
+      CALC["Calculadoras HTML del Modelo de Interfases"]
+      TUTO["Proyectos didácticos Pedro Vittori (usados por los recorridos)"]
+    end
+
+    subgraph EXT["Bibliotecas externas"]
+      direction TB
+      SHAPELY["Shapely"]
+      MPL["Matplotlib"]
+      PYQTGRAPH["pyqtgraph + PyOpenGL"]
+      REPORTLAB["ReportLab"]
+      CRYPTO["cryptography"]
+      PANDAS["Pandas"]
     end
   end
 
   %% ============================================================
-  %% NAVEGACIÓN - SOLO DENTRO DE PRESENTACIÓN
+  %% ARRANQUE Y LICENCIA
+  %% ============================================================
+  MAIN -->|"valida antes de crear ventanas"| LICENSE
+  LICENSE --> LICFILE
+  LICENSE --> CRYPTO
+  MAIN -->|"si la licencia es válida"| START
+
+  %% ============================================================
+  %% NAVEGACIÓN
   %% ============================================================
   START -->|"crear / editar proyecto"| DRAWF
-  START -->|"cargar / editar reglas"| RULES
-  START -->|"abrir simulador si el proyecto es válido"| MAINF
-  START -.->|"consulta estado"| SESSION
+  START -->|"configurar reglas si el alcance es conocido"| RULES
+  START -->|"simular si la cobertura es completa"| MAINF
+  START -->|"consulta / actualiza"| SESSION
+  START -->|"abre proyecto y persiste reglas"| PREPO
+  START -->|"revalida cobertura"| RREQ
 
   %% ============================================================
   %% EDITOR DE PROYECTO
@@ -135,55 +166,57 @@ flowchart TB
   DRAWF --> FACTORDLG
   DRAWF --> UNDO
   DRAWF --> PREPO
-  DRAWF -.-> FILEDLG
-  DRAWF -.->|"actualiza proyecto"| SESSION
+  DRAWF -->|"deriva reglas requeridas"| RREQ
+  DRAWF -.->|"actualiza proyecto y cobertura"| SESSION
+  DRAWF --> STACK3D
+  DRAWF -.->|"navegador del sistema"| CALC
 
-  FACTORDLG --> FREG
   FACTORDLG --> DM
+  STACK3D -->|"lee factores e interfases"| DRAWV
+  STACK3D --> PYQTGRAPH
 
-  UNDO -->|"aplica / revierte"| DRAWV
-  UNDO -->|"restaura geometría"| EDITITEM
-  UNDO -->|"restaura datos"| FREG
-  UNDO -.->|"actualiza validez"| SESSION
-
-  PREPO <--> PROJJSON
-  PREPO --> DRAWV
+  UNDO -->|"restaura snapshot lógico"| DRAWV
 
   %% ============================================================
   %% EDITOR DE REGLAS
   %% ============================================================
   RULES --> RREQ
-  RULES <--> RULELIB
-  RULES -.-> FILEDLG
-  RULES -.->|"actualiza cobertura"| SESSION
-
-  RREQ --> FREG
-  RREQ --> IREG
+  RULES <-->|"abrir / guardar como"| RULELIB
+  RULES -->|"snapshot confirmado"| START
+  RULES --> DM
+  RULES --> PANDAS
 
   %% ============================================================
-  %% SIMULACIÓN Y CAMBIO DE PROYECTO
+  %% SIMULACIÓN, ANÁLISIS Y COMPARACIÓN
   %% ============================================================
-  MAINF -->|"cambiar / cargar proyecto"| PREPO
-  MAINF -->|"consulta / actualiza"| SESSION
-  MAINF -->|"configura escenario"| SCENARIO
-  MAINF -->|"verifica cobertura del escenario activo"| RREQ
-  MAINF --> SIM
-  MAINF --> RUNRESULT
-  MAINF --> MPL
-  MAINF -.-> FILEDLG
-
-  SESSION -->|"escenario activo"| SCENARIO
-  SESSION -->|"resultados disponibles"| RUNRESULT
-
-  SCENARIO -->|"subconjunto fijo"| SIM
-  SCENARIO -->|"alcance de cobertura"| RREQ
+  MAINF -->|"vista de solo lectura"| DRAWV
+  MAINF -->|"abre / guarda condiciones iniciales"| PREPO
+  MAINF -->|"crea y controla"| SIM
+  MAINF --> RECORDER
+  MAINF -->|"guarda / abre ejecuciones"| RREPO
+  MAINF --> CMPSVC
+  MAINF --> COMPDLG
+  MAINF --> METRICS
+  MAINF -->|"gráfico de barras NIA"| MPL
 
   SIM --> FREG
   SIM --> IREG
-  SIM -->|"estado por tick"| RUNRESULT
+  RECORDER -->|"copia factores e interfases"| FREG
+  TOUR -.-> TUTO
+  RECORDER --> RUNRESULT
+  RREPO <--> RUNJSON
+  CMPSVC -->|"valida y compara"| RUNRESULT
 
-  RUNRESULT -->|"historial / métricas"| MPL
-  SESSION -.->|"habilita / bloquea ejecución"| MAINF
+  COMPDLG --> REPORT
+  REPORT --> REPORTLAB
+  REPORT --> MPL
+  REPORT --> REPORTFILES
+
+  %% ============================================================
+  %% PERSISTENCIA DEL PROYECTO
+  %% ============================================================
+  PREPO <--> PROJJSON
+  PREPO --> ASSETS
 
   %% ============================================================
   %% NÚCLEO GRÁFICO Y DOMINIO
@@ -191,11 +224,10 @@ flowchart TB
   DRAWV --> EDITITEM
   EDITITEM --> HANDLE
   EDITITEM --> SEGMENT
-
   DRAWV --> FREG
   DRAWV --> IREG
   DRAWV --> ISERVICE
-  DRAWV --> BG
+  DRAWV -->|"crea comandos"| UNDO
 
   FREG --> FACTOR
   IREG --> INTERSECTION
@@ -203,30 +235,28 @@ flowchart TB
   ISERVICE --> FREG
   ISERVICE --> IREG
   ISERVICE --> SHAPELY
+  METRICS --> INTERSECTION
 
-  %% ============================================================
-  %% CATÁLOGO
-  %% ============================================================
-  DM --> FACTDATA
-  DM --> RULES
+  RREQ --> FREG
+  RREQ --> IREG
 
   %% ============================================================
   %% ORDEN VISUAL INVISIBLE
   %% ============================================================
   DRAWF ~~~ RULES
   RULES ~~~ MAINF
-  UNDO ~~~ PREPO
-  PREPO ~~~ RREQ
+  LICENSE ~~~ UNDO
+  UNDO ~~~ RREQ
   RREQ ~~~ ISERVICE
-  DRAWV ~~~ FREG
-  FREG ~~~ IREG
-  SCENARIO ~~~ RUNRESULT
-  SIM ~~~ PROJJSON
-  PROJJSON ~~~ SHAPELY
+  ISERVICE ~~~ CMPSVC
+  CMPSVC ~~~ REPORT
+  SIM ~~~ RECORDER
+  RECORDER ~~~ RUNRESULT
 
   %% ============================================================
   %% ESTILOS
   %% ============================================================
+  classDef boot fill:#e2e8f0,stroke:#475569,stroke-width:2px,color:#0f172a,font-weight:bold;
   classDef nav fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#0f172a,font-weight:bold;
   classDef ui fill:#eff6ff,stroke:#60a5fa,stroke-width:1.5px,color:#0f172a;
   classDef service fill:#ede9fe,stroke:#7c3aed,stroke-width:1.5px,color:#1e1b4b;
@@ -238,16 +268,17 @@ flowchart TB
   classDef data fill:#f8fafc,stroke:#64748b,stroke-width:1.5px,color:#0f172a;
   classDef external fill:#f1f5f9,stroke:#94a3b8,stroke-width:1px,color:#334155,stroke-dasharray:4 3;
 
+  class MAIN boot;
   class START nav;
-  class DRAWF,RULES,MAINF,FACTORDLG,FILEDLG ui;
-  class SESSION,PREPO,RREQ,ISERVICE service;
+  class DRAWF,RULES,MAINF,FACTORDLG,FILEDLG,STACK3D,COMPDLG,TOUR ui;
+  class SESSION,PREPO,RREPO,RREQ,ISERVICE,CMPSVC,REPORT,LICENSE service;
   class UNDO undo;
   class DRAWV,EDITITEM,HANDLE,SEGMENT graphic;
-  class FACTOR,FREG,INTERSECTION,IREG domain;
-  class SCENARIO,RUNRESULT execution;
+  class FACTOR,FREG,INTERSECTION,IREG,METRICS domain;
+  class RECORDER,RUNRESULT execution;
   class SIM engine;
-  class PROJJSON,RULELIB,DM,FACTDATA,BG data;
-  class SHAPELY,MPL external;
+  class PROJJSON,ASSETS,RUNJSON,RULELIB,REPORTFILES,LICFILE,DM,CALC,TUTO data;
+  class SHAPELY,MPL,PYQTGRAPH,REPORTLAB,CRYPTO,PANDAS external;
 
   style UI fill:#f8fbff,stroke:#93c5fd,stroke-width:2px
   style UIMODS fill:#f8fbff,stroke:#bfdbfe,stroke-width:1px
@@ -261,7 +292,7 @@ flowchart TB
   style MODELS fill:#f6fef9,stroke:#a7f3d0,stroke-width:1px
   style EXECUTION fill:#fffbeb,stroke:#fbbf24,stroke-width:2px
   style BOTTOM fill:#ffffff,stroke:#e5e7eb,stroke-width:0px
-  style ENGINE fill:#fffaf5,stroke:#fdba74,stroke-width:2px
+  style REPOS fill:#faf8ff,stroke:#ddd6fe,stroke-width:1px
   style DATA fill:#fbfcfe,stroke:#cbd5e1,stroke-width:2px
-  style FILES fill:#fbfcfe,stroke:#cbd5e1,stroke-width:1px
+  style RES fill:#fbfcfe,stroke:#cbd5e1,stroke-width:1px
   style EXT fill:#fafafa,stroke:#d1d5db,stroke-width:1px

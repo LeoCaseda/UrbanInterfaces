@@ -1,7 +1,13 @@
-@startuml
+@startuml Diagrama_de_Actividades
 ' =====================================================================
 ' Diagrama de Actividades - Flujo general del sistema
-' Version balanceada con multiples swimlanes y etiquetas compactas
+' Versión consolidada según la implementación.
+'
+' Criterio de disposición: las operaciones del inicio se modelan como
+' decisiones sucesivas de un solo lado (Sí ejecuta, No continúa hacia
+' abajo). Así cada rama avanza verticalmente y ninguna línea de retorno
+' cruza los carriles de otra rama. Las decisiones con dos salidas se
+' resuelven dentro de un mismo carril.
 ' =====================================================================
 
 title Diagrama de Actividades - Flujo General del Sistema
@@ -14,7 +20,7 @@ skinparam defaultFontSize 12
 skinparam ArrowColor #5F6368
 skinparam activityArrowFontSize 9
 skinparam activityArrowFontColor #5F6368
-skinparam wrapWidth 105
+skinparam wrapWidth 120
 skinparam swimlaneWidth same
 skinparam swimlane {
   BorderColor #A7ADB4
@@ -34,195 +40,152 @@ skinparam activity {
   EndColor #4B5563
 }
 
+' Declaración de carriles en el orden en que deben mostrarse
+|Usuario|
+|Sistema - Proyecto|
+|Sistema - Reglas|
+|Sistema - Simulación|
+|Sistema - Análisis|
+
 |Usuario|
 start
-:Iniciar\naplicacion;
+:Iniciar aplicación;
 
 |Sistema - Proyecto|
-:Mostrar pantalla\nprincipal;
-
-|Usuario|
-if (Operacion inicial) then (Crear)
-  :Solicitar crear\nproyecto;
-  |Sistema - Proyecto|
-  :Inicializar proyecto\nvacio;
-  :Establecer proyecto\nactivo;
-else (Abrir)
-  :Solicitar abrir\nproyecto;
-  |Sistema - Proyecto|
-  :Solicitar archivo\nproyecto;
-  |Usuario|
-  :Seleccionar archivo;
-  |Sistema - Proyecto|
-  :Validar y cargar\nproyecto;
-  if (Proyecto valido?) then (Si)
-    :Recalcular\ninterfases;
-    :Establecer proyecto\nactivo;
-  else (No)
-    :Informar error\nde carga;
-    stop
-  endif
+:Validar licencia\n(firma y vigencia);
+if (¿Licencia válida?) then (No)
+  :Informar motivo\ndel rechazo;
+  stop
 endif
+:Mostrar pantalla de inicio\ny estado del proyecto;
 
 repeat
   |Usuario|
-  :Elegir operacion\nsobre proyecto\nactivo;
+  :Elegir operación\nen la pantalla de inicio;
 
-  if (Operacion elegida) then (Editar)
+  ' ---------------------------------------------------------------
+  ' CREAR / EDITAR PROYECTO
+  ' ---------------------------------------------------------------
+  |Usuario|
+  if (¿Crear o editar\nproyecto?) then (Sí)
     |Sistema - Proyecto|
-    :Editar proyecto;
-    :Actualizar modelo;
-    :Recalcular\ninterfases;
-    :Actualizar sesion;
-
-  elseif (Reglas)
+    :Abrir editor de proyecto\n(restaura el proyecto activo);
+    |Usuario|
+    :Editar escenario urbano\n(plano, factores, bordes,\ncapas, copiar/pegar, 3D);
+    |Sistema - Proyecto|
+    :Registrar comandos Undo / Redo\ny recalcular interfases;
+    |Usuario|
+    :Guardar proyecto;
+    |Sistema - Proyecto|
+    :Derivar relaciones requeridas\ny persistir JSON 2.1 + _assets;
     |Sistema - Reglas|
-    :Configurar /\nimportar /\nexportar reglas;
-    :Verificar cobertura\ndisponible;
+    :Verificar cobertura\nde reglas;
     |Sistema - Proyecto|
-    :Actualizar sesion;
+    :Actualizar sesión\ny accesos habilitados;
+  endif
 
-  elseif (Simular)
-    |Sistema - Simulacion|
-    :Abrir modulo de\nsimulacion;
-    :Crear escenario\npor defecto;
+  ' ---------------------------------------------------------------
+  ' ABRIR PROYECTO
+  ' ---------------------------------------------------------------
+  |Usuario|
+  if (¿Abrir proyecto\nexistente?) then (Sí)
+    :Seleccionar archivo\nde proyecto;
+    |Sistema - Proyecto|
+    :Validar estructura\ndel proyecto;
+    note right
+      Si el archivo no es válido se informa
+      el error y se conserva el estado previo.
+    end note
+    :Cargar snapshot de reglas\ny alcance requerido;
+    |Sistema - Reglas|
+    :Verificar cobertura\nde reglas;
+    |Sistema - Proyecto|
+    :Actualizar sesión\ny accesos habilitados;
+  endif
+
+  ' ---------------------------------------------------------------
+  ' CONFIGURAR REGLAS (habilitado si el alcance es conocido)
+  ' ---------------------------------------------------------------
+  |Usuario|
+  if (¿Configurar reglas?\nhabilitado si el alcance\nes conocido) then (Sí)
+    |Sistema - Reglas|
+    :Abrir editor en modo proyecto\n(solo relaciones requeridas);
+    |Usuario|
+    :Configurar condiciones,\nintensidad y probabilidad\no abrir / exportar biblioteca;
+    |Sistema - Reglas|
+    :Confirmar snapshot de reglas\ny verificar cobertura;
+    |Sistema - Proyecto|
+    :Persistir reglas en el proyecto\ny actualizar accesos;
+  endif
+
+  ' ---------------------------------------------------------------
+  ' SIMULAR (habilitado si la cobertura es completa)
+  ' ---------------------------------------------------------------
+  |Usuario|
+  if (¿Simular proyecto?\nhabilitado si la cobertura\nes completa) then (Sí)
+    |Sistema - Simulación|
+    :Abrir ventana de simulación\ny cargar proyecto con sus reglas;
+    :Crear motor v1.1 con semilla,\ninicializar interfases y capturar\ncondiciones iniciales;
 
     |Usuario|
-    if (Configurar escenario?) then (Si)
-      :Solicitar\nconfiguracion;
-      |Sistema - Simulacion|
-      :Modificar\ncondiciones\niniciales;
-
-      |Usuario|
-      if (Definir subconjunto?) then (Si)
-        |Sistema - Simulacion|
-        :Aplicar filtros\nde seleccion;
-        :Mostrar\nsubconjunto;
-        |Usuario|
-        if (Confirmar subconjunto?) then (Si)
-          |Sistema - Simulacion|
-          :Fijar factores\nactivos;
-          :Derivar interfases\nactivas;
-        else (No)
-          |Sistema - Simulacion|
-          :Mantener conjunto\ncompleto;
-        endif
-      else (No)
-        |Sistema - Simulacion|
-        :Mantener conjunto\ncompleto;
-      endif
-      :Guardar condiciones\niniciales del\nescenario;
+    if (¿Modificar condiciones\niniciales en Tick 0?) then (Sí)
+      :Editar propiedades y\ncoeficientes del factor;
+      |Sistema - Simulación|
+      :Validar rangos y\nrecapturar escenario inicial;
     endif
 
-    |Sistema - Reglas|
-    :Verificar cobertura\ndel escenario\nactivo;
+    |Usuario|
+    if (¿Reutilizar semilla\nde una ejecución?) then (Sí)
+      |Sistema - Simulación|
+      :Leer semilla del .uirun.json\ny reconstruir el motor;
+    endif
 
-    while (Cobertura completa?) is (No)
-      :Informar reglas\nfaltantes;
-      |Usuario|
-      if (Resolver cobertura) then (Reglas)
-        |Sistema - Reglas|
-        :Configurar o\nimportar reglas\nnecesarias;
-      else (Escenario)
-        |Sistema - Simulacion|
-        :Ajustar condiciones\no subconjunto;
-      endif
-      |Sistema - Reglas|
-      :Verificar de nuevo\nla cobertura;
-    endwhile (Si)
-
-    |Sistema - Simulacion|
-    :Inicializar motor;
-    :Crear registro\nde ejecucion;
-    :Registrar estado\ninicial - Tick 0;
-
+    |Usuario|
+    :Iniciar / Continuar;
+    |Sistema - Simulación|
+    :Registrar Tick 0 y bloquear\nedición del escenario;
     repeat
-      :Ejecutar iteracion;
-      :Actualizar\npropiedades e\nindicadores;
-      :Registrar\nresultado del tick;
-      :Actualizar\nvisualizacion;
+      :Ejecutar tick\n(snapshot, fase interna,\ncommit simultáneo,\ninterfases derivadas);
+      :Registrar estado del tick\ny actualizar visualización;
+    repeat while (¿Continuar ejecución?) is (Sí) not (Detener)
 
-      |Usuario|
-      if (Pausar?) then (Si)
-        |Sistema - Simulacion|
-        :Pausar\nsimulacion;
-        |Usuario|
-        if (Reiniciar?) then (Si)
-          |Sistema - Simulacion|
-          :Restaurar\ncondiciones\niniciales;
-          :Restablecer\nTick 0;
-        else (Continuar)
-          |Sistema - Simulacion|
-          :Reanudar\nsimulacion;
+    |Sistema - Análisis|
+    :Analizar estado actual\n(selección, filtros visuales,\nborde, vínculo, diagnóstico);
+
+    |Usuario|
+    if (¿Guardar resultados?) then (Sí)
+      |Sistema - Simulación|
+      :Guardar ejecución en .uirun.json\n(historial, semilla, versión\ndel modelo y huellas SHA-256);
+    endif
+
+    |Usuario|
+    if (¿Comparar escenarios?) then (Sí)
+      |Sistema - Análisis|
+      :Cargar ejecuciones A y B;
+      if (¿Comparación controlada?) then (No)
+        :Informar motivo\nde incompatibilidad;
+      else (Sí)
+        :Alinear horizonte común\ny mostrar comparación;
+        if (¿Generar informe?) then (Sí)
+          :Generar PDF, CSV y JSON;
         endif
       endif
-      |Usuario|
-    repeat while (Finalizar ejecucion?) is (No)
-
-    |Sistema - Simulacion|
-    :Conservar resultado\nen sesion;
+    endif
 
     |Usuario|
-    if (Analizar resultados?) then (Si)
-      |Sistema - Analisis|
-      if (Existen resultados?) then (Si)
-        :Analizar\nresultados;
-        :Aplicar filtros de\nvisualizacion;
-        |Usuario|
-        if (Comparar escenarios?) then (Si)
-          |Sistema - Analisis|
-          if (Hay >= 2 resultados comparables?) then (Si)
-            :Comparar\nescenarios;
-          else (No)
-            :Informar\nresultados\ninsuficientes;
-          endif
-        endif
-      else (No)
-        :Informar que no\nhay resultados;
+    if (¿Reiniciar o cerrar\nla simulación?) then (Sí)
+      |Sistema - Simulación|
+      if (¿Ejecución sin guardar?) then (Sí)
+        :Ofrecer Guardar /\nDescartar / Cancelar;
       endif
+      :Archivar ejecución y restaurar\ncondiciones iniciales;
     endif
-
-    |Usuario|
-    if (Cambiar proyecto desde simulacion?) then (Si)
-      |Sistema - Proyecto|
-      :Detener ejecucion\nsi corresponde;
-      :Solicitar nuevo\narchivo;
-      |Usuario|
-      :Seleccionar nuevo\nproyecto;
-      |Sistema - Proyecto|
-      :Validar y cargar\nnuevo proyecto;
-      if (Nuevo proyecto valido?) then (Si)
-        :Recalcular\ninterfases;
-        :Establecer nuevo\nproyecto activo;
-      else (No)
-        :Informar error y\nmantener proyecto\nanterior;
-      endif
-    endif
-
-  elseif (Cambiar proyecto)
-    |Sistema - Proyecto|
-    :Resolver cambios\nsin guardar;
-    :Solicitar nuevo\narchivo;
-    |Usuario|
-    :Seleccionar nuevo\nproyecto;
-    |Sistema - Proyecto|
-    :Validar y cargar\nnuevo proyecto;
-    if (Nuevo proyecto valido?) then (Si)
-      :Recalcular\ninterfases;
-      :Establecer nuevo\nproyecto activo;
-    else (No)
-      :Informar error y\nmantener proyecto\nanterior;
-    endif
-
-  else (Finalizar)
-    break
   endif
 
   |Usuario|
-repeat while (Continuar trabajando?) is (Si)
+repeat while (¿Continuar trabajando?) is (Sí) not (Finalizar)
 
 |Sistema - Proyecto|
-:Cerrar modulos\nactivos;
-:Cerrar sesion\nde trabajo;
+:Cerrar módulos activos\ny sesión de trabajo;
 stop
 @enduml
